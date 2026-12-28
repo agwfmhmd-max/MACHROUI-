@@ -43,8 +43,12 @@
     const panel = $('cloudState');
     if (!panel) return;
     const texts = {
+      auth: t(
+        'Session expirée ou accès refusé. Reconnectez-vous pour synchroniser.',
+        'انتهت الجلسة أو رُفض الوصول. سجّل الدخول مجددًا للمزامنة.',
+      ),
       pending: t('Synchronisation en cours…', 'جارٍ مزامنة الدراسات…'),
-      ok: t('Études synchronisées avec la base de données', 'تمت مزامنة الدراسات مع قاعدة البيانات'),
+      ok: t('Études synchronisées avec Supabase', 'تمت مزامنة الدراسات مع Supabase'),
       error: t('Copie locale sauvegardée. Synchronisation en attente.', 'تم حفظ نسخة محلية. المزامنة معلّقة.'),
       conflict: t(
         'Conflit entre appareils. Les deux versions ont été conservées.',
@@ -175,12 +179,49 @@
       field('problem', t('Problématique', 'الإشكالية'), p.problem, 240)
     );
   }
+  function pilotMetrics(test) {
+    return (
+      '<div class="projects">' +
+      test.metrics
+        .map(([k, v]) => '<div class="kpi">' + esc(k) + '<b dir="ltr">' + esc(v) + '</b></div>')
+        .join('') +
+      '</div>'
+    );
+  }
+  function dashboard(p) {
+    const test = M.pilot(p, locale()),
+      cases = M.scenarios(p),
+      central = cases[1];
+    const lab = t('Simulation', 'محاكاة');
+    const chart = (items) => {
+      const max = Math.max(1, ...items.map((i) => Math.abs(i[1])));
+      return (
+        '<div class="forecast">' +
+        items
+          .map(
+            ([k, v]) =>
+              `<div><span>${esc(k)}</span><div class="track"><div class="${v < 0 ? 'loss' : 'gain'}" style="width:${(Math.abs(v) * 100) / max}%"></div></div><b dir="ltr">${O.fmt(v)} MRU</b></div>`,
+          )
+          .join('') +
+        '</div>'
+      );
+    };
+    return `<section class="box analysis"><div class="eyebrow">${lab} · MRU</div>
+   <h3>${esc(test.heading)}</h3><p>${esc(test.market)}</p>
+   <form id="pilot"><div class="fields">${test.inputs.map(([k, label, , max]) => num(k, label, test.values[k], [0, max], ['payments', 'reach', 'capacity'].includes(k) ? 1 : 'any')).join('')}</div>
+   <div id="pilotMetrics" aria-live="polite">${pilotMetrics(test)}</div>
+   <p class="help">${esc(test.method)}</p>
+   <p class="help">${t('Exemple modifiable, à valider sur le terrain. Enregistrez pour inclure ce test dans le rapport et les diapositives.', 'مثال قابل للتعديل والتحقق ميدانيًا. احفظ لإدراج المحاكاة في التقرير والعرض.')}</p>
+   <div class="actions">${save()}${btn('tab:finance', t('Coûts et hypothèses', 'التكاليف والفرضيات'), 'calculator')}</div></form></section>
+   <div class="lab-grid analysis"><div class="box"><h3>${t('Flux annuels • scénario central', 'التدفقات السنوية • السيناريو الأساسي')}</h3>${chart(central.years.map((v, i) => [t('Année ', 'السنة ') + (i + 1), v]))}<h4>${t('VAN par scénario', 'صافي القيمة حسب السيناريو')}</h4>${chart(cases.map((v, i) => [[t('Prudent', 'متحفظ'), t('Central', 'أساسي'), t('Favorable', 'متفائل')][i], v.npv]))}<p class="help">${t('Seuil d’exploitation annuel', 'عتبة التشغيل السنوية')} · ${central.breakEven ?? t('Inaccessible', 'غير ممكن')}</p></div>
+   <div class="box"><h3>${t('Plan du pilote', 'خطة التجربة الميدانية')}</h3><ol class="milestones">${test.steps.map((x) => '<li>' + esc(x) + '</li>').join('')}</ol><h4>${t('Risques à contrôler', 'المخاطر التي تستدعي المراجعة')}</h4><p dir="auto">${esc(p.risk)}</p><div class="actions">${btn('tab:questions', t('Questionnaire', 'الاستبيان'), 'list-check')}${btn('tab:output', t('Rapport', 'التقرير'), 'file-lines')}</div></div></div>`;
+  }
   function home(p) {
     const solar = p.kind === 'solar';
     return `<div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator', 'primary')}</div></div>
  <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
- <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(v.name)}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
+ ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(v.name)}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
   }
   function assistant() {
     return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Décrivez votre idée. Les propositions sont enregistrées séparément et restent modifiables.', 'صف فكرتك. تُحفظ المقترحات في دراسة مستقلة قابلة للتعديل.')}</p>
@@ -390,6 +431,17 @@
   });
   host.addEventListener('input', (e) => {
     if (e.target.form) dirty = true;
+    if (e.target.form?.id === 'pilot') {
+      const form = e.target.form;
+      $('pilotMetrics').innerHTML = form.checkValidity()
+        ? pilotMetrics(
+            M.pilot(
+              { ...study(), pilot: Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)])) },
+              locale(),
+            ),
+          )
+        : t('Vérifiez les valeurs.', 'تحقق من القيم.');
+    }
   });
   host.addEventListener('change', async (e) => {
     const el = e.target;
@@ -420,6 +472,10 @@
       p = study(),
       data = Object.fromEntries(new FormData(f));
     for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'pilot') {
+      commit({ ...p, pilot: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])) });
+      $('pilot')?.scrollIntoView();
+    }
     if (f.id === 'edit') commit({ ...p, ...data, sample: +data.sample });
     if (f.id === 'questions') commit({ ...p, questions: readQuestions() });
     if (f.id === 'finance')
@@ -454,15 +510,38 @@
             info(n < 100 ? t('Chargement', 'تنزيل') + ' · ' + n + ' %' : t('Rédaction…', 'جارٍ الإعداد…'));
         });
         if (token === job) commit(candidate, true, 'questions');
-      } catch {
-        if (token === job)
-          info(
-            t(
-              'Génération indisponible ou incomplète. Réessayez ou choisissez le modèle local ou la trame sans IA.',
-              'تعذر التوليد أو كان الرد ناقصًا. أعد المحاولة أو استخدم النموذج المحلي أو القالب الفوري.',
-            ),
-            true,
-          );
+      } catch (error) {
+        if (token === job) {
+          const msg = local
+            ? t(
+                'Modèle local non disponible. Utilisez le bouton de génération en ligne.',
+                'النموذج المحلي غير متاح. استخدم زر التوليد عبر الإنترنت.',
+              )
+            : error.status === 401 || error.message === 'auth'
+              ? t(
+                  'Session expirée. Reconnectez-vous pour lancer la génération.',
+                  'انتهت الجلسة. سجّل الدخول مجددًا للتوليد.',
+                )
+              : error.status === 429
+                ? t('Limite temporaire. Réessayez dans une minute.', 'بلغت الحد المؤقت. أعد المحاولة بعد دقيقة.')
+                : error.status === 400
+                  ? t('Vérifiez les quatre champs du projet.', 'تحقق من حقول المشروع الأربعة.')
+                  : error.reason === 'format' || error.message === 'format'
+                    ? t(
+                        'Le modèle a renvoyé des questions incomplètes. Le formulaire est conservé.',
+                        'استجابة النموذج ناقصة. احتُفظ بالحقول.',
+                      )
+                    : error.reason === 'configuration' || error.reason === 'gateway-402'
+                      ? t(
+                          'Service IA à configurer par l’administrateur.',
+                          'خدمة الذكاء الاصطناعي تحتاج إلى مراجعة المسؤول.',
+                        )
+                      : t(
+                          'Le service ne répond pas. Votre saisie est conservée. Réessayez ou créez une trame sans IA.',
+                          'الخدمة لا تستجيب. احتُفظ بالمدخلات. أعد المحاولة أو أنشئ قالبًا دون الذكاء الاصطناعي.',
+                        );
+          info(msg, true);
+        }
       } finally {
         busy(false);
       }

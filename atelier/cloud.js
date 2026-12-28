@@ -21,7 +21,10 @@
       body: data ? JSON.stringify(data) : undefined,
       signal: AbortSignal.timeout(50000),
     });
-    if (!response.ok) throw Object.assign(Error('sync'), { status: response.status });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw Object.assign(Error('sync'), { status: response.status, reason: result.error });
+    }
     return response.json();
   }
   function prepare(db) {
@@ -106,6 +109,10 @@
           if (closed) return;
           const merged = merge(read(), rows);
           conflict ||= merged.conflict;
+          // Only seed a missing template after loading the account's existing revisions.
+          for (const meta of merged.next.sync) {
+            if (meta.rev === 0 && meta.id.startsWith('preset-')) meta.pending = true;
+          }
           if (!accept(merged.next)) throw Error('tab');
           const batch = changes(merged.next);
           if (batch.length) {
@@ -134,7 +141,16 @@
         }
         throw Error('collision');
       } catch (e) {
-        if (!closed) notify(e.status === 413 ? 'large' : e.message === 'tab' ? 'tab' : 'error');
+        if (!closed)
+          notify(
+            e.status === 413
+              ? 'large'
+              : e.message === 'tab'
+                ? 'tab'
+                : [401, 403].includes(e.status)
+                  ? 'auth'
+                  : 'error',
+          );
       } finally {
         running = false;
         if (again && !closed) {

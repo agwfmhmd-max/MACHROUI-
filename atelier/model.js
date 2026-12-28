@@ -303,6 +303,16 @@
       !Number.isInteger(p.params.units)
     )
       return false;
+    if (p.pilot !== undefined) {
+      if (!p.pilot || typeof p.pilot !== 'object' || Array.isArray(p.pilot) || p.kind === 'solar') return false;
+      const fields = pilot(p).inputs;
+      if (
+        !Object.keys(p.pilot).every((k) =>
+          fields.some(([key, , , max]) => k === key && range(p.pilot[k], [0, max])),
+        )
+      )
+        return false;
+    }
     if (Object.keys(p.params).some((k) => !Object.hasOwn(create(p.kind, p.lang).params, k))) return false;
     if (
       !Array.isArray(p.questions) ||
@@ -338,7 +348,161 @@
       )
     );
   }
-  const api = { presets, create, stats, scenarios, valid, limits };
+  function pilot(p, lang = p.lang) {
+    const t = (fr, ar) => (lang === 'ar' ? ar : fr);
+    const taka = p.kind === 'takaful',
+      mobile = p.kind === 'mobile';
+    const a = p.params;
+    const money = (x) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(x) + ' MRU';
+    const inputs = taka
+      ? [
+          ['index', t('Indice de végétation simulé (0–100)', 'مؤشر الغطاء النباتي الافتراضي (0–100)'), 25, 100],
+          ['trigger', t('Seuil de déclenchement (0–100)', 'عتبة التعويض (0–100)'), 35, 100],
+          ['exposed', t('Exploitations dans la zone (%)', 'نسبة المستغلات في المنطقة (%)'), 40, 100],
+          ['reserve', t('Réserve disponible • MRU', 'الاحتياطي المتاح • MRU'), 200000, 1e12],
+        ]
+      : mobile
+        ? [
+            ['payments', t('Paiements mensuels par commerçant', 'الدفعات الشهرية لكل تاجر'), 240, 1e6],
+            ['ticket', t('Panier moyen • MRU', 'متوسط العملية • MRU'), 200, 1e8],
+            ['fee', t('Commission sur le montant (%)', 'عمولة على المبلغ (%)'), 0.5, 100],
+            ['failure', t('Transactions échouées (%)', 'العمليات الفاشلة (%)'), 3, 100],
+          ]
+        : [
+            ['reach', t('Public joignable par an', 'حجم الجمهور المتاح سنويًا'), 1000, 1e7],
+            ['conversion', t('Conversion envisagée (%)', 'نسبة التحويل المفترضة (%)'), 25, 100],
+            ['capacity', t('Capacité annuelle de service', 'الطاقة التشغيلية السنوية'), 300, 1e7],
+            ['overrun', t('Surcoût variable (%)', 'زيادة التكلفة المتغيرة (%)'), 10, 1000],
+          ];
+    const values = Object.fromEntries(
+      inputs.map(([k, , v, max]) => [
+        k,
+        Number.isFinite(p.pilot?.[k]) && p.pilot[k] >= 0 && p.pilot[k] <= max ? p.pilot[k] : v,
+      ]),
+    );
+    let heading, metrics, method, market, steps;
+    if (taka) {
+      heading = t('Test du fonds en année de sécheresse', 'اختبار الصندوق في سنة جفاف');
+      const active = values.index <= values.trigger;
+      const beneficiaries = active ? Math.round((a.units * values.exposed) / 100) : 0;
+      const amount = beneficiaries * a.payout;
+      const balance = values.reserve + a.units * (a.price - a.cost) - a.fixed - amount;
+      metrics = [
+        [t('Exploitations indemnisées', 'المستغلات المعوّضة'), String(beneficiaries)],
+        [t('Indemnités à verser', 'التعويضات المستحقة'), money(amount)],
+        [t('Solde après versements', 'الرصيد بعد التعويض'), money(balance)],
+      ];
+      method = t(
+        'Si l’indice est inférieur ou égal au seuil, chaque exploitation de la zone reçoit le forfait. Solde = réserve + cotisations − frais de gestion − charges fixes − indemnités. Le test simule un choc commun, sans présumer de la solvabilité du fonds.',
+        'إذا بلغ المؤشر العتبة أو انخفض دونها تتلقى كل مستغلة بالمنطقة التعويض المحدد. الرصيد = الاحتياطي + الاشتراكات − رسوم الإدارة − التكاليف الثابتة − التعويضات. المحاكاة تختبر صدمة مشتركة ولا تحسم ملاءة الصندوق.',
+      );
+      market = t(
+        'Segmenter les petits éleveurs par zone de pâturage, taille du troupeau et mobilité. Comparer le coût des aliments, les ventes d’urgence et l’entraide existante à la cotisation envisagée.',
+        'تقسيم صغار المنمين حسب منطقة الرعي وحجم القطيع والتنقل. مقارنة تكلفة الأعلاف والبيع الاضطراري والتضامن القائم بالاشتراك المقترح.',
+      );
+      steps = [
+        t(
+          'Cartographier les parcours avec les coopératives et identifier une série indépendante de mesures.',
+          'تحديد مسارات الرعي مع التعاونيات واختيار سلسلة قياسات مستقلة.',
+        ),
+        t(
+          'Rejouer les saisons passées et compter séparément pertes sans indemnité et versements sans perte.',
+          'إعادة محاكاة المواسم السابقة وحصر الخسارة دون تعويض والتعويض دون خسارة.',
+        ),
+        t(
+          'Tester le règlement et les recours. Faire examiner les réserves, les contrats et la gouvernance du fonds.',
+          'تجربة الصرف والاعتراض ومراجعة الاحتياطات والعقود وحوكمة الصندوق.',
+        ),
+      ];
+    } else if (mobile) {
+      heading = t('Encaissement marchand par QR', 'تحصيل مدفوعات التجار عبر QR');
+      const n = a.units * values.payments * (1 - values.failure / 100);
+      const volume = n * values.ticket;
+      const fees = (volume * values.fee) / 100;
+      metrics = [
+        [t('Volume mensuel traité', 'قيمة العمليات الشهرية'), money(volume)],
+        [t('Commissions mensuelles', 'العمولات الشهرية'), money(fees)],
+        [t('Flux annuel du service', 'التدفق السنوي للخدمة'), money(fees * 12 - a.units * a.cost - a.fixed)],
+      ];
+      method = t(
+        'Seuls les paiements réussis génèrent une commission. Le flux annuel remplace la recette forfaitaire par douze mois de commissions et déduit les coûts du modèle financier. Aucun paiement réel n’est effectué.',
+        'تستحق العمولة على العمليات الناجحة فقط. يستبدل التدفق السنوي الإيراد الثابت بعمولات اثني عشر شهرًا ويخصم تكاليف النموذج المالي. لا تُنفذ أي دفعة فعلية.',
+      );
+      market = t(
+        'Comparer espèces, transfert direct et QR chez les commerçants de Nouakchott. Mesurer séparément l’attente en caisse, les erreurs de montant et le délai avant disponibilité des fonds.',
+        'مقارنة النقد والتحويل المباشر والدفع بالرمز لدى تجار نواكشوط. قياس زمن الانتظار وأخطاء المبلغ ومهلة إتاحة الأموال بشكل منفصل.',
+      );
+      steps = [
+        t(
+          'Recruter des boutiques de tailles différentes et relever une semaine de référence.',
+          'اختيار متاجر بأحجام مختلفة وتسجيل أسبوع مرجعي.',
+        ),
+        t(
+          'Simuler un encaissement, une interruption de réseau et un remboursement. Vérifier le rapprochement quotidien.',
+          'محاكاة التحصيل وانقطاع الشبكة والاسترداد والتحقق من المطابقة اليومية.',
+        ),
+        t(
+          'Comparer taux de succès, coût par opération et réutilisation avant de proposer une extension.',
+          'مقارنة معدل النجاح وتكلفة العملية وتكرار الاستخدام قبل التوسع.',
+        ),
+      ];
+    } else {
+      heading = t('Demande et capacité de service', 'الطلب والطاقة التشغيلية');
+      const demand = Math.round((values.reach * values.conversion) / 100);
+      const served = Math.min(demand, values.capacity);
+      const margin = a.price - a.cost * (1 + values.overrun / 100);
+      metrics = [
+        [t('Demande estimée', 'الطلب التقديري'), String(demand)],
+        [t('Clients servis', 'العملاء المخدومون'), String(served)],
+        [t('Flux annuel sous contrainte', 'التدفق السنوي بعد القيود'), money(served * margin - a.fixed)],
+      ];
+      method = t(
+        'Le nombre de clients servis est limité par la capacité. Le flux déduit les coûts variables majorés et les charges fixes. La conversion reste à vérifier par un pilote.',
+        'عدد العملاء المخدومين محدود بالطاقة التشغيلية. يخصم التدفق التكاليف المتغيرة بعد زيادتها والمصاريف الثابتة. تحتاج نسبة التحويل إلى تحقق ميداني.',
+      );
+      market =
+        t('Comparer les solutions déjà utilisées par ', 'مقارنة الحلول التي تستخدمها حاليًا فئة ') +
+        p.audience +
+        t(' avec l’offre proposée — ', ' مع العرض المقترح — ') +
+        p.offer;
+      steps = [
+        p.method,
+        p.technical,
+        t(
+          'Mesurer les usages répétés, les abandons et le coût réel du service avant de revoir la capacité.',
+          'قياس تكرار الاستخدام والتخلي عن الخدمة وتكلفتها الفعلية قبل مراجعة الطاقة التشغيلية.',
+        ),
+      ];
+    }
+    const format = ([k, label]) => label + ' · ' + values[k];
+    return {
+      heading,
+      inputs,
+      values,
+      metrics,
+      method,
+      market,
+      steps,
+      sections: [
+        { heading: t('Marché et alternatives', 'السوق والبدائل'), lines: [market] },
+        {
+          heading,
+          lines: [
+            t(
+              'Scénario illustratif indépendant de la prévision centrale.',
+              'سيناريو توضيحي مستقل عن التوقع الأساسي.',
+            ),
+            ...inputs.map(format),
+            ...metrics.map(([label, v]) => label + ' · ' + v),
+            method,
+          ],
+        },
+        { heading: t('Plan du pilote', 'خطة التجربة الميدانية'), lines: steps.map((l, i) => i + 1 + ' — ' + l) },
+      ],
+    };
+  }
+
+  const api = { pilot, presets, create, stats, scenarios, valid, limits };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ResearchModel = api;
 })(globalThis);

@@ -35,7 +35,7 @@ html.light #loginGate {
 }
 .gate-art {
   padding: 48px;
-  background: #093544 url(horizon.svg) center bottom/cover no-repeat;
+  background: linear-gradient(145deg, #062b37, #0a4c52 56%, #086255);
   position: relative;
 }
 .gate-art:before {
@@ -270,7 +270,7 @@ html.light #atelier {
 .lab-hero {
   background:
     linear-gradient(90deg, #093745 0%, #093745 52%, #09374500 83%),
-    url(horizon.svg) right 61%/52% auto no-repeat,
+    url(weave.svg) right 61%/52% auto no-repeat,
     #093745;
   color: white;
   border-radius: 20px;
@@ -279,7 +279,7 @@ html.light #atelier {
 [dir='rtl'] .lab-hero {
   background:
     linear-gradient(270deg, #093745 0%, #093745 52%, #09374500 86%),
-    url(horizon.svg) left 61%/52% auto no-repeat,
+    url(weave.svg) left 61%/52% auto no-repeat,
     #093745;
 }
 .lab-hero .eyebrow {
@@ -592,7 +592,7 @@ html.light #atelier {
     padding: 24px 20px;
     background:
       linear-gradient(#062c3ae6, #062c3abf),
-      url(horizon.svg) center/cover;
+      url(weave.svg) center/cover;
   }
   #atelier .lab-hero h2 {
     width: 100%;
@@ -730,5 +730,79 @@ html.light #atelier .cloud-state.error {
   }
   .gate-art:before {
     background: #06263380;
+  }
+}
+
+#loginGate .gate-art {
+  background: linear-gradient(135deg, #082c3a 0%, #0b4952 60%, #006456 100%);
+  isolation: isolate;
+  overflow: hidden;
+}
+#loginGate .gate-art:before {
+  background: url(weave.svg) center bottom/cover no-repeat;
+  opacity: 0.88;
+  z-index: -1;
+}
+#loginGate .gate-art:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #05273533 0%, #042b38aa 42%, #082f3b11 90%);
+  z-index: -1;
+}
+#atelier .analysis {
+  margin: 18px 0;
+}
+#atelier .analysis h3 {
+  margin-top: 8px;
+}
+#atelier .forecast > div {
+  display: grid;
+  grid-template-columns: minmax(62px, auto) minmax(42px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 12px;
+}
+#atelier .forecast .track {
+  background: var(--line);
+  height: 9px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#atelier .forecast .track > div {
+  height: 100%;
+  border-radius: 8px;
+}
+#atelier .forecast .gain {
+  background: #14b89e;
+}
+#atelier .forecast .loss {
+  background: #ee856a;
+}
+#atelier .milestones {
+  list-style: decimal;
+  padding-inline-start: 1.3rem;
+  color: var(--muted);
+}
+#atelier .milestones li {
+  margin: 12px 0;
+  padding-inline-start: 0.3rem;
+}
+#atelier .milestones li::marker {
+  color: var(--green);
+  font-weight: 700;
+}
+#atelier .analysis .kpi b {
+  font-size: 18px;
+}
+@media (max-width: 460px) {
+  #atelier .forecast > div {
+    gap: 6px;
+    font-size: 11px;
+    grid-template-columns: 64px 1fr auto;
+  }
+  .gate-art .brand-line {
+    font-size: 10px;
   }
 }

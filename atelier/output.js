@@ -132,6 +132,7 @@
     );
     add(t('Faisabilité technique et opérationnelle', 'الجدوى التقنية والتشغيلية'), p.technical);
     if (sc.length) {
+      list.push(...M.pilot(p).sections);
       const l = labels(p.lang, p.kind);
       add(
         t('Hypothèses financières • MRU', 'الفرضيات المالية • MRU'),
@@ -204,10 +205,7 @@
       t('Conclusion et prochaines étapes', 'الخلاصة والخطوات المقبلة'),
       decision,
       n === 0
-        ? t(
-            'Aucune observation. La demande reste à mesurer.',
-            'لا توجد ملاحظات بعد. لا يزال الطلب بحاجة للقياس.',
-          )
+        ? t('Aucune observation. La demande reste à mesurer.', 'لا توجد ملاحظات بعد. لا يزال الطلب بحاجة للقياس.')
         : t(
             'Vérifier la représentativité et analyser les non-réponses avant de généraliser.',
             'تحقق من تمثيل العينة وحلل عدم الإجابة قبل التعميم.',
@@ -285,20 +283,18 @@
         bidirectional: rtl,
         alignment: rtl ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT,
         spacing: { after: 180, line: 340 },
-        children: text
-          .split('\n')
-          .map(
-            (s, i) =>
-              new D.TextRun({
-                text: s,
-                break: i ? 1 : 0,
-                rightToLeft: rtl,
-                font: 'Arial',
-                size: 23,
-                color: '24384B',
-                ...style.run,
-              }),
-          ),
+        children: text.split('\n').map(
+          (s, i) =>
+            new D.TextRun({
+              text: s,
+              break: i ? 1 : 0,
+              rightToLeft: rtl,
+              font: 'Arial',
+              size: 23,
+              color: '24384B',
+              ...style.run,
+            }),
+        ),
         ...style.props,
       });
     const heading = (s, level) =>
