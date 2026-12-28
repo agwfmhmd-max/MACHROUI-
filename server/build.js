@@ -52,7 +52,7 @@ async function verifyPreview() {
   assert.equal(project.questions.length, 6);
   console.log('MACHROUI • AI contract OK');
 }
-if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'feature/atelier-etudes') {
+if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') {
   verifyPreview().catch((e) => {
     console.error(
       'MACHROUI check failed:',

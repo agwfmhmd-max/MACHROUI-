@@ -1,6 +1,10 @@
-# Atelier des études de faisabilité • ISCAE 2027
+# مَشروعي • MACHROUI
 
-Le site conserve le point d’entrée index.html et ne demande aucune migration SQL. Servir les fichiers sur HTTPS ou localhost. L’authentification, le modèle PAYG, la collecte solaire connectée et les profils de simulation existants sont conservés.
+PFE • BUSINESS PLAN • FINANCE
+
+من فكرة التخرج إلى مشروع قابل للتحقيق
+
+Le site conserve le point d’entrée index.html et ne demande aucune migration SQL. Utiliser Vercel pour les fonctions du serveur. Pour les tests locaux, utiliser Node 24, npm ci puis npm test. La commande npm run build prépare les fichiers statiques dans dist. Le service de données nécessite un stockage Blob privé lié au projet. L’assistant en ligne utilise Vercel AI Gateway avec OIDC. L’authentification, le modèle PAYG, la collecte solaire connectée et les profils de simulation existants sont conservés.
 
 ## Utilisation
 
@@ -12,12 +16,15 @@ Le site conserve le point d’entrée index.html et ne demande aucune migration 
 
 ## Données et limites
 
-- Les dossiers complémentaires sont stockés dans localStorage par superviseur, origine et navigateur, sans synchronisation. Ce stockage local ne garantit pas la confidentialité sur un poste partagé. Ne pas collecter de données identifiantes. La copie JSON inclut les réponses, y compris les commentaires libres. Conserver les sauvegardes en lieu sûr. Une importation crée une copie. Le JSON n’inclut pas les données de la base solaire.
-- La trame IA utilise WebLLM 0.2.89 et Qwen2.5 1.5B Instruct (WebGPU). Le premier lancement télécharge les bibliothèques et poids depuis les hébergeurs du projet. Prévoir environ 1 Go de transfert et au moins 1,6 Go de mémoire graphique pour la variante f16. L’inférence utilise uniquement le cadrage, dans le navigateur. Les résultats sont des brouillons à contrôler. Si le matériel ou le réseau ne convient pas, choisir « Créer sans IA ».
+- Les études et réponses sont enregistrées dans une base SQLite privée par superviseur sur Vercel. La vérification d’identité reste assurée par le projet Supabase existant. Les données PAYG connectées et les profils solaires ne font pas partie des nouvelles bases.
+- Sur une connexion valide, les anciens dossiers locaux sont repris au prochain accès depuis leur navigateur et leur adresse d’origine. Vérifier l’indication de synchronisation avant un changement de domaine. Les modèles vierges intégrés sont disponibles sans écriture. Les études modifiées hors connexion restent dans le navigateur jusqu’à la reprise. Le bouton Synchroniser recherche les changements effectués sur un autre appareil. Si deux appareils ont modifié la même version, les deux copies sont conservées.
+- Cette version est dimensionnée pour un prototype (jusqu’à 500 dossiers et 3,8 Mo de données JSON par compte). En cas de dépassement, conserver la sauvegarde JSON. La copie locale et les exports JSON contiennent les commentaires. Ne pas entrer de données identifiantes et ne pas utiliser un profil de navigateur partagé.
+- L’assistant en ligne ne transmet au modèle que le sujet, le public, l’offre, la problématique et la langue. Il nécessite une session active et la disponibilité du service. La consommation dépend de la tarification Vercel du projet. Les réponses de l’enquête restent hors des requêtes IA. Le mode local facultatif utilise Qwen 2.5 avec WebGPU et un premier téléchargement d’environ 1 Go. La trame sans IA reste disponible.
+- Les contrôles de prévisualisation utilisent un sujet synthétique et une base éphémère dédiée. Pour les relancer, activer MACHROUI_SMOKE=1 sur une prévisualisation autorisée. Ne jamais exposer de clé de stockage ou de passerelle dans les fichiers du navigateur.
 - Une proportion est calculée sur les réponses valides de la question, avec intervalle indicatif de Wilson à 95 %. Le seuil descriptif ne constitue pas un test causal. Les commentaires sont à coder manuellement. Les observations de l’atelier ne modifient ni le modèle financier ni l’enquête solaire connectée.
 - Le modèle générique sur cinq ans est avant impôts, hors financement et valeur résiduelle. Le modèle Takaful représente un solde simplifié du fonds avec au plus un déclenchement annuel. Il nécessite des séries historiques, une analyse de dépendance, de solvabilité, de gouvernance et une validation réglementaire et actuarielle avant tout usage opérationnel.
 - Contrôles locaux depuis la racine du dépôt avec Node.js — `node tests/engine.test.js` puis `node tests/atelier.test.js`.
 
 ## دليل مختصر
 
-اختر المشروع النشط أو أنشئ فكرة جديدة. حدّد الموضوع والفئة والخدمة والإشكالية، ثم راجع المسودة والأسئلة والعتبات والقيم المالية قبل بدء جمع الإجابات. تحفظ كل دراسة في متصفح المشرف، ويمكن نقلها بنسخة JSON تتضمن الإجابات. لا تتزامن الدراسات الجديدة تلقائيًا مع قاعدة بيانات الطاقة الشمسية. لا تُدخل بيانات تعريفية عن المشاركين. إنشاء عرض PowerPoint متاح للمشرف الرئيسي. قيم المحاكاة لا تمثل نتائج ميدانية أو توصية مالية.
+اختر المشروع النشط أو أنشئ فكرة جديدة. حدّد الموضوع والفئة والخدمة والإشكالية، ثم راجع المسودة والأسئلة والعتبات والقيم المالية قبل بدء جمع الإجابات. تُحفظ الدراسات والإجابات في قاعدة خاصة بكل مشرف، مع نسخة محلية عند انقطاع الاتصال. افتح الدراسات القديمة من المتصفح والرابط الأصلي وانتظر ظهور تأكيد المزامنة قبل تغيير الرابط. يمكن نقل نسخة بالإجابات بصيغة JSON. يستخدم المساعد وصف الفكرة فقط. لا تُدخل بيانات تعريفية عن المشاركين. إنشاء عرض PowerPoint متاح للمشرف الرئيسي. قيم المحاكاة لا تمثل نتائج ميدانية أو توصية مالية.
