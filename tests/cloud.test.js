@@ -91,6 +91,21 @@ async function verify() {
   assert(!mixed.method.includes('300'));
   assert.equal(mixed.questions[4].q, 'Quel montant annuel en MRU ?');
   assert(mixed.questions[5].q.endsWith('?'));
+  let refreshed = 0,
+    calls = 0;
+  const client = global.PaygAuth.client();
+  global.PaygAuth.client = () => client;
+  client.auth.refreshSession = async () => {
+    refreshed++;
+    return client.auth.getSession();
+  };
+  global.fetch = async () =>
+    ++calls === 1 ? Response.json({ error: 'auth' }, { status: 401 }) : Response.json({ rows: [] });
+  assert.deepEqual((await C.request('studies', null, 'test@example.invalid')).rows, []);
+  assert.equal(refreshed, 1);
+  global.fetch = async () => Response.json({ error: 'auth' }, { status: 401 });
+  await assert.rejects(C.request('studies', null, 'test@example.invalid'), { status: 401 });
+  assert.equal(refreshed, 2);
   global.fetch = old;
   for (const endpoint of ['studies', 'assistant']) {
     let status;

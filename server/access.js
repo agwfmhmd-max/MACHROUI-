@@ -7,7 +7,11 @@ async function supervisor(req) {
     headers: { apikey: config.SUPABASE_ANON_KEY, Authorization: bearer },
     signal: AbortSignal.timeout(9000),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.warn('MACHROUI identity check', res.status);
+    if (res.status === 401 || res.status === 403) return null;
+    throw Object.assign(new Error('identity unavailable'), { code: 503 });
+  }
   const user = await res.json();
   if (
     !user.id ||

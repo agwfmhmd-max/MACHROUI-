@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const id = () => root.crypto.randomUUID();
-  async function request(endpoint, data, expectedEmail) {
+  let renewing;
+  async function request(endpoint, data, expectedEmail, retry = true) {
     const client = root.PaygAuth?.client();
     const {
       data: { session },
@@ -23,6 +24,18 @@
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
+      // Retry only a rejected identity check. The server has not processed the body at this point.
+      if (retry && response.status === 401 && result.error === 'auth' && client.auth.refreshSession) {
+        const email = session.user.email;
+        if (!renewing)
+          renewing = client.auth.refreshSession().finally(() => {
+            renewing = null;
+          });
+        const refreshed = await renewing;
+        if (!refreshed.error && refreshed.data?.session?.user?.email?.toLowerCase() === email.toLowerCase()) {
+          return request(endpoint, data, email, false);
+        }
+      }
       throw Object.assign(Error('sync'), { status: response.status, reason: result.error });
     }
     return response.json();
