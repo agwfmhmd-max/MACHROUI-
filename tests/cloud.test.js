@@ -78,6 +78,19 @@ async function verify() {
   assert.equal(result.origin, 'ai');
   assert.equal(result.questions.length, 6);
   assert.deepEqual(body, sanitize(p));
+  const raw = await (await global.fetch('/api/assistant', { body: '{}' })).json();
+  const mixed = ResearchAI.parse(
+    JSON.stringify({
+      ...raw.draft,
+      method: 'Recruter 300 participants',
+      budget: 'Quel montant annuel en MRU ? Pourquoi ?',
+      feedback: 'Recueillir les observations.',
+    }),
+    M.create('takaful', 'fr'),
+  );
+  assert(!mixed.method.includes('300'));
+  assert.equal(mixed.questions[4].q, 'Quel montant annuel en MRU ?');
+  assert(mixed.questions[5].q.endsWith('?'));
   global.fetch = old;
   for (const endpoint of ['studies', 'assistant']) {
     let status;
