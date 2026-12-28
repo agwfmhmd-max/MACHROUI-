@@ -1,4 +1,5 @@
 'use strict';
+const { getVercelOidcToken } = require('@vercel/oidc');
 const text = { type: 'string' };
 const pair = {
   type: 'object',
@@ -30,9 +31,27 @@ function sanitize(value) {
   return brief;
 }
 async function generate(value) {
+  const brief=sanitize(value);
+  if(!brief)throw Error('brief');
+  let token=process.env.AI_GATEWAY_API_KEY;
+  if(!token){
+    try{token=await getVercelOidcToken()}catch{throw Error('configuration')}
+  }
+  if(!token)throw Error('configuration');
+  let last;
+  for(const model of ['google/gemini-2.5-flash-lite','openai/gpt-4.1-mini']){
+    try{return await complete(brief,token,model)}
+    catch(e){
+     last=e;
+     if(/^gateway-(401|402|403|429)$/.test(e.message))break;
+    }
+  }
+  throw last;
+}
+async function complete(value,token,model) {
   const brief = sanitize(value);
   if (!brief) throw Error('brief');
-  const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+
   if (!token) throw Error('configuration');
   const prompt =
     'Prepare a Mauritanian PFE feasibility research draft. All values must be written in ' +
@@ -41,9 +60,9 @@ async function generate(value) {
   const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(40000),
+    signal: AbortSignal.timeout(19000),
     body: JSON.stringify({
-      model: 'google/gemini-2.5-flash-lite',
+      model,
       temperature: 0.3,
       max_tokens: 2200,
       messages: [
@@ -51,12 +70,29 @@ async function generate(value) {
         { role: 'user', content: JSON.stringify(brief) },
       ],
       response_format: { type: 'json_schema', json_schema: { name: 'research', strict: true, schema } },
-      providerOptions: { gateway: { models: ['openai/gpt-4.1-mini'] } },
+
     }),
   });
   if (!response.ok) throw Error('gateway-' + response.status);
   const data = await response.json();
-  const draft = JSON.parse(data.choices[0].message.content);
+  const content=data.choices?.[0]?.message?.content;
+  if(!content)throw Error('format');
+  let draft;
+  try {draft=JSON.parse(content.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''))} catch{throw Error('format')}
+  if(!draft||typeof draft!=='object')throw Error('format');
+  const seen=new Set();
+  for(const name of Object.keys(properties)){
+   const v=draft[name];
+   const limit=['budget','feedback'].includes(name)?600:1500;
+   if(properties[name]===pair){
+     if(typeof v?.indicator!=='string'||v.indicator.length>180||typeof v?.question!=='string'||v.question.length>600)throw Error('format');
+     seen.add(v.question.trim().toLowerCase());
+   } else {
+     if(typeof v!=='string'||v.length>limit)throw Error('format');
+     if(limit===600)seen.add(v.trim().toLowerCase());
+   }
+  }
+  if(seen.size!==6)throw Error('format');
   if (
     !Object.keys(properties).every((key) =>
       properties[key] === pair
