@@ -618,6 +618,23 @@
       ['Réseau mobile indisponible', 'Moyen', 'Code OTP hors ligne, choix des zones couvertes'],
       ['Changement réglementaire', 'Moyen', 'Veille juridique, partenariat avec un établissement agréé, conseil juridique'],
       ['Fraude / contournement du verrouillage', 'Faible à moyen', 'Modules inviolables, contrôle des équipements, récupération des kits']], { widths: [30, 12, 58], fs: 17 });
+    if (window.PaygMethods) { // 6.7 Méthodes : PESTEL, sensibilité détaillée et chocs (module « Méthodes » de la plateforme)
+      try {
+        const PM = window.PaygMethods, pe = PM.pestelData(), sens = PM.sensitivity(ctx.state, 'central', 20), shk = PM.shocks(ctx.state, 'central');
+        H2('6.7 Méthodes : analyse PESTEL, sensibilité et chocs');
+        P('Trois méthodes complètent l’analyse des risques : l’**analyse PESTEL** (environnement externe), la **sensibilité** (hypothèse par hypothèse, ± 20 %) et les **chocs** (stress tests) appliqués au scénario Réaliste. Les notes PESTEL vont de −3 (menace forte) à +3 (opportunité forte).');
+        caption('Tableau', 'Analyse PESTEL du projet');
+        table([['Dimension', 'Facteur', 'Note']].concat(pe.reduce((acc, d) => acc.concat(d.rows.map((r) => [d.fr, r.fr, (r.score > 0 ? '+' : '') + r.score])), [])), { widths: [18, 72, 10], fs: 16 });
+        if (sens) {
+          caption('Tableau', 'Sensibilité de la VAN (scénario Réaliste, ± 20 % par hypothèse)');
+          table([['Hypothèse', 'VAN −20 % (MRU)', 'VAN +20 % (MRU)', 'Amplitude (MRU)']].concat(sens.rows.slice(0, 10).map((r) => [r.fr, num(r.lo.npv, 0), num(r.hi.npv, 0), num(r.swing, 0)])), { widths: [43, 19, 19, 19], fs: 17 });
+        }
+        if (shk) {
+          caption('Tableau', 'Chocs et stress tests (scénario Réaliste)');
+          table([['Choc', 'VAN après choc (MRU)', 'Récupération', 'Verdict']].concat([['Cas de base', num(shk.base.npv, 0), shk.base.pb == null ? '> 60 mois' : shk.base.pb + ' mois', shk.base.npv >= 0 ? 'Rentable' : 'Non rentable']]).concat(shk.rows.map((r) => [r.fr, num(r.m.npv, 0), r.m.pb == null ? '> 60 mois' : r.m.pb + ' mois', r.ok ? 'Résiste' : 'Ne résiste pas'])), { widths: [50, 20, 15, 15], fs: 16 });
+        }
+      } catch (e) { console.warn('[report] section Méthodes ignorée', e); }
+    }
     note('**Place dans l’histoire.** Ces risques et ces sensibilités permettent de formuler la décision de la conclusion.');
 
     /* =================== CONCLUSION =================== */

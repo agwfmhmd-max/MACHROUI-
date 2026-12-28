@@ -208,6 +208,10 @@
                 <i class="fa-solid fa-square-poll-vertical text-cyan-400"></i>
                 <span data-key="navModule5">5. Étude de marché (Enquête)</span>
             </a>
+            <a href="#module-methods" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs sm:text-sm font-medium text-slate-200 transition flex items-center gap-2">
+                <i class="fa-solid fa-diagram-project text-fuchsia-400"></i>
+                <span id="mtNavTxt">7. Méthodes (PESTEL · Sensibilité · Chocs)</span>
+            </a>
             <a href="#module-assumptions" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs sm:text-sm font-medium text-slate-200 transition flex items-center gap-2">
                 <i class="fa-solid fa-table-list text-amber-400"></i>
                 <span data-k2="navAsm"></span>
@@ -690,6 +694,16 @@
             </details>
         </section>
 
+        <!-- MODULE 7 : Méthodes (PESTEL, sensibilité, chocs) -->
+        <section id="module-methods" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl space-y-6">
+            <div class="border-b border-slate-800 pb-4">
+                <span id="mtTag" class="bg-fuchsia-500/20 text-fuchsia-400 text-xs font-bold px-2.5 py-1 rounded-full border border-fuchsia-500/30">Méthodes</span>
+                <h3 id="mtTitle" class="text-xl font-bold text-white mt-2">Méthodes d’analyse : PESTEL, sensibilité et chocs</h3>
+                <p id="mtDesc" class="text-xs sm:text-sm text-slate-400 mt-1"></p>
+            </div>
+            <div id="methodsRoot"></div>
+        </section>
+
         <!-- ANNEXE : hypothèses du modèle & exports -->
         <section id="module-assumptions" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl space-y-6">
             <div class="border-b border-slate-800 pb-4">
@@ -759,6 +773,7 @@
     <script src="pptx.js"></script>
     <script src="auth.js"></script>
     <script src="stats.js"></script>
+    <script src="methods.js"></script>
     <script>
         // Dictionary of translations
         let currentLang = 'fr';
