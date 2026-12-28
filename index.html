@@ -5,8 +5,9 @@
     <script>try{if(localStorage.getItem("payg_theme")==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}}catch(e){}</script>
     <script>document.documentElement.classList.add("auth-locked");</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Solar PAYG Mauritanie - Prototype FinTech & Énergie</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <title>مَشروعي • MACHROUI | PFE • BUSINESS PLAN • FINANCE</title>
+    <meta name="description" content="مَشروعي • MACHROUI — من فكرة التخرج إلى مشروع قابل للتحقيق">
+    <link rel="icon" type="image/svg+xml" href="atelier/machroui.svg">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -16,6 +17,7 @@
     <!-- Supabase JS (lecture de l'équipe et des résultats de l'enquête depuis la base de données) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Moteur de calcul (enquête → prix → scénarios → exports) et couche interface de l'étude -->
+    <script src="site-config.js"></script>
     <script src="engine.js"></script>
     <script src="study.js"></script>
     <script>
@@ -103,8 +105,12 @@
             <i class="fa-solid fa-globe"></i><span id="lgLangTxt">العربية</span>
         </button>
         <div class="gate-wrap">
- <div class="gate-art"><div class="gate-brand"><img src="logo.svg" alt="" width="48" height="48"> ISCAE <span>2027</span></div><h2><span class="lab-fr">Atelier des études<br>de faisabilité</span><span class="lab-ar">مساحة دراسات<br>الجدوى</span></h2>
- <p><span class="lab-fr">Banque & Assurance &nbsp; / &nbsp; Mauritanie</span><span class="lab-ar">البنك والتأمين &nbsp; / &nbsp; موريتانيا</span></p></div>
+ <div class="gate-art">
+  <div class="gate-brand" dir="ltr"><img src="atelier/machroui.svg" alt="" width="51" height="51"> MACHROUI</div>
+  <h2 lang="ar" dir="rtl">مَشروعي</h2>
+  <div class="brand-line" dir="ltr">PFE • BUSINESS PLAN • FINANCE</div>
+  <p lang="ar" dir="rtl">من فكرة التخرج إلى مشروع قابل للتحقيق</p>
+ </div>
  <div class="gate-panel">
             <div class="flex flex-col items-center text-center mb-6">
                 <div class="gate-tag"><span class="lab-fr">ESPACE DE RECHERCHE</span><span class="lab-ar">مساحة البحث العلمي</span></div><h1><span class="lab-fr">Connexion</span><span class="lab-ar">تسجيل الدخول</span></h1>
@@ -137,13 +143,10 @@
     <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap justify-between items-center gap-4">
             <div class="flex items-center space-x-3 rtl:space-x-reverse">
-                <img src="logo.svg" alt="Logo Solar PAYG Mauritanie" width="56" height="56" class="w-14 h-14 shrink-0 drop-shadow-lg">
-                <div>
-                    <h1 class="font-bold text-lg sm:text-xl text-white tracking-wide flex items-center gap-2">
-                        <span class="sun-heading">Solar PAYG Mauritanie</span><span class="other-heading"><span class="lab-fr">Atelier des études</span><span class="lab-ar">مساحة الدراسات</span></span>
-                        <span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono">2027</span>
-                    </h1>
-                    <p class="text-xs text-slate-400" data-key="headerSubtitle">Financement PAYG de l’Énergie Solaire : Scoring de Crédit, Micro-assurance et Paiement Mobile</p>
+                <img src="atelier/machroui.svg" alt="" width="52" height="52" class="shrink-0">
+                <div class="brand-title">
+                    <h1><span lang="ar" dir="rtl">مَشروعي</span> <b dir="ltr">MACHROUI</b></h1>
+                    <p dir="ltr">PFE • BUSINESS PLAN • FINANCE</p>
                 </div>
             </div>
 
@@ -764,7 +767,7 @@
     <!-- Pied de page strict avec l'année 2027 -->
     <footer class="border-t border-slate-800 bg-slate-900 py-6 text-center text-xs text-slate-500">
         <div class="max-w-7xl mx-auto px-4">
-            <p class="font-medium text-slate-400" id="footerCopyright" data-key="footerCopyright">© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés.</p>
+            <p class="font-medium text-slate-400" id="footerCopyright" data-key="footerCopyright">© 2027 MACHROUI • مَشروعي — MDA — Tous droits réservés.</p>
             <p class="mt-1 text-[11px] text-slate-600" id="footerSub" data-key="footerSub">Prototype interactif d'étude de faisabilité d'entreprise pour le Département Management, Economie et Droit.</p>
         </div>
     </footer>
@@ -888,7 +891,7 @@
                 teamError: "Impossible de charger les membres de l'équipe pour le moment.",
                 teamEmpty: "Aucun membre n'est encore configuré.",
                 teamFallbackRole: "Membre de l'équipe de recherche",
-                footerCopyright: "© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés.",
+                footerCopyright: "© 2027 MACHROUI • مَشروعي — MDA — Tous droits réservés.",
                 footerSub: "Prototype interactif d'étude de faisabilité d'entreprise pour le Département Management, Economie et Droit."
             },
             ar: {
@@ -995,7 +998,7 @@
                 teamError: "تعذّر تحميل أعضاء الفريق حاليًا.",
                 teamEmpty: "لا يوجد أعضاء مهيؤون بعد.",
                 teamFallbackRole: "عضو في فريق البحث",
-                footerCopyright: "© 2027 Solar PAYG Mauritanie — MDA — جميع الحقوق محفوظة.",
+                footerCopyright: "© 2027 MACHROUI • مَشروعي — MDA — جميع الحقوق محفوظة.",
                 footerSub: "نموذج أولي وتطبيقي لدراسة جدوى المشاريع - قسم الإدارة والاقتصاد والقانون (Management, Economie et Droit)."
             }
         };
@@ -1451,21 +1454,7 @@
         // Base de données Supabase : membres de l'équipe + résultats de l'enquête
         // (lecture seule, clé anonyme publique uniquement — jamais la clé service_role)
         // =====================================================================
-        const APP_CONFIG = {
-            SUPABASE_URL: "https://xposdpygdmivhgcbisjl.supabase.co",       // ex. https://xxxxxxxx.supabase.co  (même projet que la plateforme d'enquête)
-            SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhwb3NkcHlnZG1pdmhnY2Jpc2psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NzAxMzIsImV4cCI6MjEwMjE0NjEzMn0.dAdRduHZbxGCsoFr6rC72nf8LIYJkZxFNNKNpwv9hqo",  // clé « anon / public » du projet Supabase
-            SURVEY_SLUG: "solar-payg-mauritanie-2027",
-            // Connexion des superviseurs : un compte « User » par superviseur dans Supabase (Authentication > Users).
-            // « email » = e-mail du compte ; le mot de passe n'est JAMAIS écrit ici (vérifié par Supabase).
-            // « admin: true » = superviseur principal (MDA) : seul à pouvoir supprimer un jeu d'hypothèses et à voir les Statistiques.
-            // Ces droits sont AUSSI imposés côté base de données (supabase_security.sql) : le navigateur ne fait que les refléter.
-            AUTH_USERS: [
-                { name: "MDA",        email: "agwfmhmd@gmail.com",           admin: true },
-                { name: "ELHOUSSEIN", email: "elhousseinainina58@gmail.com" },
-                { name: "TOUTOU",     email: "toutoukhatri443@gmail.com" },
-                { name: "Neine",      email: "mahmoudneine594@gmail.com" }
-            ]
-        };
+
 
         const RESULT_COLORS = ['#3b82f6', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
         const TOP_COLOR = '#10b981';
@@ -1752,6 +1741,7 @@
     <script src="atelier/model.js"></script>
     <script src="atelier/assistant.js"></script>
     <script src="atelier/output.js"></script>
+    <script src="atelier/cloud.js"></script>
     <script src="atelier/ui.js"></script>
 </body>
 </html>

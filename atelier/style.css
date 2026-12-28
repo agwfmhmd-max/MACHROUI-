@@ -3,22 +3,17 @@ html {
 }
 html[lang='fr'] .lab-ar,
 html[lang='ar'] .lab-fr,
-.other-heading,
-.other-study .sun-heading,
 .other-study #profChip,
 .other-study header [data-key='headerSubtitle'],
 .other-study header div:has(> #headerInsolvencyRate),
 .other-study body > section,
 .other-study main > nav,
 .other-study main > section:not(#module-team):not(#module-stats),
-.other-study #footerCopyright,
 .studio-detail body > section,
 .studio-detail main {
   display: none !important;
 }
-.other-study .other-heading {
-  display: inline !important;
-}
+
 #loginGate {
   background: radial-gradient(ellipse at 15% 30%, #164554 0, transparent 60%), #071b26;
   padding: 48px 5vw;
@@ -635,5 +630,105 @@ html.light #atelier {
   #printArea article p {
     white-space: pre-line;
     margin: 0.6em 0;
+  }
+}
+
+.brand-title h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-weight: 800;
+  font-size: 21px;
+}
+.brand-title h1 span,
+.gate-art [lang='ar'] {
+  font-family: Cairo, Arial, sans-serif;
+  letter-spacing: 0;
+}
+.brand-title h1 b {
+  font-size: 18px;
+  letter-spacing: 0.045em;
+}
+.brand-title p,
+.brand-line {
+  letter-spacing: 0.13em;
+  font:
+    700 10px/1.6 Inter,
+    Arial,
+    sans-serif;
+  color: #6be0c6;
+}
+.light .brand-title p {
+  color: #086351;
+}
+.gate-brand img {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.gate-art {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.gate-art h2[lang='ar'],
+html[lang='ar'] .gate-art h2[lang='ar'] {
+  font-size: 56px;
+  line-height: 1.45;
+  margin: 18px 0 4px;
+}
+.gate-art .brand-line {
+  font-size: 12px;
+  color: #ffe2a0;
+  letter-spacing: 0.16em;
+}
+.gate-art p[lang='ar'] {
+  font-weight: 700;
+  font-size: 19px;
+  color: white;
+  margin-top: 10px;
+  text-shadow: 0 1px 8px #0a3547;
+}
+.gate-art:before {
+  background: linear-gradient(#062633b3 0%, #06263366 45%, transparent 73%);
+}
+#atelier .cloud-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--green);
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+#atelier .cloud-state button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+#atelier .cloud-state.pending {
+  color: var(--muted);
+}
+#atelier .cloud-state.error {
+  color: #fbbf24;
+}
+html.light #atelier .cloud-state.error {
+  color: #99440e;
+}
+@media (max-width: 700px) {
+  .gate-art h2[lang='ar'],
+  html[lang='ar'] .gate-art h2[lang='ar'] {
+    font-size: 32px;
+    margin: 7px 0 0;
+  }
+  .gate-art .brand-line {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .gate-art p[lang='ar'] {
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .gate-art:before {
+    background: #06263380;
   }
 }

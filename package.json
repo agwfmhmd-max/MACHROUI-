@@ -1,0 +1,15 @@
+{
+  "name": "machroui-pfe",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "node tests/engine.test.js && node tests/atelier.test.js && node tests/cloud.test.js",
+    "build": "node server/build.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  }
+}

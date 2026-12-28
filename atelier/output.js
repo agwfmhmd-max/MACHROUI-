@@ -92,7 +92,7 @@
     add(
       t('Synthèse', 'الملخص'),
       p.objective,
-      t('Collecte locale', 'الجمع المحلي') +
+      t('Enquête du projet', 'استبيان المشروع') +
         ' · ' +
         n +
         ' / ' +
@@ -205,8 +205,8 @@
       decision,
       n === 0
         ? t(
-            'Aucune observation locale. La demande reste à mesurer.',
-            'لا توجد ملاحظات محلية بعد. لا يزال الطلب بحاجة للقياس.',
+            'Aucune observation. La demande reste à mesurer.',
+            'لا توجد ملاحظات بعد. لا يزال الطلب بحاجة للقياس.',
           )
         : t(
             'Vérifier la représentativité et analyser les non-réponses avant de généraliser.',
@@ -222,8 +222,8 @@
           'لم تضف مراجع بعد. أضف المؤلف والعنوان والتاريخ والرابط قبل المناقشة.',
         ),
       t(
-        'Les effectifs proviennent uniquement des saisies locales de cette version du questionnaire.',
-        'الأعداد مستمدة فقط من الإدخالات المحلية لهذه النسخة من الاستبيان.',
+        'Les effectifs proviennent uniquement des saisies de cette version du questionnaire.',
+        'الأعداد مستمدة فقط من الإدخالات لهذه النسخة من الاستبيان.',
       ),
     );
     add(
@@ -307,7 +307,7 @@
         props: { heading: level === 1 ? D.HeadingLevel.HEADING_1 : D.HeadingLevel.HEADING_2, keepNext: true },
       });
     const children = [
-      para('ISCAE    /    2027     •     ' + t('Étude de faisabilité', 'دراسة الجدوى'), {
+      para('MACHROUI    /    ISCAE 2027     •     ' + t('Étude de faisabilité', 'دراسة الجدوى'), {
         run: { bold: true, color: '007766' },
       }),
       heading(p.title, 1),
@@ -324,7 +324,7 @@
     );
     const doc = new D.Document({
       title: p.title,
-      creator: 'ISCAE',
+      creator: 'MACHROUI • ISCAE',
       sections: [
         {
           footers: {
@@ -334,7 +334,7 @@
                   children: [
                     new D.TextRun({
                       children: [
-                        'ISCAE    /    2027      •      ',
+                        'MACHROUI    /    ISCAE 2027      •      ',
                         D.PageNumber.CURRENT,
                         ' / ',
                         D.PageNumber.TOTAL_PAGES,
@@ -356,7 +356,7 @@
     const pres = new root.PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';
     pres.title = p.title;
-    pres.author = 'ISCAE';
+    pres.author = 'MACHROUI • ISCAE';
     const rtl = p.lang === 'ar',
       t = tr(p.lang);
     let num = 0;
@@ -386,7 +386,7 @@
         });
       rect(0, 0, 13.34, 0.1, cover ? mint : '008F79');
       text(
-        'ISCAE    /    2027     •     ' + t('ÉTUDE DE FAISABILITÉ', 'دراسة الجدوى'),
+        'MACHROUI    /    ISCAE 2027     •     ' + t('ÉTUDE DE FAISABILITÉ', 'دراسة الجدوى'),
         0.76,
         0.4,
         11.8,

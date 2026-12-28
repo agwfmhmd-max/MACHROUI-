@@ -1,0 +1,154 @@
+/* Keep the existing local cache. Missing or divergent server rows never delete drafts. */
+(function (root) {
+  'use strict';
+  const id = () => root.crypto.randomUUID();
+  async function request(endpoint, data, expectedEmail) {
+    const client = root.PaygAuth?.client();
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    if (
+      !session?.access_token ||
+      !session.user?.email ||
+      session.user.email.toLowerCase() !== (expectedEmail || root.PaygAuth.user()?.email)?.toLowerCase()
+    )
+      throw Error('auth');
+    const response = await fetch('/api/' + endpoint, {
+      method: data ? 'POST' : 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: data ? JSON.stringify(data) : undefined,
+      signal: AbortSignal.timeout(50000),
+    });
+    if (!response.ok) throw Object.assign(Error('sync'), { status: response.status });
+    return response.json();
+  }
+  function prepare(db) {
+    if (db.sync === undefined) {
+      db.sync = db.items.map((p, i) => {
+        const original = Object.keys(root.ResearchModel.presets)[i] === p.kind;
+        const untouched =
+          original && JSON.stringify(root.ResearchModel.create(p.kind, p.lang)) === JSON.stringify(p);
+        return { id: original ? 'preset-' + p.kind + '-' + p.lang : id(), rev: 0, pending: !untouched };
+      });
+    }
+    if (
+      !Array.isArray(db.sync) ||
+      db.sync.length !== db.items.length ||
+      db.sync.some((x) => !x || typeof x.id !== 'string' || !Number.isSafeInteger(x.rev) || x.rev < 0)
+    )
+      throw Error('cache');
+    return db;
+  }
+  function change(db, i, copy) {
+    const sync = db.sync.slice();
+    sync[i] = copy ? { id: id(), rev: 0, pending: true } : { ...sync[i], pending: true };
+    return sync;
+  }
+  function merge(db, rows) {
+    if (
+      !Array.isArray(rows) ||
+      rows.some(
+        (r) =>
+          !r ||
+          typeof r.id !== 'string' ||
+          !Number.isSafeInteger(r.rev) ||
+          r.rev < 1 ||
+          !root.ResearchModel.valid(r.study),
+      )
+    )
+      throw Error('cloud');
+    const next = structuredClone(db);
+    let conflict = false;
+    for (const row of rows) {
+      let i = next.sync.findIndex((m) => m.id === row.id);
+      if (i >= 0) {
+        const m = next.sync[i];
+        if (m.rev > row.rev) throw Error('stale');
+        if (m.pending && JSON.stringify(next.items[i]) !== JSON.stringify(row.study)) {
+          if (m.rev === row.rev) continue;
+          // Preserve divergent edits as a separate, named copy.
+          m.id = id();
+          m.rev = 0;
+          const p = next.items[i];
+          p.name = p.name.slice(0, 210) + (p.lang === 'ar' ? ' · نسخة متعارضة' : ' · copie en conflit');
+          i = -1;
+          conflict = true;
+        }
+      }
+      if (i < 0) i = next.items.length;
+      next.items[i] = row.study;
+      next.sync[i] = { id: row.id, rev: row.rev, pending: false };
+    }
+    if (next.sync.some((m) => m.rev > 0 && !rows.some((r) => r.id === m.id))) throw Error('stale');
+    return { next, conflict };
+  }
+  function changes(db) {
+    return db.sync.flatMap((m, i) => (m.pending ? [{ id: m.id, rev: m.rev, study: db.items[i] }] : []));
+  }
+  function connect(email, read, accept, notify) {
+    let running = false,
+      again = false,
+      closed = false;
+    async function refresh() {
+      if (closed) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      notify('pending');
+      try {
+        let conflict = false;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const { rows } = await request('studies', null, email);
+          if (closed) return;
+          const merged = merge(read(), rows);
+          conflict ||= merged.conflict;
+          if (!accept(merged.next)) throw Error('tab');
+          const batch = changes(merged.next);
+          if (batch.length) {
+            try {
+              const saved = await request('studies', { changes: batch }, email);
+              if (closed) return;
+              const current = structuredClone(read());
+              // A second edit during upload must keep its pending flag and inherit the confirmed revision.
+              for (const sent of batch) {
+                const i = current.sync.findIndex((x) => x.id === sent.id);
+                const ack = saved.rows.find((x) => x.id === sent.id);
+                if (i < 0 || ack?.rev !== sent.rev + 1) throw Error('ack');
+                current.sync[i].rev = ack.rev;
+                current.sync[i].pending = JSON.stringify(current.items[i]) !== JSON.stringify(sent.study);
+              }
+              const result = merge(current, saved.rows);
+              if (!accept(result.next)) throw Error('tab');
+              if (changes(result.next).length) again = true;
+            } catch (e) {
+              if (e.status === 409) continue;
+              throw e;
+            }
+          }
+          notify(conflict ? 'conflict' : 'ok');
+          return;
+        }
+        throw Error('collision');
+      } catch (e) {
+        if (!closed) notify(e.status === 413 ? 'large' : e.message === 'tab' ? 'tab' : 'error');
+      } finally {
+        running = false;
+        if (again && !closed) {
+          again = false;
+          refresh();
+        }
+      }
+    }
+    return {
+      refresh,
+      close() {
+        closed = true;
+      },
+    };
+  }
+  root.MachrouiCloud = { request, prepare, merge, change, changes, connect };
+})(globalThis);

@@ -1,0 +1,20 @@
+'use strict';
+const config = require('../site-config.js');
+async function supervisor(req) {
+  const bearer = req.headers.authorization || '';
+  if (!/^Bearer [^\s]+$/.test(bearer)) return null;
+  const res = await fetch(config.SUPABASE_URL + '/auth/v1/user', {
+    headers: { apikey: config.SUPABASE_ANON_KEY, Authorization: bearer },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) return null;
+  const user = await res.json();
+  if (
+    !user.id ||
+    !user.email_confirmed_at ||
+    !config.AUTH_USERS.some((u) => u.email === user.email?.toLowerCase())
+  )
+    return null;
+  return user.id;
+}
+module.exports = { supervisor };

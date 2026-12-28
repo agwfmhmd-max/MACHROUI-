@@ -1,0 +1,22 @@
+'use strict';
+const { supervisor } = require('../server/access.js');
+const { generate, sanitize } = require('../server/generate.js');
+const requests = new Map();
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
+  try {
+    const id = await supervisor(req);
+    if (!id) return res.status(401).json({ error: 'auth' });
+    const brief = sanitize(req.body);
+    if (!brief) return res.status(400).json({ error: 'brief' });
+    const now = Date.now(),
+      recent = (requests.get(id) || []).filter((t) => t > now - 60000);
+    if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
+    requests.set(id, [...recent, now]);
+    return res.status(200).json({ draft: await generate(brief) });
+  } catch (e) {
+    console.warn('MACHROUI assistant', /^gateway-\d+$/.test(e.message) ? e.message : 'unavailable');
+    return res.status(503).json({ error: 'unavailable' });
+  }
+};

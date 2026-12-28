@@ -1,0 +1,19 @@
+'use strict';
+const { supervisor } = require('../server/access.js');
+const { database, rowsOK } = require('../server/database.js');
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'method' });
+  try {
+    const id = await supervisor(req);
+    if (!id) return res.status(401).json({ error: 'auth' });
+    const rows = req.method === 'POST' ? req.body?.changes : null;
+    if (req.method === 'POST' && !rowsOK(rows)) return res.status(400).json({ error: 'invalid' });
+    const saved = await database(id, rows);
+    return res.status(200).json({ rows: saved });
+  } catch (e) {
+    const code = [400, 409, 413].includes(e.code) ? e.code : 503;
+    console.warn('MACHROUI database', code, e.name);
+    return res.status(code).json({ error: code === 409 ? 'conflict' : 'storage' });
+  }
+};

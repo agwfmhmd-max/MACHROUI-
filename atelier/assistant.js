@@ -1,4 +1,4 @@
-/* Run inference in the browser. No survey answers, credentials or names are sent to a model provider. */
+/* Online generation sends only the brief. Local inference remains opt-in. */
 (function (root) {
   'use strict';
   const model = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC';
@@ -78,7 +78,13 @@
     });
     return parse(response.choices[0].message.content, base);
   }
+  async function online(base) {
+    const { lang, title, offer, problem, audience } = base;
+    const data = await root.MachrouiCloud.request('assistant', { lang, title, offer, problem, audience });
+    return parse(JSON.stringify(data.draft), base);
+  }
   root.ResearchAI = {
+    online,
     generate,
     parse,
     stop() {

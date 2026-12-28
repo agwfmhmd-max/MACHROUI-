@@ -35,14 +35,53 @@
     node.classList.toggle('warn', bad);
     node.hidden = !msg;
   }
-  function persist(next) {
+  let cloud,
+    state = 'pending';
+  const C = window.MachrouiCloud;
+  function status(value) {
+    state = value;
+    const panel = $('cloudState');
+    if (!panel) return;
+    const texts = {
+      pending: t('Synchronisation en cours…', 'جارٍ مزامنة الدراسات…'),
+      ok: t('Études synchronisées avec la base de données', 'تمت مزامنة الدراسات مع قاعدة البيانات'),
+      error: t('Copie locale sauvegardée. Synchronisation en attente.', 'تم حفظ نسخة محلية. المزامنة معلّقة.'),
+      conflict: t(
+        'Conflit entre appareils. Les deux versions ont été conservées.',
+        'تعارض بين جهازين. تم الاحتفاظ بالنسختين.',
+      ),
+      large: t(
+        'Limite de stockage atteinte. Copie locale uniquement.',
+        'بلغت حد التخزين. التعديلات محفوظة محليًا فقط.',
+      ),
+      tab: t(
+        'Un autre onglet a modifié vos études. Rechargez la page après vérification.',
+        'تغيّرت الدراسات في تبويب آخر. راجع تعديلاتك قبل إعادة التحميل.',
+      ),
+    };
+    panel.className = 'cloud-state ' + (state === 'ok' ? '' : state === 'pending' ? 'pending' : 'error');
+    panel.innerHTML =
+      icon(state === 'ok' ? 'cloud' : 'arrows-rotate') +
+      '<span>' +
+      texts[state] +
+      '</span>' +
+      (state === 'pending' ? '' : btn('sync', t('Synchroniser', 'مزامنة')));
+  }
+  function accept(next) {
+    const changed = JSON.stringify(db.items) !== JSON.stringify(next.items);
+    if (dirty && JSON.stringify(study()) !== JSON.stringify(next.items[next.active])) return false;
+    if (!persist(next, true)) return false;
+    if (changed && !dirty) render();
+    return true;
+  }
+  function persist(next, background = false) {
     try {
       if (localStorage.getItem(key) !== raw) throw Error('conflict');
       const s = JSON.stringify(next);
       localStorage.setItem(key, s);
       raw = s;
       db = next;
-      dirty = false;
+      if (!background) dirty = false;
       return true;
     } catch (e) {
       info(
@@ -68,18 +107,22 @@
     const next = { ...db, items: db.items.slice() };
     if (copy) next.active = next.items.length;
     next.items[next.active] = p;
+    next.sync = C.change(db, next.active, copy);
     if (persist(next)) {
       tab = dest;
       render();
-      info(t('Enregistré sur cet appareil.', 'تم الحفظ على هذا الجهاز.'));
+      cloud?.refresh();
     }
   }
   function login(user) {
+    cloud?.close();
+    cloud = null;
+    state = 'pending';
     job++;
     db = null;
     host.innerHTML = '';
     $('printArea')?.replaceChildren();
-    document.title = 'ISCAE • 2027';
+    document.title = 'مَشروعي • MACHROUI';
     document.documentElement.classList.remove('other-study', 'studio-detail');
     dirty = false;
     tab = 'home';
@@ -93,10 +136,13 @@
           : JSON.parse(raw);
       if (!Array.isArray(db.items) || !db.items.every(M.valid) || !Number.isInteger(db.active) || !study())
         throw Error('storage');
-      if (raw === null) {
-        render();
-        persist(db);
-      } else render();
+      C.prepare(db);
+      render();
+      if (!persist(db)) return;
+      if (user.email && window.PaygAuth) {
+        cloud = C.connect(user.email, () => db, accept, status);
+        cloud.refresh();
+      } else status('error');
     } catch {
       db = null;
       host.textContent = t(
@@ -133,14 +179,15 @@
     const solar = p.kind === 'solar';
     return `<div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator', 'primary')}</div></div>
- <div class="box"><h3>${t('Collecte locale', 'جمع الإجابات محليًا')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses enregistrées sur ce navigateur.', 'إجابات محفوظة في هذا المتصفح.') : t('Aucune réponse locale. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات محلية. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
+ <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
  <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(v.name)}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
   }
   function assistant() {
     return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Décrivez votre idée. Les propositions sont enregistrées séparément et restent modifiables.', 'صف فكرتك. تُحفظ المقترحات في دراسة مستقلة قابلة للتعديل.')}</p>
  <div class="fields">${brief({})}</div>
  <div class="actions">${btn('prefill', t('Reprendre le sujet actif', 'استخدام الموضوع الحالي'), 'copy')}<button type="submit" class="primary">${icon('wand-magic-sparkles')}${t('Générer avec l’IA', 'توليد بالذكاء الاصطناعي')}</button><button type="submit" value="template">${t('Créer sans IA', 'إنشاء دون ذكاء اصطناعي')}</button></div>
- <p class="help">${t('IA locale • Qwen 2.5, WebGPU et connexion requise pour le premier téléchargement (environ 1 Go). Aucun envoi de réponses. Relisez les suggestions et ajustez les seuils proposés. Le mode sans IA utilise une trame instantanée.', 'ذكاء اصطناعي محلي عبر Qwen 2.5. يتطلب WebGPU واتصالًا للتنزيل الأول (نحو 1 غيغابايت). لا ترسل الإجابات. راجع المقترحات وعدّل العتبات. يعمل القالب الفوري دون ذكاء اصطناعي.')}</p></form>`;
+ <p class="help">${t('L’assistant en ligne utilise uniquement les quatre champs ci-dessus, sans les réponses. N’y saisissez pas de données personnelles. Vérifiez le brouillon et les seuils avant la collecte.', 'يرسل المساعد إلى خدمة الذكاء الاصطناعي الحقول الأربعة أعلاه فقط دون إجابات الاستبيان. لا تكتب بيانات شخصية. راجع المسودة والعتبات قبل الجمع.')}</p>
+ <details class="help"><summary>${t('Modèle local facultatif', 'نموذج محلي اختياري')}</summary><p>${t('WebGPU requis. Premier téléchargement d’environ 1 Go.', 'يتطلب WebGPU وتنزيل نحو 1 غيغابايت أول مرة.')}</p><button type="submit" value="local">${t('Générer sur cet appareil', 'التوليد على الجهاز')}</button></details></form>`;
   }
   function edit(p) {
     const names = {
@@ -196,7 +243,9 @@
  <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>`;
   }
   function results(p) {
-    return `<div class="box"><h3>${t('Résultats locaux', 'النتائج المحلية')} · ${p.answers.length}</h3>${M.stats(p)
+    return `<div class="box"><h3>${t('Résultats de l’enquête', 'نتائج الاستبيان')} · ${p.answers.length}</h3>${M.stats(
+      p,
+    )
       .map(
         (s, i) =>
           `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${s.rate != null ? `<progress max="100" value="${s.rate}"></progress>` : ''}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
@@ -249,7 +298,7 @@
     document.documentElement.classList.toggle('other-study', !solar);
     document.documentElement.classList.toggle('studio-detail', tab !== 'home');
     $('printArea')?.replaceChildren();
-    document.title = p.name + ' • ISCAE';
+    document.title = p.name + ' • MACHROUI | مَشروعي';
     const names = {
       home: t('Accueil', 'الرئيسية'),
       assistant: t('Assistant IA', 'مساعد ذكي'),
@@ -261,7 +310,8 @@
       output: t('Rapport & PowerPoint', 'التقرير والعرض'),
     };
     host.innerHTML = `<div class="lab-bar"><label>${t('Projet actif', 'المشروع النشط')}<select id="labPick">${db.items.map((v, i) => `<option value="${i}" ${db.active === i ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>${p.kind !== 'custom' && p.lang !== locale() ? btn('localize', t('Ouvrir le modèle français', 'فتح القالب العربي'), 'language', 'localize') : ''}${btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus', 'primary')}</div>
- <div class="lab-hero"><div class="eyebrow">ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
+ <div id="cloudState" role="status" class="cloud-state"></div>
+ <div class="lab-hero"><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
  <h2 dir="auto">${esc(p.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
  <nav aria-label="${t('Étude', 'الدراسة')}">${Object.entries(names)
    .map(([k, v]) =>
@@ -269,7 +319,8 @@
    )
    .join('')}</nav>
  <div id="labStatus" role="status" hidden></div><div id="labView">${views[tab](p)}</div>
- <div class="help">${icon('hard-drive')} ${t('Dossiers et réponses de l’atelier conservés dans ce navigateur par superviseur. Exportez une copie pour les transférer.', 'تُحفظ ملفات مساحة البحث وإجاباتها في هذا المتصفح لكل مشرف. صدّر نسخة لنقلها.')}</div>`;
+ <div class="help">${icon('lock')} ${t('Dossiers privés par superviseur. Une copie locale est conservée pour les interruptions de connexion.', 'الدراسات خاصة بكل مشرف، وتُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
+    status(state);
     dirty = false;
     if (tab === 'home' && solar) window.dispatchEvent(new Event('resize'));
   }
@@ -279,6 +330,10 @@
     if (!db) return;
     const [k, v] = action.split(':'),
       p = study();
+    if (k === 'sync') {
+      cloud?.refresh();
+      return;
+    }
     if (['tab', 'pick', 'copy', 'prefill', 'solar'].includes(k) && !canLeave()) {
       if ($('labPick')) $('labPick').value = db.active;
       return;
@@ -391,9 +446,10 @@
       const token = ++job;
       const busy = (v) => f.querySelectorAll('button,textarea').forEach((x) => (x.disabled = v));
       busy(true);
-      info(t('Initialisation du modèle local…', 'جارٍ تجهيز النموذج المحلي…'));
+      const local = e.submitter?.value === 'local';
+      info(t('Préparation de l’étude et des questions…', 'جارٍ إعداد الدراسة والأسئلة…'));
       try {
-        const candidate = await ResearchAI.generate(base, (n) => {
+        const candidate = await (local ? ResearchAI.generate : ResearchAI.online)(base, (n) => {
           if (token === job)
             info(n < 100 ? t('Chargement', 'تنزيل') + ' · ' + n + ' %' : t('Rédaction…', 'جارٍ الإعداد…'));
         });
@@ -402,8 +458,8 @@
         if (token === job)
           info(
             t(
-              'IA locale indisponible ou réponse incomplète. Vérifiez WebGPU et la connexion ou utilisez « Créer sans IA ».',
-              'تعذر تشغيل النموذج أو كان الرد ناقصًا. تحقق من WebGPU والاتصال أو اختر الإنشاء دون ذكاء اصطناعي.',
+              'Génération indisponible ou incomplète. Réessayez ou choisissez le modèle local ou la trame sans IA.',
+              'تعذر التوليد أو كان الرد ناقصًا. أعد المحاولة أو استخدم النموذج المحلي أو القالب الفوري.',
             ),
             true,
           );
@@ -431,7 +487,7 @@
         });
       const blob = await O[type](p, parts);
       if (token === job) {
-        O.download(blob, 'ISCAE-' + p.kind + '-' + (index + 1) + (word ? '.docx' : '.pptx'));
+        O.download(blob, 'MACHROUI-' + p.kind + '-' + (index + 1) + (word ? '.docx' : '.pptx'));
         info(t('Fichier prêt.', 'الملف جاهز.'));
       }
     } catch (e) {
@@ -447,6 +503,7 @@
       e.returnValue = '';
     }
   });
+  window.addEventListener('online', () => cloud?.refresh());
   window.addEventListener('payg-auth', (e) => login(e.detail.user));
   window.addEventListener('load', () => {
     if (db && !dirty) render();
