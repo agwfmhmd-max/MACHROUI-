@@ -1,0 +1,24 @@
+<svg viewBox="0 0 800 540" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#093544"/><stop offset=".59" stop-color="#29736f"/><stop offset=".9" stop-color="#ffb767"/></linearGradient>
+ <linearGradient id="sand" x2="1" y2=".35"><stop stop-color="#f8b762"/><stop offset="1" stop-color="#b65b37"/></linearGradient>
+ <linearGradient id="haze" x2=".2" y2="1"><stop stop-color="#164d51"/><stop offset="1" stop-color="#092d37"/></linearGradient>
+ <pattern id="cells" width="20" height="16" patternUnits="userSpaceOnUse"><rect width="20" height="16" fill="#174555" stroke="#83afaa" stroke-width="1"/></pattern>
+ <g id="tree" fill="#0b3740"><path d="M9 0l8-92 3 13 6-22-3 48 25-29 4 2-27 39L22 0zm8-47L-8-78l-26-13 6-2 22 9 24 23z"/><path d="M-74-93q-8-13 18-15 0-12 31-10 6-15 29-15 19-4 29 10 30-5 36 11 25 1 28 16-15 10-46 8-10 11-37 2-8 10-40-1-25 5-48-6"/></g>
+ <g id="panel"><path d="M40 0v35m40-35v35" stroke="#0b3340" stroke-width="5"/><path d="M-4 7l23-55h119L116 7Z" fill="url(#cells)" stroke="#bdd5c8" stroke-width="2"/><path d="M-4 8h120" stroke="#0b3340" stroke-width="4"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v540H0z"/>
+<g fill="none" stroke="#e9d6a1" opacity=".25"><circle cx="559" cy="265" r="174"/><circle cx="559" cy="265" r="202"/><circle cx="559" cy="265" r="240"/></g>
+<circle cx="559" cy="265" r="101" fill="#ffd682"/>
+<g fill="none" stroke="#f9d19b" stroke-linecap="round" opacity=".7"><path d="M382 232h140m-100 8h43m101 35h176m-61-8h100M71 263h156m-41-8h85"/></g>
+<path fill="#b58756" d="M0 279l99-15 105 36 70-11 60 16 37-11 44 8 60-13 38 25 111-25 34 8 58-33 84-9v285H0"/>
+<path fill="url(#sand)" d="M0 322q102-54 281-6t331-4q92-34 188-14v242H0"/>
+<path fill="#8b583c" d="M800 303q-181-9-337 83t-347 34l270 120h414"/>
+<path fill="#eda052" d="M0 386q147-65 345 3t455-49v200H0"/>
+<path fill="#37726b" d="M0 363q175 57 374 49t426-29v157H0"/>
+<use href="#tree" transform="translate(620 419) scale(.94)"/><use href="#tree" transform="translate(748 409) scale(.44)"/>
+<path fill="url(#haze)" d="M0 404q143-36 412 18t388-24v142H0"/>
+<use href="#panel" transform="translate(71 426) scale(1.35)"/><use href="#panel" transform="translate(245 427) scale(1.35)"/>
+<path fill="#0a2a36" d="M0 473q126-30 365-9t435-19v95H0"/>
+<g stroke="#0b3441" fill="none" stroke-width="3"><path d="M303 202q11-3 20 6 4-12 17-14m-82 30q8-3 15 5 2-8 13-10m53-47q8-3 14 5 4-11 14-11"/></g>
+</svg>

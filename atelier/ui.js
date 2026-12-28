@@ -1,0 +1,460 @@
+(function () {
+  'use strict';
+  const M = ResearchModel,
+    O = ResearchOutput,
+    $ = (id) => document.getElementById(id),
+    host = $('atelier');
+  const ar = () => document.documentElement.lang === 'ar',
+    t = (f, a) => (ar() ? a : f);
+  const esc = (s) =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const icon = (i) => '<i aria-hidden="true" class="fa-solid fa-' + i + '"></i>';
+  const btn = (action, text, i, cls = '') =>
+    `<button type="button" class="${cls}" data-do="${action}">${i ? icon(i) : ''}${esc(text)}</button>`;
+  const field = (name, label, v = '', max = 240, required = true) =>
+    `<label>${esc(label)}<textarea dir="auto" name="${name}" maxlength="${max}" rows="${max > 600 ? 3 : 2}" ${required ? 'required' : ''}>${esc(v)}</textarea></label>`;
+  const num = (name, label, v, [min, max], step = 'any') =>
+    `<label>${esc(label)}<input type="number" required name="${name}" value="${v}" step="${step}" min="${min}" max="${max}"></label>`;
+  const save = () => `<button class="primary" type="submit">${icon('check')}${t('Enregistrer', 'حفظ')}</button>`;
+  const locale = () => (ar() ? 'ar' : 'fr');
+  let db,
+    key,
+    raw,
+    tab = 'home',
+    dirty = false,
+    job = 0,
+    exporting = false;
+  const study = () => db.items[db.active];
+  function info(msg, bad = false) {
+    const node = $('labStatus');
+    if (!node) return;
+    node.textContent = msg;
+    node.classList.toggle('warn', bad);
+    node.hidden = !msg;
+  }
+  function persist(next) {
+    try {
+      if (localStorage.getItem(key) !== raw) throw Error('conflict');
+      const s = JSON.stringify(next);
+      localStorage.setItem(key, s);
+      raw = s;
+      db = next;
+      dirty = false;
+      return true;
+    } catch (e) {
+      info(
+        e.message === 'conflict'
+          ? t(
+              'Modifié dans un autre onglet. Rechargez avant de continuer.',
+              'تغيّرت البيانات في نافذة أخرى. أعد التحميل.',
+            )
+          : t(
+              'Stockage indisponible. Sauvegardez une copie avant de quitter.',
+              'تعذر الحفظ. نزّل نسخة قبل المغادرة.',
+            ),
+        true,
+      );
+      return false;
+    }
+  }
+  function commit(p, copy = false, dest = tab) {
+    if (!M.valid(p)) {
+      info(t('Vérifiez les champs, le format et les limites.', 'تحقق من الحقول والصيغة والحدود.'), true);
+      return;
+    }
+    const next = { ...db, items: db.items.slice() };
+    if (copy) next.active = next.items.length;
+    next.items[next.active] = p;
+    if (persist(next)) {
+      tab = dest;
+      render();
+      info(t('Enregistré sur cet appareil.', 'تم الحفظ على هذا الجهاز.'));
+    }
+  }
+  function login(user) {
+    job++;
+    db = null;
+    host.innerHTML = '';
+    $('printArea')?.replaceChildren();
+    document.title = 'ISCAE • 2027';
+    document.documentElement.classList.remove('other-study', 'studio-detail');
+    dirty = false;
+    tab = 'home';
+    if (!user) return;
+    key = 'iscae.atelier.v1.' + (user.email || user.name);
+    try {
+      raw = localStorage.getItem(key);
+      db =
+        raw === null
+          ? { active: 0, items: Object.keys(M.presets).map((k) => M.create(k, locale())) }
+          : JSON.parse(raw);
+      if (!Array.isArray(db.items) || !db.items.every(M.valid) || !Number.isInteger(db.active) || !study())
+        throw Error('storage');
+      if (raw === null) {
+        render();
+        persist(db);
+      } else render();
+    } catch {
+      db = null;
+      host.textContent = t(
+        'Impossible de lire les études locales. Les données existantes sont conservées.',
+        'تعذرت قراءة الدراسات المحلية، تم الاحتفاظ بالبيانات الأصلية.',
+      );
+    }
+  }
+  const solarData = () => ['prudent', 'central', 'dynamique'].map((k) => window.StudyUI?.getResults()?.[k]);
+  function report(p) {
+    const team =
+      typeof dbState !== 'undefined'
+        ? dbState.team?.data
+            ?.filter((x) => x.active !== false)
+            .map((x) => x.name_fr || x.name_ar)
+            .filter(Boolean)
+        : [];
+    return O.sections(p, p.kind === 'solar' ? solarData() : null, team);
+  }
+  window.ResearchStudio = {
+    solarAppendix() {
+      if (db && study().kind === 'solar') return report(study());
+    },
+  };
+  function brief(p) {
+    return (
+      field('title', t('Sujet de recherche', 'موضوع البحث'), p.title, 240) +
+      field('audience', t('Population et territoire', 'الفئة والمنطقة'), p.audience, 120) +
+      field('offer', t('Produit ou service étudié', 'المنتج أو الخدمة'), p.offer, 120) +
+      field('problem', t('Problématique', 'الإشكالية'), p.problem, 240)
+    );
+  }
+  function home(p) {
+    const solar = p.kind === 'solar';
+    return `<div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
+ <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator', 'primary')}</div></div>
+ <div class="box"><h3>${t('Collecte locale', 'جمع الإجابات محليًا')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses enregistrées sur ce navigateur.', 'إجابات محفوظة في هذا المتصفح.') : t('Aucune réponse locale. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات محلية. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
+ <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(v.name)}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
+  }
+  function assistant() {
+    return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Décrivez votre idée. Les propositions sont enregistrées séparément et restent modifiables.', 'صف فكرتك. تُحفظ المقترحات في دراسة مستقلة قابلة للتعديل.')}</p>
+ <div class="fields">${brief({})}</div>
+ <div class="actions">${btn('prefill', t('Reprendre le sujet actif', 'استخدام الموضوع الحالي'), 'copy')}<button type="submit" class="primary">${icon('wand-magic-sparkles')}${t('Générer avec l’IA', 'توليد بالذكاء الاصطناعي')}</button><button type="submit" value="template">${t('Créer sans IA', 'إنشاء دون ذكاء اصطناعي')}</button></div>
+ <p class="help">${t('IA locale • Qwen 2.5, WebGPU et connexion requise pour le premier téléchargement (environ 1 Go). Aucun envoi de réponses. Relisez les suggestions et ajustez les seuils proposés. Le mode sans IA utilise une trame instantanée.', 'ذكاء اصطناعي محلي عبر Qwen 2.5. يتطلب WebGPU واتصالًا للتنزيل الأول (نحو 1 غيغابايت). لا ترسل الإجابات. راجع المقترحات وعدّل العتبات. يعمل القالب الفوري دون ذكاء اصطناعي.')}</p></form>`;
+  }
+  function edit(p) {
+    const names = {
+      objective: t('Objectifs', 'الأهداف'),
+      method: t('Méthode et échantillonnage', 'المنهجية والعينة'),
+      technical: t('Faisabilité technique et opérations', 'الجدوى التقنية والتشغيلية'),
+      risk: t('Risques et mesures', 'المخاطر والتدابير'),
+      sources: t('Références vérifiées', 'المراجع المتحقق منها'),
+      notes: t('Interprétation et recommandations', 'التفسير والتوصيات'),
+    };
+    return `<form id="edit" class="box"><h3>${t('Dossier de recherche', 'ملف البحث')}</h3><p>${t('Pour changer de sujet, créez une autre étude afin de préserver les réponses.', 'لتغيير الموضوع أنشئ دراسة أخرى للحفاظ على الإجابات.')}</p><div class="fields">${brief(p)}${Object.entries(
+      names,
+    )
+      .map(([k, l]) => field(k, l, p[k], 3000, !['sources', 'notes'].includes(k)))
+      .join(
+        '',
+      )}${num('sample', t('Objectif de réponses', 'العدد المستهدف'), p.sample, M.limits.sample, 1)}${field('name', t('Nom court', 'الاسم المختصر'), p.name, 240)}</div>${save()}</form>`;
+  }
+  const types = () => ({
+    binary: t('Oui / Non', 'نعم / لا'),
+    number: t('Nombre positif ou nul', 'عدد غير سالب'),
+    text: t('Texte', 'نص'),
+  });
+  function questions(p) {
+    const locked = p.answers.length > 0;
+    return `<form id="questions" class="box"><h3>${t('Questionnaire et hypothèses', 'الاستبيان والفرضيات')}</h3><p>${locked ? t('Version figée après la première réponse. Dupliquez pour modifier sans déplacer les réponses.', 'ثُبتت النسخة بعد أول إجابة. أنشئ نسخة للتعديل دون نقل الإجابات.') : t('Chaque hypothèse mesure la part minimale de réponses « Oui ». Fixez les seuils avant la collecte.', 'تقيس كل فرضية أدنى نسبة للإجابات بنعم. حدد العتبات قبل الجمع.')}</p>
+ ${p.questions
+   .map(
+     (
+       x,
+       i,
+     ) => `<fieldset class="question" ${locked ? 'disabled' : ''}><legend>Q${i + 1}</legend>${field('q' + i, t('Question', 'السؤال'), x.q, 600)}<div class="qopts"><label>${t('Format', 'الصيغة')}<select name="type${i}">${Object.entries(
+       types(),
+     )
+       .map(([k, l]) => `<option value="${k}" ${k === x.type ? 'selected' : ''}>${l}</option>`)
+       .join('')}</select></label>
+ <label ${x.type === 'binary' ? '' : 'hidden'}>${t('Indicateur', 'المؤشر')} H${i + 1}<input maxlength="200" name="label${i}" value="${esc(x.label)}" ${x.type === 'binary' ? 'required' : ''}></label>
+ <div ${x.type === 'binary' ? '' : 'hidden'}>${num('threshold' + i, t('Seuil (%)', 'العتبة (%)'), x.threshold, [0, 100])}</div>${!locked && p.questions.length > 1 ? btn('remove:' + i, t('Retirer', 'إزالة'), 'minus') : ''}</div></fieldset>`,
+   )
+   .join('')}
+ <div class="actions">${locked ? '' : (p.questions.length < 60 ? btn('add', t('Ajouter une question', 'إضافة سؤال'), 'plus') : '') + save()}${btn('copy', t('Nouvelle version vierge', 'نسخة جديدة دون إجابات'), 'copy')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'clipboard-list')}</div></form>`;
+  }
+  function readQuestions() {
+    const form = $('questions');
+    return [...form.querySelectorAll('fieldset')].map((el, i) => {
+      const val = (k) => form.elements[k + i].value.trim();
+      return { q: val('q'), label: val('label'), threshold: Number(val('threshold')), type: val('type') };
+    });
+  }
+  function collect(p) {
+    return `<form class="box" id="collect"><h3>${t('Nouvelle réponse anonyme', 'إجابة مجهولة جديدة')}</h3><p>${t('Participation volontaire. Ne saisissez aucun identifiant. Laissez vide en cas de non-réponse.', 'المشاركة طوعية. لا تدخل معلومات تعريفية. اترك الحقل فارغًا عند عدم الإجابة.')}</p>
+ ${p.questions.map(({ type, q }, i) => `<label class="answer">Q${i + 1} · ${esc(q)}${type === 'binary' ? `<select name="a${i}"><option value="">—</option><option value="1">${t('Oui', 'نعم')}</option><option value="0">${t('Non', 'لا')}</option></select>` : type === 'number' ? `<input type="number" min="0" max="1000000000000" step="any" name="a${i}">` : `<textarea dir="auto" maxlength="400" name="a${i}"></textarea>`}</label>`).join('')}
+ <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>`;
+  }
+  function results(p) {
+    return `<div class="box"><h3>${t('Résultats locaux', 'النتائج المحلية')} · ${p.answers.length}</h3>${M.stats(p)
+      .map(
+        (s, i) =>
+          `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${s.rate != null ? `<progress max="100" value="${s.rate}"></progress>` : ''}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
+      )
+      .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`;
+  }
+  function finance(p) {
+    if (p.kind === 'solar')
+      return `<div class="box"><h3>${t('Modèle PAYG', 'نموذج الطاقة')}</h3><p>${esc(
+        report(p)
+          .find((s) => s.heading.includes('VAN') || s.heading.includes('محاكاة'))
+          ?.lines.join(' • '),
+      )}</p>${btn('solar', t('Modifier les scénarios PAYG', 'تعديل سيناريوهات الطاقة'), 'calculator', 'primary')}</div>`;
+    const l = O.labels(locale(), p.kind);
+    return `<form class="box" id="finance"><h3>${t('Hypothèses financières • MRU', 'الفرضيات المالية • MRU')}</h3><p>${t('Exemples modifiables à vérifier. Les résultats sont recalculés à l’enregistrement.', 'أمثلة قابلة للتعديل والتحقق. يعاد الحساب عند الحفظ.')}</p><div class="fields">${Object.keys(
+      l,
+    )
+      .filter((k) => k in p.params)
+      .map((k) => num(k, l[k], p.params[k], M.limits[k], k === 'units' ? 1 : 'any'))
+      .join('')}</div>${save()}</form>
+ <div class="box"><h3>${t('VAN sur cinq ans', 'صافي القيمة الحالية لخمس سنوات')}</h3><div class="projects">${M.scenarios(
+   p,
+ )
+   .map(
+     (s, i) =>
+       `<div class="kpi">${[t('Prudent', 'متحفظ'), t('Central', 'أساسي'), t('Favorable', 'متفائل')][i]}<b dir="ltr">${O.fmt(s.npv)} MRU</b></div>`,
+   )
+   .join('')}</div><p>${esc(
+   report(p)
+     .find((s) => s.heading.includes('calcul') || s.heading.includes('الحساب'))
+     .lines.join(' '),
+ )}</p></div>`;
+  }
+  const canPresent = () => Boolean(window.PaygAuth?.isAdmin?.());
+  function output(p) {
+    return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
+ <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
+ ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
+ <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
+ <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}"><h2>${esc(p.title)}</h2>${report(p)
+   .map((s, i) => `<h3>${i + 1}. ${esc(s.heading)}</h3>${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}`)
+   .join('')}</article>`;
+  }
+
+  const views = { home, assistant, edit, questions, collect, results, finance, output };
+  function render() {
+    if (!db) return;
+    const p = study(),
+      solar = p.kind === 'solar';
+    document.documentElement.classList.toggle('other-study', !solar);
+    document.documentElement.classList.toggle('studio-detail', tab !== 'home');
+    $('printArea')?.replaceChildren();
+    document.title = p.name + ' • ISCAE';
+    const names = {
+      home: t('Accueil', 'الرئيسية'),
+      assistant: t('Assistant IA', 'مساعد ذكي'),
+      edit: t('Étude', 'الدراسة'),
+      questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
+      collect: t('Collecte', 'الجمع'),
+      results: t('Résultats', 'النتائج'),
+      finance: t('Finances', 'المالية'),
+      output: t('Rapport & PowerPoint', 'التقرير والعرض'),
+    };
+    host.innerHTML = `<div class="lab-bar"><label>${t('Projet actif', 'المشروع النشط')}<select id="labPick">${db.items.map((v, i) => `<option value="${i}" ${db.active === i ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>${p.kind !== 'custom' && p.lang !== locale() ? btn('localize', t('Ouvrir le modèle français', 'فتح القالب العربي'), 'language', 'localize') : ''}${btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus', 'primary')}</div>
+ <div class="lab-hero"><div class="eyebrow">ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
+ <h2 dir="auto">${esc(p.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
+ <nav aria-label="${t('Étude', 'الدراسة')}">${Object.entries(names)
+   .map(([k, v]) =>
+     btn('tab:' + k, v, k === 'assistant' ? 'wand-magic-sparkles' : '', k === tab ? 'selected' : ''),
+   )
+   .join('')}</nav>
+ <div id="labStatus" role="status" hidden></div><div id="labView">${views[tab](p)}</div>
+ <div class="help">${icon('hard-drive')} ${t('Dossiers et réponses de l’atelier conservés dans ce navigateur par superviseur. Exportez une copie pour les transférer.', 'تُحفظ ملفات مساحة البحث وإجاباتها في هذا المتصفح لكل مشرف. صدّر نسخة لنقلها.')}</div>`;
+    dirty = false;
+    if (tab === 'home' && solar) window.dispatchEvent(new Event('resize'));
+  }
+  const canLeave = () =>
+    !dirty || confirm(t('Quitter sans enregistrer les changements ?', 'المغادرة دون حفظ التعديلات؟'));
+  function change(action) {
+    if (!db) return;
+    const [k, v] = action.split(':'),
+      p = study();
+    if (['tab', 'pick', 'copy', 'prefill', 'solar'].includes(k) && !canLeave()) {
+      if ($('labPick')) $('labPick').value = db.active;
+      return;
+    }
+    if (k === 'tab' || k === 'pick' || k === 'solar') {
+      job++;
+      if (k === 'pick' && !persist({ ...db, active: Number(v) })) return;
+      tab = k === 'tab' ? v : 'home';
+      render();
+      $(k === 'solar' ? 'module-financials' : 'atelier').scrollIntoView();
+      return;
+    }
+    if (k === 'modules') return document.querySelector('main nav').scrollIntoView();
+    if (k === 'localize') {
+      const idx = db.items.findIndex((v) => v.kind === p.kind && v.lang === locale());
+      if (idx >= 0) change('pick:' + idx);
+      else if (canLeave()) commit(M.create(p.kind, locale()), true, 'home');
+      return;
+    }
+    if (k === 'prefill') {
+      for (const name of ['title', 'problem', 'audience', 'offer']) $('make').elements[name].value = p[name];
+      dirty = true;
+    }
+    if (k === 'add' || k === 'remove') {
+      const qs = readQuestions();
+      if (k === 'add') qs.push({ type: 'binary', q: '', threshold: 50, label: '' });
+      else qs.splice(+v, 1);
+      $('labView').innerHTML = questions({ ...p, questions: qs });
+      dirty = true;
+      if (k === 'add') $('questions').elements['q' + (qs.length - 1)].focus();
+    }
+    if (k === 'copy')
+      commit(
+        { ...p, name: p.name.slice(0, 220) + ' · v' + (db.items.length + 1), answers: [] },
+        true,
+        'questions',
+      );
+    if (k === 'backup')
+      O.download(
+        new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }),
+        'etude-' + (db.active + 1) + '.json',
+      );
+    if (k === 'import') $('restore').click();
+    if (k === 'print') {
+      $('printArea').innerHTML = host.querySelector('article').outerHTML;
+      window.print();
+    }
+    if (k === 'full') document.querySelector('[data-export="' + v + '"]').click();
+    if (k === 'download') exportDoc(p, v);
+  }
+  host.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-do]');
+    if (b) change(b.dataset.do);
+  });
+  host.addEventListener('input', (e) => {
+    if (e.target.form) dirty = true;
+  });
+  host.addEventListener('change', async (e) => {
+    const el = e.target;
+    if (el.id === 'labPick') change('pick:' + el.value);
+    if (el.name.startsWith('type')) {
+      const [label, threshold] = [...el.closest('.qopts').children].slice(1);
+      label.hidden = threshold.hidden = el.value !== 'binary';
+      label.querySelector('input').required = !label.hidden;
+    }
+    if (el.id === 'restore' && el.files[0]) {
+      const token = job;
+      try {
+        const f = el.files[0];
+        if (f.size > 5e6) throw Error();
+        const p = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+        if (token !== job) return;
+        if (!M.valid(p)) throw Error();
+        commit({ ...p, name: p.name.slice(0, 220) + ' · ' + t('copie', 'نسخة') }, true, 'home');
+      } catch {
+        info(t('Fichier incompatible ou trop volumineux.', 'ملف غير متوافق أو كبير جدًا.'), true);
+      }
+      el.value = '';
+    }
+  });
+  host.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target,
+      p = study(),
+      data = Object.fromEntries(new FormData(f));
+    for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'edit') commit({ ...p, ...data, sample: +data.sample });
+    if (f.id === 'questions') commit({ ...p, questions: readQuestions() });
+    if (f.id === 'finance')
+      commit({ ...p, params: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, +v])) });
+    if (f.id === 'collect') {
+      const row = p.questions.map((x, i) => {
+        const s = data['a' + i];
+        return !s ? null : x.type === 'text' ? s : Number(s);
+      });
+      if (row.every((x) => x === null))
+        return info(t('Ajoutez au moins une réponse.', 'أضف إجابة واحدة على الأقل.'), true);
+      commit({ ...p, answers: [...p.answers, row] }, false, 'results');
+    }
+    if (f.id === 'make') {
+      if (Object.values(data).some((x) => !x)) return info(t('Complétez le sujet.', 'أكمل بيانات الفكرة.'), true);
+      const same = ['title', 'audience', 'offer', 'problem'].every((k) => p[k] === data[k]);
+      const base = same && p.kind !== 'custom' ? M.create(p.kind, p.lang) : M.create('custom', locale(), data);
+      if (same) {
+        Object.assign(base, data);
+        base.name = p.name.slice(0, 215) + ' · v' + (db.items.length + 1);
+      }
+      if (same && p.kind !== 'solar') base.params = { ...p.params };
+      if (e.submitter?.value === 'template') return commit(base, true, 'questions');
+      const token = ++job;
+      const busy = (v) => f.querySelectorAll('button,textarea').forEach((x) => (x.disabled = v));
+      busy(true);
+      info(t('Initialisation du modèle local…', 'جارٍ تجهيز النموذج المحلي…'));
+      try {
+        const candidate = await ResearchAI.generate(base, (n) => {
+          if (token === job)
+            info(n < 100 ? t('Chargement', 'تنزيل') + ' · ' + n + ' %' : t('Rédaction…', 'جارٍ الإعداد…'));
+        });
+        if (token === job) commit(candidate, true, 'questions');
+      } catch {
+        if (token === job)
+          info(
+            t(
+              'IA locale indisponible ou réponse incomplète. Vérifiez WebGPU et la connexion ou utilisez « Créer sans IA ».',
+              'تعذر تشغيل النموذج أو كان الرد ناقصًا. تحقق من WebGPU والاتصال أو اختر الإنشاء دون ذكاء اصطناعي.',
+            ),
+            true,
+          );
+      } finally {
+        busy(false);
+      }
+    }
+  });
+  async function exportDoc(p, type) {
+    if (exporting || (type === 'slides' && !canPresent())) return;
+    const token = job,
+      parts = report(p),
+      index = db.active;
+    exporting = true;
+    info(t('Préparation du fichier…', 'جارٍ إعداد الملف…'));
+    try {
+      const word = type === 'word';
+      if (!(word ? window.docx : window.PptxGenJS))
+        await new Promise((ok, fail) => {
+          const script = document.createElement('script');
+          script.src = word ? 'vendor/docx.iife.js' : 'vendor/pptxgen.bundle.js';
+          script.onload = ok;
+          script.onerror = fail;
+          document.head.append(script);
+        });
+      const blob = await O[type](p, parts);
+      if (token === job) {
+        O.download(blob, 'ISCAE-' + p.kind + '-' + (index + 1) + (word ? '.docx' : '.pptx'));
+        info(t('Fichier prêt.', 'الملف جاهز.'));
+      }
+    } catch (e) {
+      console.error(e);
+      if (token === job) info(t('Export impossible. Réessayez.', 'تعذر التصدير. أعد المحاولة.'), true);
+    } finally {
+      exporting = false;
+    }
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  window.addEventListener('payg-auth', (e) => login(e.detail.user));
+  window.addEventListener('load', () => {
+    if (db && !dirty) render();
+  });
+  new MutationObserver(() => {
+    if (db && !dirty) {
+      job++;
+      render();
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+})();

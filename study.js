@@ -374,7 +374,7 @@
     let team = [], sup = '';
     try { if (typeof dbState !== 'undefined' && dbState.team && dbState.team.data) team = dbState.team.data.filter((m) => m.active !== false).map((m) => m.name_fr || m.name_ar).filter(Boolean); } catch (e) { /* ignore */ }
     try { const u = window.PaygAuth && window.PaygAuth.user(); if (u) sup = u.name; } catch (e) { /* ignore */ }
-    return { E, state, results, ind: indicators, survey: surveyMeta && surveyMeta.status === 'ok' ? surveyMeta : null, date: surveyDate(), supervisor: sup, team };
+    return { E, state, results, research: window.ResearchStudio?.solarAppendix(), ind: indicators, survey: surveyMeta && surveyMeta.status === 'ok' ? surveyMeta : null, date: surveyDate(), supervisor: sup, team };
   }
   let docBusy = false;
   // assets.js (logo + captures du prototype, ~1 Mo) n'est chargé qu'au moment d'un export Word / PowerPoint

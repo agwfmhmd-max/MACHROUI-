@@ -12,7 +12,7 @@
   'use strict';
   const D = root.PaygDocs, R = root.PaygReport;
   const { num, mru, pct, pctRaw } = D;
-  const CDN = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+  const CDN = 'vendor/pptxgen.bundle.js';
   const W = 13.333, H = 7.5;
   const K = { navy: '0F172A', slate: '334155', gray: '64748B', light: 'F1F5F9', line: 'CBD5E1', green: '16803A', greenDark: '14532D', lime: 'DCFCE7', gold: 'D4AF37', orange: 'F59E0B', orangeDark: 'EA580C', blue: '1D6FE0', blueDark: '1E3A8A', red: 'DC2626', white: 'FFFFFF', cream: 'FEF3C7' };
   const FONT = 'Arial';
@@ -461,6 +461,14 @@
     }
 
 
+    if (ctx.research && root.ResearchOutput) {
+      const section = ctx.research[3];
+      root.ResearchOutput.chunks(section.lines).forEach((lines) => {
+        const s = slide(section.heading, null, lines.join('\n'));
+        s.addText('Collecte locale complémentaire • indépendante de l’enquête connectée', {x:.55,y:1.23,w:11,h:.45,fontFace:FONT,fontSize:15,color:T.sub});
+        lines.forEach((line,i) => s.addText(line, {x:.65,y:1.85+i*4.9/lines.length,w:12,h:4.8/lines.length,fontFace:FONT,fontSize:17,fit:'shrink',color:T.head,margin:.08}));
+      });
+    }
     /* =========================== 21. MERCI / QUESTIONS =========================== */
     {
       const s = wrap(pres.addSlide()); count++; TRANS[count - 1] = 'morph';

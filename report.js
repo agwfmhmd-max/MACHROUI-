@@ -671,6 +671,11 @@
       caption('Tableau', 'Résultats détaillés par question');
       table(rows, { widths: [34, 42, 12, 12], fs: 17 });
     } else P(noSurvey);
+    if (ctx.research) {
+      H2('Complément — protocole et collecte locale');
+      note('Cette collecte complémentaire reste séparée de l’enquête connectée et des indicateurs calculés dans les chapitres précédents.');
+      ctx.research.forEach(({ heading, lines }) => { H3(heading); lines.forEach(line => line.split('\n').forEach(text => P(text))); });
+    }
     H2('Annexe C — Captures du prototype');
     await shot('scoring', 'Module 1 — Scoring de crédit (Mauri-Score)', 15);
     await shot('pricing', 'Module 2 — Tarification et assurance', 15);

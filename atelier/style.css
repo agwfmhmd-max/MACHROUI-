@@ -1,0 +1,639 @@
+html {
+  scroll-padding-top: 145px;
+}
+html[lang='fr'] .lab-ar,
+html[lang='ar'] .lab-fr,
+.other-heading,
+.other-study .sun-heading,
+.other-study #profChip,
+.other-study header [data-key='headerSubtitle'],
+.other-study header div:has(> #headerInsolvencyRate),
+.other-study body > section,
+.other-study main > nav,
+.other-study main > section:not(#module-team):not(#module-stats),
+.other-study #footerCopyright,
+.studio-detail body > section,
+.studio-detail main {
+  display: none !important;
+}
+.other-study .other-heading {
+  display: inline !important;
+}
+#loginGate {
+  background: radial-gradient(ellipse at 15% 30%, #164554 0, transparent 60%), #071b26;
+  padding: 48px 5vw;
+  color: #f5f9f9;
+}
+html.light #loginGate {
+  background: #dfebea;
+}
+#loginGate .gate-wrap {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  width: min(1060px, 100%);
+  margin: auto;
+  background: #fff;
+  box-shadow: 0 28px 95px #02121e55;
+  border-radius: 26px;
+  overflow: hidden;
+  min-height: 540px;
+}
+.gate-art {
+  padding: 48px;
+  background: #093544 url(horizon.svg) center bottom/cover no-repeat;
+  position: relative;
+}
+.gate-art:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#06263388, transparent 65%);
+}
+.gate-art > * {
+  position: relative;
+}
+.gate-art h2 {
+  font-size: clamp(32px, 3.2vw, 48px);
+  line-height: 1.13;
+  letter-spacing: -0.04em;
+  font-weight: 750;
+  margin: 36px 0 15px;
+  text-shadow: 0 2px 12px #07354466;
+}
+.gate-art p {
+  font-size: 14px;
+  color: #d8f1ee;
+  font-weight: 500;
+}
+.gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.gate-brand img {
+  padding: 4px;
+  background: white;
+  border-radius: 50%;
+}
+.gate-brand span {
+  font:
+    600 12px Inter,
+    sans-serif;
+  color: #ffdf98;
+  padding: 4px 9px;
+  border: 1px solid #fff4;
+  border-radius: 20px;
+}
+.gate-panel {
+  color-scheme: light;
+  padding: 50px clamp(30px, 4.2vw, 68px);
+  align-self: center;
+}
+.gate-panel > div:first-child {
+  align-items: flex-start;
+  text-align: start;
+  margin-bottom: 25px;
+}
+.gate-tag,
+.eyebrow {
+  font-weight: 750;
+  font-size: 11px;
+  color: #087463;
+  letter-spacing: 0.15em;
+}
+.gate-panel h1 {
+  color: #0a2937;
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  margin: 10px 0 0;
+}
+#lgTitle {
+  color: #224050;
+  font-size: 15px;
+}
+#lgSub {
+  color: #526678;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#lgForm {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+#lgForm label {
+  color: #263e4c;
+  font-size: 13px;
+}
+#loginGate #lgForm .lg-field {
+  background: #f6f9fa;
+  color: #152d3b;
+  border: 1px solid #cedbdf;
+  height: 48px;
+  border-radius: 10px;
+}
+#loginGate #lgForm .lg-field:focus {
+  border-color: #008873;
+  box-shadow: 0 0 0 3px #0088731c;
+}
+#lgSubmit,
+#lgLang,
+header button[onclick] {
+  background: #007865;
+  color: white;
+  box-shadow: none;
+}
+#lgSubmit {
+  height: 48px;
+  margin-top: 24px;
+  border-radius: 10px;
+}
+#lgSubmit:hover,
+#lgLang:hover {
+  background: #005f52;
+}
+#lgLang {
+  inset-inline-end: 22px;
+  top: 18px;
+  z-index: 2;
+}
+#lgError {
+  color: #a42727;
+}
+[lang='ar'] :is(.gate-tag, .gate-art h2, .gate-panel h1, .eyebrow, #atelier h2) {
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+header > div > div:last-child {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+header > div > div:last-child > * {
+  margin: 0 !important;
+}
+header > div > div:first-child p {
+  max-width: 405px;
+}
+#atelier {
+  --bg: #101f31;
+  --line: #284054;
+  --txt: #f1f6fa;
+  --muted: #afc1cf;
+  --green: #65dec5;
+  --tint: #153b3b;
+  --input: #0b1929;
+  color: var(--txt);
+  width: min(100%, 1280px);
+  padding: 24px 32px 12px;
+  margin: 0 auto;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+html.light #atelier {
+  --bg: white;
+  --line: #d8e2e7;
+  --txt: #102b3b;
+  --muted: #496272;
+  --green: #006c5a;
+  --tint: #ddf4eb;
+  --input: #f7fafa;
+}
+#atelier:empty,
+#atelier [hidden] {
+  display: none !important;
+}
+#atelier .lab-bar,
+#atelier .actions,
+#atelier nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#atelier .lab-bar {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+#atelier .lab-bar label {
+  white-space: nowrap;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+#atelier .lab-bar select#labPick {
+  width: min(350px, 50vw);
+  color: var(--txt);
+  font-weight: 600;
+  margin: 0;
+}
+#atelier button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 15px;
+  background: var(--bg);
+  color: var(--txt);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+#atelier button:hover,
+#atelier button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--tint);
+}
+#atelier button.primary {
+  background: #007965;
+  border-color: #007965;
+  color: #fff;
+}
+#atelier button.primary:hover {
+  background: #006250;
+}
+#atelier :disabled {
+  opacity: 0.77;
+  cursor: default;
+}
+#atelier :focus-visible {
+  outline: 3px solid #d59521;
+  outline-offset: 3px;
+}
+.lab-hero {
+  background:
+    linear-gradient(90deg, #093745 0%, #093745 52%, #09374500 83%),
+    url(horizon.svg) right 61%/52% auto no-repeat,
+    #093745;
+  color: white;
+  border-radius: 20px;
+  padding: 30px 36px;
+}
+[dir='rtl'] .lab-hero {
+  background:
+    linear-gradient(270deg, #093745 0%, #093745 52%, #09374500 86%),
+    url(horizon.svg) left 61%/52% auto no-repeat,
+    #093745;
+}
+.lab-hero .eyebrow {
+  color: #8bedd9;
+}
+#atelier h2 {
+  font-size: clamp(21px, 2.1vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.027em;
+  line-height: 1.28;
+}
+.lab-hero h2 {
+  width: 63%;
+  margin: 12px 0;
+  text-align: inherit;
+}
+.other-study .lab-hero {
+  background-position:
+    center,
+    right 47%;
+}
+#atelier .lab-bar .localize {
+  color: var(--green);
+}
+.lab-meta {
+  font-size: 13px;
+  color: #d5e5eb;
+}
+.lab-meta i {
+  color: #ffd07d;
+  margin-inline-end: 6px;
+}
+#atelier nav {
+  margin: 15px 0 20px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+#atelier nav button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  padding: 9px 12px;
+}
+#atelier nav button:is(.selected, :hover) {
+  background: var(--tint);
+  color: var(--green);
+}
+#atelier .lab-grid,
+#atelier .fields,
+#atelier .projects,
+#atelier .qopts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1.6fr 1fr;
+}
+#atelier .lab-grid > *,
+#atelier .fields > *,
+#atelier .projects > *,
+#atelier .qopts > * {
+  min-width: 0;
+}
+#atelier .box {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  padding: 24px;
+  min-width: 0;
+}
+#atelier .box + .box:not(.lab-grid > .box) {
+  margin-top: 16px;
+}
+#atelier h3 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+#atelier h4,
+#atelier label {
+  display: block;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+#atelier h4 {
+  margin: 15px 0 3px;
+  color: var(--green);
+}
+#atelier p {
+  color: var(--muted);
+  white-space: pre-line;
+}
+#atelier .actions {
+  margin-top: 20px;
+}
+#atelier .big {
+  direction: ltr;
+  display: inline-block;
+  font-size: 36px;
+  font-weight: 700;
+}
+#atelier small {
+  font-size: 18px;
+  color: var(--muted);
+}
+#atelier progress {
+  width: 100%;
+  height: 9px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  display: block;
+  margin: 10px 0 15px;
+  accent-color: #14b899;
+  background: var(--line);
+}
+#atelier progress::-webkit-progress-bar {
+  background: var(--line);
+}
+#atelier progress::-webkit-progress-value {
+  background: #14b899;
+  border-radius: 10px;
+}
+#atelier .projects {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#atelier .projects button {
+  justify-content: flex-start;
+  text-align: start;
+  min-height: 70px;
+  font-size: 14px;
+}
+#atelier .projects i {
+  font-size: 17px;
+  color: var(--green);
+  margin: 0 4px;
+}
+#atelier .projects .fa-circle-check {
+  margin-inline-start: auto;
+}
+#atelier .kpi {
+  background: var(--input);
+  padding: 18px;
+  border-radius: 10px;
+}
+#atelier .kpi b {
+  display: block;
+  font-size: 20px;
+  color: var(--green);
+}
+#atelier .library-title,
+#atelier article h3 {
+  margin-top: 24px;
+}
+#atelier .help {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#atelier :is(input:not([type='checkbox']), textarea, select) {
+  box-sizing: border-box;
+  display: block;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--txt);
+  font: inherit;
+  font-weight: 450;
+  font-size: 14px;
+  padding: 10px 12px;
+  width: 100%;
+  border-radius: 9px;
+  margin-top: 6px;
+}
+#atelier .fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 18px 0;
+}
+#atelier .qopts {
+  margin-top: 12px;
+  grid-template-columns: 1.2fr 2fr 1fr auto;
+  align-items: end;
+}
+#atelier .question,
+#atelier .answer {
+  display: block;
+  min-width: 0;
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#atelier legend {
+  color: var(--green);
+  padding: 0 6px;
+  font-weight: 700;
+}
+#atelier .answer select {
+  max-width: 300px;
+}
+#atelier article p,
+#atelier .kpi + p {
+  margin: 12px 0;
+}
+#labStatus {
+  margin: 0 0 16px;
+  padding: 12px 15px;
+  border-radius: 9px;
+  color: var(--green);
+  background: var(--tint);
+  position: sticky;
+  top: 130px;
+  z-index: 5;
+}
+#labStatus.warn {
+  background: #ffedd5;
+  color: #8a3515;
+}
+@media (max-width: 900px) {
+  header.sticky {
+    position: static;
+  }
+  html {
+    scroll-padding-top: 10px;
+  }
+  #labStatus {
+    top: 8px;
+  }
+  #atelier .lab-grid,
+  #atelier .projects,
+  #atelier .fields {
+    grid-template-columns: 1fr;
+  }
+  #atelier .qopts {
+    grid-template-columns: 1fr 1fr;
+  }
+  #atelier {
+    padding: 18px 16px;
+  }
+  #atelier .lab-hero {
+    background-size: auto, cover;
+    background-position:
+      center,
+      right center;
+  }
+  #atelier .lab-hero h2 {
+    width: 80%;
+  }
+  .gate-art {
+    padding: 30px;
+  }
+  .gate-art h2 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 700px) {
+  #loginGate {
+    padding: 16px;
+  }
+  #loginGate .gate-wrap {
+    display: block;
+    min-height: 0;
+    border-radius: 18px;
+  }
+  .gate-art {
+    padding: 21px 24px;
+    background-position: center 53%;
+    min-height: 180px;
+  }
+  .gate-art:before {
+    background: linear-gradient(95deg, #063441ed, transparent);
+  }
+  [dir='rtl'] .gate-art:before {
+    background: #06344166;
+  }
+  .gate-art h2 {
+    font-size: 24px;
+    margin: 14px 0 5px;
+  }
+  .gate-art p {
+    font-size: 12px;
+  }
+  .gate-brand img {
+    width: 34px;
+  }
+  .gate-panel {
+    padding: 26px;
+  }
+  .gate-panel h1 {
+    font-size: 25px;
+    margin: 3px 0;
+  }
+  #lgTitle {
+    margin-top: 4px;
+  }
+  #lgLang {
+    position: fixed;
+    top: 8px;
+    inset-inline-end: 10px;
+    font-size: 12px;
+  }
+  #atelier .lab-bar label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #atelier .lab-bar select#labPick {
+    width: 65%;
+  }
+  #atelier .lab-hero {
+    padding: 24px 20px;
+    background:
+      linear-gradient(#062c3ae6, #062c3abf),
+      url(horizon.svg) center/cover;
+  }
+  #atelier .lab-hero h2 {
+    width: 100%;
+  }
+  #atelier .box {
+    padding: 16px;
+  }
+  #atelier nav button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #atelier .qopts {
+    grid-template-columns: 1fr;
+  }
+  header h1 {
+    font-size: 16px !important;
+  }
+}
+@media print {
+  #printArea article {
+    font: 12pt/1.6 Arial;
+    color: #112e3a;
+  }
+  #printArea article h2 {
+    font-size: 19pt;
+    font-weight: bold;
+  }
+  #printArea article h3 {
+    break-after: avoid;
+    color: #006d62;
+    font-weight: bold;
+    font-size: 15pt;
+    margin: 1em 0 0.4em;
+  }
+  #printArea article p {
+    white-space: pre-line;
+    margin: 0.6em 0;
+  }
+}

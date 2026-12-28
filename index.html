@@ -93,6 +93,7 @@
         html.light #deviceScreen, html.light .shadow-xl { box-shadow: 0 4px 14px rgba(15,23,42,.08); }
         html.light ::-webkit-scrollbar-track { background: #e2e8f0; } html.light ::-webkit-scrollbar-thumb { background: #94a3b8; }
     </style>
+    <link rel="stylesheet" href="atelier/style.css">
 </head>
 <body id="bodyTag" class="font-fr bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-slate-900">
 
@@ -101,10 +102,12 @@
         <button type="button" id="lgLang" class="absolute top-4 ltr:right-4 rtl:left-4 bg-gradient-to-r from-amber-500 to-emerald-600 hover:from-amber-600 hover:to-emerald-700 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs sm:text-sm shadow-md transition flex items-center gap-2">
             <i class="fa-solid fa-globe"></i><span id="lgLangTxt">العربية</span>
         </button>
-        <div class="w-full max-w-sm">
+        <div class="gate-wrap">
+ <div class="gate-art"><div class="gate-brand"><img src="logo.svg" alt="" width="48" height="48"> ISCAE <span>2027</span></div><h2><span class="lab-fr">Atelier des études<br>de faisabilité</span><span class="lab-ar">مساحة دراسات<br>الجدوى</span></h2>
+ <p><span class="lab-fr">Banque & Assurance &nbsp; / &nbsp; Mauritanie</span><span class="lab-ar">البنك والتأمين &nbsp; / &nbsp; موريتانيا</span></p></div>
+ <div class="gate-panel">
             <div class="flex flex-col items-center text-center mb-6">
-                <img src="logo.svg" alt="Logo Solar PAYG Mauritanie" width="88" height="88" class="mb-4 drop-shadow-xl" style="width:7.5rem;height:7.5rem">
-                <h1 class="font-bold text-xl text-white flex items-center gap-2"><span>Solar PAYG Mauritanie</span><span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono">2027</span></h1>
+                <div class="gate-tag"><span class="lab-fr">ESPACE DE RECHERCHE</span><span class="lab-ar">مساحة البحث العلمي</span></div><h1><span class="lab-fr">Connexion</span><span class="lab-ar">تسجيل الدخول</span></h1>
                 <p class="text-sm text-slate-300 mt-3 font-semibold" id="lgTitle">Accès réservé aux superviseurs</p>
                 <p class="text-xs text-slate-400 mt-1" id="lgSub">Choisissez votre nom puis saisissez votre mot de passe.</p>
             </div>
@@ -126,6 +129,7 @@
                 </button>
             </form>
         </div>
+        </div>
     </div>
 
 
@@ -136,7 +140,7 @@
                 <img src="logo.svg" alt="Logo Solar PAYG Mauritanie" width="56" height="56" class="w-14 h-14 shrink-0 drop-shadow-lg">
                 <div>
                     <h1 class="font-bold text-lg sm:text-xl text-white tracking-wide flex items-center gap-2">
-                        <span>Solar PAYG Mauritanie</span>
+                        <span class="sun-heading">Solar PAYG Mauritanie</span><span class="other-heading"><span class="lab-fr">Atelier des études</span><span class="lab-ar">مساحة الدراسات</span></span>
                         <span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono">2027</span>
                     </h1>
                     <p class="text-xs text-slate-400" data-key="headerSubtitle">Financement PAYG de l’Énergie Solaire : Scoring de Crédit, Micro-assurance et Paiement Mobile</p>
@@ -171,6 +175,7 @@
         </div>
     </header>
 
+    <div id="atelier"></div>
     <!-- Titre académique de l'étude pour le jury -->
     <section class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border-b border-slate-800 py-3.5 px-4 text-center">
         <div class="max-w-5xl mx-auto">
@@ -1744,5 +1749,9 @@
             if (window.HypDB) window.HypDB.load(); // hypothèses du modèle : lecture / sauvegarde en base de données
         };
     </script>
+    <script src="atelier/model.js"></script>
+    <script src="atelier/assistant.js"></script>
+    <script src="atelier/output.js"></script>
+    <script src="atelier/ui.js"></script>
 </body>
 </html>
