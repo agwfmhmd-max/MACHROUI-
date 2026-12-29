@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
         bank: 'financial inclusion',
       }[require('../atelier/model').identity(brief).sector];
       const references = await expand(await search(brief), { keywords, subject: brief.title });
-      return res.status(200).json({ references });
+      return res.status(200).json({ references: require('../server/evidence').curate(brief, references) });
     }
     return res.status(200).json({ draft: await generate(brief, full) });
   } catch (e) {
