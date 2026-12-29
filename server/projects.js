@@ -38,7 +38,13 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
       call(table + '?select=*&order=id'),
       call('machroui_assignments?select=member,project_id'),
     ]);
-    if (!Array.isArray(records) || !Array.isArray(links) || records.length >= 1000) fail(503);
+    if (!Array.isArray(records) || !Array.isArray(links)) fail(503);
+    // Supabase caps each response. Old expiry markers must never hide newer projects.
+    for (let offset = 1000; records.length === offset; offset += 1000) {
+      const page = await call(table + '?select=*&order=id&offset=' + offset);
+      if (!Array.isArray(page) || (page.length && page[0].id === records[0].id)) fail(503);
+      records.push(...page);
+    }
     if (admin && records.some((r) => r.owner_id !== uid)) fail(403);
     if (
       !admin &&

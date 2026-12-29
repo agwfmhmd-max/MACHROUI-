@@ -18,6 +18,11 @@ set local app.person='principal';
 update machroui_projects set expires_at=now() where id='demo-one';
 do $$begin
  if exists(select from machroui_assignments) or not exists (select from machroui_projects where expires_at=now()+interval '1 month') then raise exception 'trash'; end if;
+ begin
+   insert into machroui_assignments values('member','demo-one');
+   raise exception 'cannot assign a trashed record';
+ exception when sqlstate 'PT409' then null;
+ end;
 end$$;
 update machroui_projects set expires_at=null where id='demo-one';
 insert into machroui_assignments values('member','demo-two');

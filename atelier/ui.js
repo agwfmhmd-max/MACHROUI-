@@ -398,6 +398,7 @@
     next.sync = C.change(db, next.active, copy);
     if (persist(next)) {
       tab = dest;
+      if (cloud) state = 'pending';
       render();
       cloud?.refresh();
     }
@@ -526,9 +527,9 @@
       '</ol><p role="status">' +
       (sim.stage >= 2 ? esc(sim.outcome) : '') +
       '</p><div class="actions">' +
-      (sim.stage < sim.maxStage
-        ? '<button class="primary" type="submit">' + esc(sim.steps[sim.stage]) + '</button>'
-        : '') +
+      '<button class="primary" type="submit"' +
+      (sim.stage < sim.maxStage ? '' : ' hidden') +
+      '>' + esc(sim.steps[sim.stage] || sim.steps[0]) + '</button>' +
       btn('resetSim', t('Recommencer', 'بدء محاكاة جديدة'), 'rotate-left') +
       '</div></form><div class="box"><h3>' +
       t('Évaluation et tarification', 'التقييم والتسعير') +
@@ -1189,7 +1190,10 @@
         form = e.target.form;
       const changed = sim.inputs.some(([k]) => Number(form.elements[k].value) !== sim.values[k]);
       const next = form.querySelector('[type=submit]');
-      if (next) next.textContent = changed ? sim.steps[0] : sim.steps[sim.stage];
+      if (next) {
+        next.hidden = !changed && sim.stage >= sim.maxStage;
+        next.textContent = changed ? sim.steps[0] : sim.steps[sim.stage] || sim.steps[0];
+      }
     }
     if (e.target.form?.id === 'plan' && e.target.form.checkValidity())
       $('planPreview').innerHTML = metricsHTML(planFrom(e.target.form, study()));
@@ -1246,6 +1250,7 @@
       const values = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
       const prev = M.simulator(p),
         stage = Object.keys(values).some((k) => values[k] !== prev.values[k]) ? 1 : prev.stage + 1;
+      if (stage > prev.maxStage) return;
       return commit({ ...p, simulation: { ...values, stage } });
     }
     if (f.id === 'strategy') return commit({ ...p, strategy: data });

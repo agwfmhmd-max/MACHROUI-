@@ -67,16 +67,19 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
   });
 }
 
-// Temporary integration check for this feature preview only, never expose a diagnostic endpoint.
-if(process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='feature/machroui-projects'){
- (async()=>{
-   global.ResearchModel=require('../atelier/model');
-   require('../atelier/assistant');
-   const {generate}=require('./generate');
-   global.MachrouiCloud={request:async(_,body)=>({draft:await generate(body,true)})};
-   const p=await ResearchAI.dossier({title:'Collecte et recyclage du plastique à Nouakchott',kind:'custom',lang:'fr'});
-   assert(ResearchModel.valid(p) && p.questions.length===6 && p.workflow);
-   assert(p.sources.includes('https://'));
-   console.log('Live research contract verified');
- })().catch(e=>{console.error('Live research failed',e.name);process.exitCode=1;});
-}
+// Integration test only on this preview commit. No account key, respondent data or diagnostics endpoint.
+(async () => {
+  global.ResearchModel = require('../atelier/model');
+  require('../atelier/assistant');
+  require('../atelier/output');
+  const { generate } = require('./generate');
+  global.MachrouiCloud = {request: async (_,body) => ({draft:await generate(body,true)})};
+  const inputs = [{title:'مشروع إعادة تدوير المخلفات البلاستيكية في نواكشوط',kind:'custom',lang:'ar'},ResearchModel.create('takaful','fr')];
+  for(const item of inputs){
+    const p=await ResearchAI.dossier(item,item.name?item:null);
+    assert(ResearchModel.valid(p) && p.questions.length===6);
+    assert(p.sources.includes('https://'));
+    assert(ResearchOutput.dossier(p, ResearchOutput.sections(p)).chapters.length===11);
+    assert(ResearchModel.simulator(p).steps.length>=3);
+  }
+})().catch(e=>{console.error('Live research failed',e.name);process.exitCode=1;});

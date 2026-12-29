@@ -13,6 +13,7 @@ create table public.machroui_assignments (
   member text primary key references public.payg_supervisors(email),
   project_id text not null references public.machroui_projects(id)
 );
+create index machroui_project_members on public.machroui_assignments(project_id);
 alter table public.machroui_projects enable row level security;
 alter table public.machroui_assignments enable row level security;
 revoke all on public.machroui_projects, public.machroui_assignments from anon, authenticated, public;
@@ -70,6 +71,17 @@ begin
 end $$;
 create trigger guard_studies before insert or update on public.machroui_projects
  for each row execute function public.machroui_guard();
+
+-- Serialize assignment with moves to trash, including requests from another tab.
+create function public.machroui_assign_active() returns trigger language plpgsql security invoker set search_path='' as $$
+begin
+ perform id from public.machroui_projects where id=new.project_id and expires_at is null for update;
+ if not found then raise sqlstate 'PT409' using message='project unavailable'; end if;
+ return new;
+end $$;
+revoke execute on function public.machroui_assign_active() from public,anon;
+create trigger require_active before insert or update on public.machroui_assignments
+ for each row execute function public.machroui_assign_active();
 
 -- Atomic optimistic updates. A single stale row rolls back the entire batch.
 create function public.machroui_save(batch jsonb) returns void language plpgsql security invoker set search_path='' as $$
