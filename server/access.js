@@ -8,7 +8,12 @@ async function supervisor(req) {
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) {
-    console.warn('MACHROUI identity check', res.status);
+    const { error_code } = await res.json().catch(() => ({}));
+    console.warn(
+      'MACHROUI identity check',
+      res.status,
+      /^[a-z_]{1,45}$/.test(error_code || '') ? error_code : 'unavailable',
+    );
     if (res.status === 401 || res.status === 403) return null;
     throw Object.assign(new Error('identity unavailable'), { code: 503 });
   }

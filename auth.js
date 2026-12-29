@@ -168,5 +168,5 @@
     if (!current) setTimeout(() => { const s = $('lgUser'); if (s && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.PaygAuth = { logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };
+  window.PaygAuth = { reconnect: lock, logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };
 })();

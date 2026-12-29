@@ -75,6 +75,7 @@
       '<span>' +
       texts[state] +
       '</span>' +
+      (state === 'auth' ? btn('reconnect', t('Se reconnecter', 'تسجيل الدخول مجددًا')) : '') +
       (state === 'pending' ? '' : btn('sync', t('Synchroniser', 'مزامنة')));
   }
   function accept(next) {
@@ -299,6 +300,233 @@
       )
       .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`;
   }
+  function tableHTML(rows) {
+    if (!rows) return '';
+    const [head, ...body] = rows;
+    return (
+      '<div class="table-box" tabindex="0"><table class="lab-sheet"><thead><tr>' +
+      head.map((v) => '<th scope="col">' + esc(v) + '</th>').join('') +
+      '</tr></thead><tbody>' +
+      body
+        .map(
+          (row) =>
+            '<tr>' +
+            row
+              .map((v, i) => (i ? '<td dir="ltr">' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>'))
+              .join('') +
+            '</tr>',
+        )
+        .join('') +
+      '</tbody></table></div>'
+    );
+  }
+  function sectionsHTML(items) {
+    return items
+      .map(
+        (s) =>
+          '<section class="box"><h3>' +
+          esc(s.heading) +
+          '</h3>' +
+          s.lines.map((x) => '<p dir="auto">' + esc(x) + '</p>').join('') +
+          tableHTML(s.table) +
+          '</section>',
+      )
+      .join('');
+  }
+  function strategyView(p) {
+    const groups = O.strategy(p);
+    return (
+      '<form id="strategy"><div class="box"><h3>' +
+      t('Diagnostic stratégique', 'التشخيص الاستراتيجي') +
+      '</h3><p>' +
+      t(
+        'Pistes de travail à vérifier. Attribuez à chaque facteur PESTEL une note de −3 (menace) à +3 (opportunité). Le zéro est neutre.',
+        'محاور مقترحة للتحقق. قيّم عوامل PESTEL من −3 للتهديد إلى +3 للفرصة. الصفر محايد.',
+      ) +
+      '</p>' +
+      save() +
+      '</div>' +
+      groups
+        .map(
+          (g) =>
+            '<section class="box"><h3>' +
+            esc(g.heading) +
+            '</h3><div class="fields">' +
+            g.items
+              .map(
+                (x, i) =>
+                  '<div>' +
+                  field(x.key, x.label, x.value, 800) +
+                  (g.code === 'pest' ? num('score' + i, t('Impact', 'الأثر'), x.score, [-3, 3], 1) : '') +
+                  '</div>',
+              )
+              .join('') +
+            '</div></section>',
+        )
+        .join('') +
+      '<div class="actions">' +
+      save() +
+      '</div></form>'
+    );
+  }
+  function metricsHTML(p) {
+    const base = M.scenarios(p)[1];
+    const stats = [
+      ['VAN', O.fmt(base.npv) + ' MRU'],
+      ['TRI', base.irr == null ? '—' : O.fmt(base.irr * 100) + ' %'],
+      [t('Récupération', 'الاسترداد'), (base.payback ?? '> 60') + t(' mois', ' شهر')],
+      [t('Besoin maximal', 'الحاجة القصوى'), O.fmt(base.need) + ' MRU'],
+    ];
+    return (
+      '<div class="projects">' +
+      stats.map(([key, v]) => '<div class="kpi">' + key + '<b dir="ltr">' + esc(v) + '</b></div>').join('') +
+      '</div>'
+    );
+  }
+  function planView(p) {
+    const b = M.plan(p),
+      labels = O.planNames(locale());
+    return (
+      '<form class="box" id="plan"><h3>' +
+      t('Hypothèses du projet', 'فرضيات المشروع') +
+      '</h3><p>' +
+      t(
+        'Les charges saisies ici s’ajoutent aux coûts de base de l’onglet Finances. Les valeurs initiales sont des illustrations. Montants en MRU.',
+        'تضاف المصاريف هنا إلى التكاليف الأساسية في قسم المالية. القيم الأولية توضيحية والأرقام بالأوقية.',
+      ) +
+      '</p><div id="planPreview">' +
+      metricsHTML(p) +
+      '</div>' +
+      [
+        [t('Marché et demande', 'السوق والطلب'), ['market', 'share', 'low', 'high', 'loss']],
+        [
+          t('Fonctionnement et distribution', 'التشغيل والتوزيع'),
+          ['staff', 'marketing', 'systems', 'distribution', 'inflation'],
+        ],
+        [
+          t('Investissement et financement', 'الاستثمار والتمويل'),
+          ['working', 'salvage', 'tax', 'borrowing', 'interest', 'term'],
+        ],
+      ]
+        .map(
+          ([heading, keys]) =>
+            '<h4>' +
+            heading +
+            '</h4><div class="fields">' +
+            keys
+              .map((k) => num(k, labels[k], b[k], M.planLimits[k], ['market', 'term'].includes(k) ? 1 : 'any'))
+              .join('') +
+            '</div>',
+        )
+        .join('') +
+      '<h4>' +
+      t('Grille de préparation • justificatifs disponibles', 'قائمة الجاهزية • المستندات المتاحة') +
+      '</h4>' +
+      O.checks(p, locale())
+        .map(
+          (label, i) =>
+            '<label class="consent"><input type="checkbox" name="check' +
+            i +
+            '" ' +
+            (p.checks?.[i] ? 'checked' : '') +
+            '> ' +
+            esc(label) +
+            '</label>',
+        )
+        .join('') +
+      '<div class="actions">' +
+      save() +
+      btn('variant', t('Enregistrer une variante', 'حفظ نسخة بفرضيات أخرى'), 'copy') +
+      '</div></form>' +
+      sectionsHTML(O.analytical(p, locale()).filter((s) => s.group === 'readiness'))
+    );
+  }
+  function sensitivityHTML(p) {
+    const z = M.sensitivity(p),
+      labels = O.labels(locale(), p.kind),
+      max = Math.max(...z.rows.map((r) => r.impact), 1);
+    return (
+      '<div class="box"><h3>' +
+      t('Variables les plus sensibles', 'المتغيرات الأكثر تأثيرًا') +
+      '</h3>' +
+      z.rows
+        .map(
+          (r) =>
+            '<div class="swing"><span>' +
+            esc(labels[r.key]) +
+            '</span><progress value="' +
+            r.impact +
+            '" max="' +
+            max +
+            '"></progress><b dir="ltr">' +
+            O.fmt(r.impact) +
+            ' MRU</b></div>',
+        )
+        .join('') +
+      '</div>' +
+      sectionsHTML(O.analytical(p, locale()).filter((s) => s.group === 'sensitivity'))
+    );
+  }
+  function sensitivityView(p) {
+    return (
+      '<form class="box" id="sensitivity"><h3>' +
+      t('Sensibilité et tests de résistance', 'الحساسية واختبارات الضغط') +
+      '</h3><div class="fields">' +
+      num('shock', O.planNames(locale()).shock, M.plan(p).shock, M.planLimits.shock) +
+      '</div>' +
+      save() +
+      '</form><div id="stressResults">' +
+      sensitivityHTML(p) +
+      '</div>'
+    );
+  }
+  function timeline(p) {
+    const sections = O.analytical(p, locale()),
+      a = M.scenarios(p)[1].annual;
+    const max = Math.max(1, ...a.flatMap((v) => [Math.abs(v.cash), Math.abs(v.cumulative)]));
+    const chart =
+      '<div class="box"><h3>' +
+      t('Flux du projet et cumul • MRU', 'تدفق المشروع والتراكمي • أوقية') +
+      '</h3><p>' +
+      t(
+        'Par année, flux puis solde cumulé depuis l’investissement initial.',
+        'لكل سنة التدفق ثم الرصيد التراكمي منذ الاستثمار الأولي.',
+      ) +
+      '</p>' +
+      a
+        .map((v, i) =>
+          ['cash', 'cumulative']
+            .map(
+              (k, j) =>
+                '<div class="swing"><span>' +
+                (j ? t('Cumul', 'التراكمي') : t('Année ', 'سنة ') + (i + 1)) +
+                '</span><progress class="' +
+                (v[k] < 0 ? 'minus' : '') +
+                '" max="' +
+                max +
+                '" value="' +
+                Math.abs(v[k]) +
+                '"></progress><b dir="ltr">' +
+                O.fmt(v[k]) +
+                '</b></div>',
+            )
+            .join(''),
+        )
+        .join('') +
+      '</div>';
+    return (
+      btn('cashcsv', t('Exporter les 60 mois • CSV', 'تصدير 60 شهرًا • CSV'), 'file-csv') +
+      chart +
+      sectionsHTML(sections.filter((s) => s.group === 'monthly'))
+    );
+  }
+  function planFrom(form, p) {
+    const plan = M.plan(p),
+      data = new FormData(form);
+    for (const key of Object.keys(plan)) if (data.has(key)) plan[key] = Number(data.get(key));
+    return { ...p, plan, checks: O.checks(p, locale()).map((_, i) => data.has('check' + i)) };
+  }
+
   function finance(p) {
     if (p.kind === 'solar')
       return `<div class="box"><h3>${t('Modèle PAYG', 'نموذج الطاقة')}</h3><p>${esc(
@@ -324,20 +552,36 @@
    report(p)
      .find((s) => s.heading.includes('calcul') || s.heading.includes('الحساب'))
      .lines.join(' '),
- )}</p></div>`;
+ )}</p></div>${sectionsHTML(O.analytical(p, locale()).filter((s) => s.group === 'finance'))}`;
   }
   const canPresent = () => Boolean(window.PaygAuth?.isAdmin?.());
   function output(p) {
     return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
- <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
+ <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
  <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}"><h2>${esc(p.title)}</h2>${report(p)
-   .map((s, i) => `<h3>${i + 1}. ${esc(s.heading)}</h3>${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}`)
+   .map(
+     (s, i) =>
+       `<h3>${i + 1}. ${esc(s.heading)}</h3>${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}${tableHTML(s.table)}`,
+   )
    .join('')}</article>`;
   }
 
-  const views = { home, assistant, edit, questions, collect, results, finance, output };
+  const views = {
+    strategy: strategyView,
+    plan: planView,
+    sensitivity: sensitivityView,
+    timeline,
+    home,
+    assistant,
+    edit,
+    questions,
+    collect,
+    results,
+    finance,
+    output,
+  };
   function render() {
     if (!db) return;
     const p = study(),
@@ -353,8 +597,15 @@
       questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
       collect: t('Collecte', 'الجمع'),
       results: t('Résultats', 'النتائج'),
-      finance: t('Finances', 'المالية'),
-      output: t('Rapport & PowerPoint', 'التقرير والعرض'),
+      ...(!solar ? { strategy: t('PESTEL & SWOT', 'PESTEL وSWOT'), plan: t('Hypothèses', 'الفرضيات') } : {}),
+      finance: solar ? t('Finances', 'المالية') : t('Finances • VAN & TRI', 'المالية • VAN وTRI'),
+      ...(!solar
+        ? {
+            sensitivity: t('Sensibilité & chocs', 'الحساسية والصدمات'),
+            timeline: t('Trésorerie • 60 mois', 'الخزينة • 60 شهرًا'),
+          }
+        : {}),
+      output: t('Rapport • Word & PowerPoint', 'التقرير • Word وPowerPoint'),
     };
     host.innerHTML = `<div class="lab-bar"><label>${t('Projet actif', 'المشروع النشط')}<select id="labPick">${db.items.map((v, i) => `<option value="${i}" ${db.active === i ? 'selected' : ''}>${esc(displayName(v, i))}</option>`).join('')}</select></label>${p.kind !== 'custom' && p.lang !== locale() ? btn('localize', t('Ouvrir le modèle français', 'فتح القالب العربي'), 'language', 'localize') : ''}${btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus', 'primary')}</div>
  <div id="cloudState" role="status" class="cloud-state"></div>
@@ -377,6 +628,31 @@
     if (!db) return;
     const [k, v] = action.split(':'),
       p = study();
+    if (k === 'variant') {
+      const form = $('plan');
+      if (!form.reportValidity()) return;
+      const v = planFrom(form, p);
+      commit(
+        { ...v, name: p.name.slice(0, 205) + ' · ' + t('Variante ', 'بديل ') + (db.items.length + 1) },
+        true,
+        'finance',
+      );
+      return;
+    }
+    if (k === 'reconnect') {
+      if (canLeave()) window.PaygAuth?.reconnect?.();
+      return;
+    }
+    if (k === 'cashcsv') {
+      const lines = O.analytical(p).find((s) => s.group === 'monthly').table;
+      const csv = lines
+        .map((row) => row.map((v) => '"' + String(v).replaceAll('"', '""').replaceAll(' ', '') + '"').join(';'))
+        .join('\r\n');
+      return O.download(
+        new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }),
+        'MACHROUI-' + p.kind + '-60m.csv',
+      );
+    }
     if (k === 'sync') {
       cloud?.refresh();
       return;
@@ -437,6 +713,13 @@
   });
   host.addEventListener('input', (e) => {
     if (e.target.form) dirty = true;
+    if (e.target.form?.id === 'plan' && e.target.form.checkValidity())
+      $('planPreview').innerHTML = metricsHTML(planFrom(e.target.form, study()));
+    if (e.target.form?.id === 'sensitivity' && e.target.form.checkValidity())
+      $('stressResults').innerHTML = sensitivityHTML({
+        ...study(),
+        plan: { ...M.plan(study()), shock: Number(e.target.value) },
+      });
     if (e.target.form?.id === 'pilot') {
       const form = e.target.form;
       $('pilotMetrics').innerHTML = form.checkValidity()
@@ -478,6 +761,9 @@
       p = study(),
       data = Object.fromEntries(new FormData(f));
     for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'strategy') return commit({ ...p, strategy: data });
+    if (f.id === 'plan') return commit(planFrom(f, p));
+    if (f.id === 'sensitivity') return commit({ ...p, plan: { ...M.plan(p), shock: Number(data.shock) } });
     if (f.id === 'pilot') {
       commit({ ...p, pilot: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])) });
       $('pilot')?.scrollIntoView();
@@ -503,7 +789,11 @@
         Object.assign(base, data);
         base.name = p.name.slice(0, 215) + ' · v' + (db.items.length + 1);
       }
-      if (same && p.kind !== 'solar') base.params = { ...p.params };
+      if (same && p.kind !== 'solar') {
+        base.params = { ...p.params };
+        base.sample = p.sample;
+        for (const k of ['pilot', 'plan', 'strategy', 'checks']) if (p[k]) base[k] = structuredClone(p[k]);
+      }
       if (e.submitter?.value === 'template') return commit(base, true, 'questions');
       const token = ++job;
       const busy = (v) => f.querySelectorAll('button,textarea').forEach((x) => (x.disabled = v));
@@ -554,7 +844,7 @@
     }
   });
   async function exportDoc(p, type) {
-    if (exporting || (type === 'slides' && !canPresent())) return;
+    if (exporting || (type !== 'word' && !canPresent())) return;
     const token = job,
       parts = report(p),
       index = db.active;
@@ -570,9 +860,16 @@
           script.onerror = fail;
           document.head.append(script);
         });
-      const blob = await O[type](p, parts);
+      const blob = type === 'defense' ? await O.slides(p, O.defense(p, parts)) : await O[type](p, parts);
       if (token === job) {
-        O.download(blob, 'MACHROUI-' + p.kind + '-' + (index + 1) + (word ? '.docx' : '.pptx'));
+        O.download(
+          blob,
+          'MACHROUI-' +
+            p.kind +
+            (type === 'defense' ? '-soutenance-' : '-') +
+            (index + 1) +
+            (word ? '.docx' : '.pptx'),
+        );
         info(t('Fichier prêt.', 'الملف جاهز.'));
       }
     } catch (e) {

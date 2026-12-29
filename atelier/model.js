@@ -241,22 +241,232 @@
       };
     });
   }
-  function scenarios(p) {
-    if (p.kind === 'solar') return [];
-    const a = p.params,
-      mutual = p.kind === 'takaful';
-    return [-1, 0, 1].map((direction) => {
-      const units = Math.round(a.units * (1 + 0.2 * direction));
-      const frequency = mutual ? Math.min(100, a.frequency * (1 - 0.25 * direction)) : 0;
-      const margin = a.price - a.cost - (mutual ? (frequency * a.payout) / 100 : 0);
-      const years = Array.from(
-        { length: 5 },
-        (_, i) => Math.round(units * (1 + a.growth / 100) ** i) * margin - a.fixed,
-      );
-      const npv = years.reduce((v, x, i) => v + x / (1 + a.discount / 100) ** (i + 1), -a.investment);
-      return { units, frequency, margin, years, npv, breakEven: margin > 0 ? Math.ceil(a.fixed / margin) : null };
-    });
+  const planLimits = {
+    tax: [0, 100],
+    inflation: [-100, 100],
+    working: [0, 1e12],
+    salvage: [0, 1e12],
+    borrowing: [0, 100],
+    interest: [0, 100],
+    term: [1, 5],
+    shock: [1, 90],
+    low: [0, 100],
+    high: [0, 300],
+    loss: [0, 100],
+    market: [0, 1e9],
+    share: [0, 100],
+    staff: [0, 1e12],
+    marketing: [0, 1e12],
+    systems: [0, 1e12],
+    distribution: [0, 1e9],
+  };
+  const plan = (p) => ({
+    tax: 0,
+    inflation: 0,
+    working: 0,
+    salvage: 0,
+    borrowing: 0,
+    interest: 0,
+    term: 5,
+    shock: 20,
+    low: 20,
+    high: 20,
+    loss: 0,
+    market: 0,
+    share: 0,
+    staff: 0,
+    marketing: 0,
+    systems: 0,
+    distribution: 0,
+    ...p.plan,
+  });
+  const npvAt = (outlay, flows, rate) => flows.reduce((n, c, y) => n + c / (1 + rate) ** (y + 1), -outlay);
+  function yieldRate(outlay, flows) {
+    // Restrict the reported IRR to conventional flows with one change of sign.
+    if (outlay <= 0 || !flows.some((x) => x > 0)) return null;
+    let positive = false;
+    for (const v of flows) {
+      if (v > 0) positive = true;
+      if (v < 0 && positive) return null;
+    }
+    let lo = -0.999999,
+      hi = 1;
+    while (npvAt(outlay, flows, hi) > 0 && hi < 1e12) hi *= 2;
+    if (npvAt(outlay, flows, lo) < 0 || npvAt(outlay, flows, hi) > 0) return null;
+    for (let i = 0; i < 100; i++) {
+      const mid = (lo + hi) / 2;
+      if (npvAt(outlay, flows, mid) > 0) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
   }
+  function projection(p, direction = 0) {
+    const a = p.params,
+      b = plan(p),
+      mutual = p.kind === 'takaful';
+    const units = Math.round(a.units * (1 + (direction < 0 ? -b.low : direction ? b.high : 0) / 100));
+    const frequency = mutual ? Math.min(100, a.frequency * (1 - 0.25 * direction)) : 0;
+    const expected = mutual ? (frequency * a.payout) / 100 : 0;
+    const price = a.price * (1 - b.loss / 100);
+    const margin = price - a.cost - b.distribution - expected;
+    const fixed = a.fixed + b.staff + b.marketing + b.systems;
+    const initial = a.investment + b.working,
+      loan = (initial * b.borrowing) / 100;
+    const monthly = [],
+      annual = [];
+    let cumulative = -initial,
+      need = initial,
+      equity = -initial + loan,
+      equityNeed = -equity,
+      payback = initial === 0 ? 0 : null;
+    for (let i = 0; i < 5; i++) {
+      const count = Math.round(units * (1 + a.growth / 100) ** i),
+        scale = (1 + b.inflation / 100) ** i;
+      const revenue = count * price,
+        variable = count * (a.cost + b.distribution) * scale,
+        claims = count * expected;
+      const overhead = fixed * scale,
+        ebitda = revenue - variable - claims - overhead;
+      const depreciation = a.investment / 5;
+      const ebit = ebitda - depreciation,
+        tax = (Math.max(0, ebit) * b.tax) / 100;
+      const principal = i < b.term ? loan / b.term : 0,
+        interest = i < b.term ? ((loan - (i * loan) / b.term) * b.interest) / 100 : 0;
+      const net = ebit - interest - (Math.max(0, ebit - interest) * b.tax) / 100;
+      const release = i === 4 ? b.working + b.salvage : 0;
+      const cash = ebitda - tax + release,
+        owners = net + depreciation - principal + release;
+      const discounted = cash / (1 + a.discount / 100) ** (i + 1);
+      for (let j = 1; j <= 12; j++) {
+        const m = i * 12 + j,
+          flow = (ebitda - tax) / 12 + (j === 12 ? release : 0);
+        cumulative += flow;
+        equity += (owners - release) / 12 + (j === 12 ? release : 0);
+        need = Math.max(need, -cumulative);
+        equityNeed = Math.max(equityNeed, -equity);
+        if (payback === null && cumulative >= -1e-7) payback = m;
+        monthly.push({
+          m,
+          revenue: revenue / 12,
+          expenses: (variable + claims + overhead + tax) / 12,
+          flow,
+          cumulative,
+          equity,
+        });
+      }
+      annual.push({
+        count,
+        revenue,
+        variable,
+        claims,
+        overhead,
+        ebitda,
+        depreciation,
+        ebit,
+        interest,
+        principal,
+        net,
+        tax,
+        cash,
+        discounted,
+        cumulative,
+        owners,
+        release,
+      });
+    }
+    const years = annual.map((y) => y.cash);
+    return {
+      units,
+      frequency,
+      margin,
+      initial,
+      loan,
+      fixed,
+      annual,
+      monthly,
+      years,
+      need,
+      equityNeed,
+      payback,
+      npv: npvAt(initial, years, a.discount / 100),
+      irr: yieldRate(initial, years),
+      breakEven: margin > 0 ? Math.ceil(fixed / margin) : null,
+      floor:
+        units && b.loss < 100 ? (fixed / units + a.cost + b.distribution + expected) / (1 - b.loss / 100) : null,
+    };
+  }
+  function scenarios(p) {
+    return p.kind === 'solar' ? [] : [-1, 0, 1].map((d) => projection(p, d));
+  }
+  function sensitivity(p) {
+    const shock = plan(p).shock / 100,
+      base = projection(p).npv;
+    const adjust = (key, factor) => {
+      const value = Math.min(limits[key][1], Math.max(limits[key][0], p.params[key] * factor));
+      return key === 'units' ? Math.max(1, Math.round(value)) : value;
+    };
+    const value = (params) => projection({ ...p, params: { ...p.params, ...params } }).npv;
+    const rows = Object.keys(p.params)
+      .map((key) => {
+        const low = adjust(key, 1 - shock),
+          high = adjust(key, 1 + shock);
+        const down = value({ [key]: low }),
+          up = value({ [key]: high });
+        return { key, low, high, down, up, impact: Math.max(Math.abs(down - base), Math.abs(up - base)) };
+      })
+      .sort((a, b) => b.impact - a.impact);
+    const axis = [1 - shock, 1, 1 + shock];
+    const prices = axis.map((f) => adjust('price', f));
+    const grid = axis.map((f) => {
+      const units = adjust('units', f);
+      return [units, ...prices.map((price) => value({ units, price }))];
+    });
+    const adverse = value({
+      units: adjust('units', 1 - shock),
+      cost: adjust('cost', 1 + shock),
+      fixed: adjust('fixed', 1 + shock),
+      ...(p.kind === 'takaful'
+        ? { frequency: adjust('frequency', 1 + shock) }
+        : { price: adjust('price', 1 - shock) }),
+    });
+    return { rows, base, prices, grid, adverse };
+  }
+  function validPlan(p) {
+    const group = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    if (
+      p.plan !== undefined &&
+      (!group(p.plan) ||
+        !Object.entries(p.plan).every(
+          ([k, v]) =>
+            Object.hasOwn(planLimits, k) &&
+            Number.isFinite(v) &&
+            v >= planLimits[k][0] &&
+            v <= planLimits[k][1] &&
+            (!['market', 'term'].includes(k) || Number.isInteger(v)),
+        ))
+    )
+      return false;
+    if (
+      p.strategy !== undefined &&
+      (!group(p.strategy) ||
+        Object.keys(p.strategy).length > 40 ||
+        !Object.entries(p.strategy).every(
+          ([k, v]) =>
+            /^[a-z]+\d{1,2}$/.test(k) &&
+            typeof v === 'string' &&
+            v.length <= 800 &&
+            (!k.startsWith('score') || /^-?[0-3]$/.test(v)),
+        ))
+    )
+      return false;
+    if (
+      p.checks !== undefined &&
+      (!Array.isArray(p.checks) || p.checks.length !== 5 || !p.checks.every((v) => typeof v === 'boolean'))
+    )
+      return false;
+    return true;
+  }
+
   const limits = {
     sample: [1, 1000000],
     units: [1, 1e7],
@@ -303,6 +513,7 @@
       !Number.isInteger(p.params.units)
     )
       return false;
+    if (!validPlan(p)) return false;
     if (p.pilot !== undefined) {
       if (!p.pilot || typeof p.pilot !== 'object' || Array.isArray(p.pilot) || p.kind === 'solar') return false;
       const fields = pilot(p).inputs;
@@ -502,7 +713,20 @@
     };
   }
 
-  const api = { pilot, presets, create, stats, scenarios, valid, limits };
+  const api = {
+    plan,
+    planLimits,
+    projection,
+    sensitivity,
+    yieldRate,
+    pilot,
+    presets,
+    create,
+    stats,
+    scenarios,
+    valid,
+    limits,
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ResearchModel = api;
 })(globalThis);
