@@ -344,6 +344,33 @@
       t('Besoin de financement couvert et documenté', 'تغطية التمويل وتوثيقه'),
     ];
   }
+  function costWarnings(p, lang = p.lang) {
+    const t = tr(lang),
+      b = M.plan(p),
+      names = planNames(lang);
+    const suspicious = ['staff', 'marketing', 'systems'].filter((k) => b[k] > 0 && b[k] <= 100);
+    const warnings = [];
+    if (suspicious.length)
+      warnings.push(
+        t(
+          'Montants annuels à vérifier en MRU, sans pourcentage ni facteur mille — ',
+          'راجع المبالغ السنوية بالأوقية الكاملة، دون النسب أو الآلاف — ',
+        ) + suspicious.map((k) => names[k] + ' (' + fmt(b[k]) + ' MRU)').join(' · '),
+      );
+    const demand = Math.round((b.market * b.share) / 100);
+    if (b.market && Math.abs(demand - p.params.units) > Math.max(1, demand * 0.1))
+      warnings.push(
+        t(
+          'Écart de volume à justifier entre le marché × adoption et les clients de première année',
+          'راجع الفرق بين عدد العملاء المتوقع من السوق ومعدل التبني وعدد عملاء السنة الأولى',
+        ) +
+          ' · ' +
+          fmt(demand) +
+          ' / ' +
+          fmt(p.params.units),
+      );
+    return warnings;
+  }
   function analytical(p, lang = p.lang) {
     const t = tr(lang),
       b = M.plan(p),
@@ -393,6 +420,7 @@
           ' · ' +
           score +
           ' / 5',
+        ...costWarnings(p, lang),
         ...live.map(
           (x, i) => (p.checks?.[i] ? t('Validé', 'مؤكد') : t('À vérifier', 'للمراجعة')) + ' — ' + x,
         ),
@@ -1450,6 +1478,7 @@
     defense,
     strategy,
     planNames,
+    costWarnings,
     analytical,
     checks,
     sections,

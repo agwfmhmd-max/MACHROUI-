@@ -27,6 +27,7 @@ const numbers = (limits) =>
   );
 const schema = object({
   ...keys(fields),
+  keywords: text,
   strategy,
   params: numbers(M.limits),
   plan: numbers(M.planLimits),
@@ -35,7 +36,7 @@ const schema = object({
   model: { type: 'string', enum: ['service', 'production', 'subscription', 'delivery'] },
 });
 const prompt = `
-Also design the complete operating and financial plan. Infer missing audience, offer (max 100 characters each) and problem (max 200) from title. Write a precise market segmentation and alternatives (market), measurable impact and test protocol (impact), recommendations and rationale for numerical assumptions and how to verify them. In strategy give topic-specific statements, under 14 words each. bmc0..8: value, segment, channels, relations, resources, activities, partners, revenue, costs. pest0..5: political, economic, social, technical, environmental, legal (checks, not legal claims). score0..5: corresponding provisional impacts. swot0..3: strength, weakness, opportunity, threat. org0..5: legal form to assess, duties, continuity, complaints, competition, rollout. Set four illustrative yes-rate thresholds. Select a simulation model and name its unit and 3 concrete actions (start, control, finish) as short verbs with objects, tailored to this project. For all numbers propose EXPLICITLY HYPOTHETICAL test values only, never real observations or statutory rates. In MRU/year: units are whole customers, price and cost annual per customer, fixed excludes staff, marketing, systems and per-customer distribution. investment is upfront, growth/discount in percent, frequency (% claims) and payout only for takaful, otherwise 0. plan: tax=0 unless verified, inflation, borrowing share, interest, loss, share, shock, low and high are percentages, term is loan years, working is initial working capital, salvage net at year 5, market is reachable people, share is adoption. Ensure market × share/100 approximates units. Do not infer demand or prices from national indicators. Never cite papers from metadata as evidence. No URLs in generated text.`;
+Also design the complete operating and financial plan. Infer missing audience, offer (max 100 characters each) and problem (max 200) from title. Write a precise market segmentation and alternatives (market), measurable impact and test protocol (impact), recommendations and rationale for numerical assumptions and how to verify them. In strategy give topic-specific statements, under 14 words each. bmc0..8: value, segment, channels, relations, resources, activities, partners, revenue, costs. pest0..5: political, economic, social, technical, environmental, legal (checks, not legal claims). score0..5: corresponding provisional impacts. swot0..3: strength, weakness, opportunity, threat. org0..5: legal form to assess, duties, continuity, complaints, competition, rollout. Set four illustrative yes-rate thresholds. Select a simulation model and name its unit and 3 concrete actions (start, control, finish) as short verbs with objects, tailored to this project. For all numbers propose EXPLICITLY HYPOTHETICAL test values only, never real observations or statutory rates. In MRU/year: units are whole customers, price and cost annual per customer, fixed excludes staff, marketing, systems and per-customer distribution. investment is upfront, growth/discount in percent, frequency (% claims) and payout only for takaful, otherwise 0. plan: tax=0 unless verified, inflation, borrowing share, interest, loss, share, shock, low and high are percentages, term is loan years, working is initial working capital, salvage net at year 5, market is reachable people, share is adoption. Ensure market × share/100 approximates units. Do not infer demand or prices from national indicators. Never cite papers from metadata as evidence. No URLs in generated text. For keywords only, supply 3 to 5 generic English subject terms for academic search (no proper names, personal information, organizations or places). Use the actual sector and operating model. For example, plastic waste recycling. For annual expenses use absolute MRU amounts, never percentages or thousands. Staff = employees × illustrative monthly pay × 12. Marketing and systems are yearly budgets for the entire enterprise. Use zero for costs already in fixed, and distribution in MRU per customer only. Explain the cost calculation with explicit numerical assumptions in rationale. Do not give a positive PESTEL score to a negative risk. Use a production workflow if the activity is manufacturing, processing or recycling materials.`;
 function brief(v) {
   if (!['fr', 'ar'].includes(v?.lang) || !['solar', 'mobile', 'takaful', 'custom'].includes(v.kind))
     return null;
@@ -45,6 +46,116 @@ function brief(v) {
     out[k] = (v[k] || '').trim();
   }
   return out.title ? out : null;
+}
+const get = async (url, request) => {
+  const r = await request(url, {
+    signal: AbortSignal.timeout(4100),
+    redirect: 'error',
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'MachrouiResearch/2.1 (https://machroui.vercel.app/)',
+    },
+  });
+  if (!r.ok) throw Error('search');
+  return r.json();
+};
+function terms(q) {
+  return [
+    ...new Set(
+      q
+        .normalize('NFKD')
+        .toLowerCase()
+        .replace(/\p{M}/gu, '')
+        .match(/[\p{L}]{3,}/gu) || [],
+    ),
+  ].filter(
+    (w) =>
+      ![
+        'les',
+        'une',
+        'des',
+        'par',
+        'sur',
+        'pour',
+        'the',
+        'and',
+        'with',
+        'dans',
+        'etude',
+        'projet',
+        'essai',
+        'machroui',
+        'nouakchott',
+        'mauritanie',
+        'faisabilite',
+        'مشروع',
+        'دراسة',
+        'موريتانيا',
+        'نواكشوط',
+      ].includes(w),
+  );
+}
+async function papers(q, request = fetch, secondary = false) {
+  const words = terms(q).slice(0, 8);
+  if (!words.length) return [];
+  const term = encodeURIComponent(words.join(' '));
+  const jobs = [get('https://api.crossref.org/works?rows=8&query.title=' + term, request)];
+  if (secondary)
+    jobs.push(
+      get(
+        'https://api.datacite.org/dois?page%5Bsize%5D=8&query=' +
+          encodeURIComponent('titles.title:(' + words.join(' AND ') + ')'),
+        request,
+      ),
+    );
+  const [cross, dc] = await Promise.allSettled(jobs);
+  const rows = [];
+  const add = (doi, title, year) => {
+    if (
+      typeof doi !== 'string' ||
+      doi.length > 180 ||
+      !/^10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(doi) ||
+      typeof title !== 'string'
+    )
+      return;
+    title = title
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 220);
+    const tokens = terms(title);
+    const score = words.filter((w) =>
+      tokens.some((t) => w === t || (w.length >= 5 && w.slice(0, 5) === t.slice(0, 5))),
+    ).length;
+    if (
+      score < Math.min(2, words.length) ||
+      rows.some((r) => r.id === doi.toLowerCase() || r.title === title)
+    )
+      return;
+    rows.push({
+      score,
+      title,
+      id: doi.toLowerCase(),
+      line: title + ' · ' + (Number.isInteger(year) ? year + ' · ' : '') + 'https://doi.org/' + doi,
+    });
+  };
+  const articles = cross.value?.message?.items,
+    records = dc?.value?.data;
+  for (const x of Array.isArray(articles) ? articles : [])
+    add(x?.DOI, x?.title?.[0], (x?.published || x?.issued)?.['date-parts']?.[0]?.[0]);
+  for (const x of Array.isArray(records) ? records : [])
+    add(x?.id, x?.attributes?.titles?.[0]?.title, x?.attributes?.publicationYear);
+  return rows
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((r) => r.line);
+}
+async function expand(references, study, request = fetch) {
+  if (references.some((s) => s.includes('https://doi.org/'))) return references;
+  if (!/^[a-z -]{4,100}$/i.test(study.keywords)) return references;
+  const words = terms(study.keywords);
+  if (words.length < 2 || words.length > 6) return references;
+  return references.concat(await papers(words.join(' '), request, true));
 }
 async function search(b, request = fetch) {
   const fr = b.lang === 'fr';
@@ -61,24 +172,9 @@ async function search(b, request = fetch) {
       mobile: 'mobile payments merchant adoption West Africa',
       solar: 'pay as you go solar off grid Africa',
     }[b.kind] || b.title.replace(/[^\p{L}\s-]/gu, ' ').slice(0, 160);
-  const get = async (url) => {
-    const r = await request(url, {
-      signal: AbortSignal.timeout(4300),
-      redirect: 'error',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'MachrouiResearch/2.0 (https://machroui.vercel.app/)',
-      },
-    });
-    if (!r.ok) throw Error('search');
-    return r.json();
-  };
-  const [papers, context] = await Promise.allSettled([
-    get(
-      'https://api.crossref.org/works?rows=3&select=DOI,title,published&query.title=' +
-        encodeURIComponent(term),
-    ),
-    get('https://api.worldbank.org/v2/country/MRT/indicator/' + code + '?format=json&mrnev=1'),
+  const [found, context] = await Promise.allSettled([
+    papers(term, request),
+    get('https://api.worldbank.org/v2/country/MRT/indicator/' + code + '?format=json&mrnev=1', request),
   ]);
   const references = [];
   const row = context.value?.[1]?.[0];
@@ -96,19 +192,7 @@ async function search(b, request = fetch) {
         '?locations=MR',
     );
   }
-  const items = papers.value?.message?.items;
-  for (const item of Array.isArray(items) ? items.slice(0, 3) : []) {
-    const year = item.published?.['date-parts']?.[0]?.[0];
-    if (!/^10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(item.DOI) || typeof item.title?.[0] !== 'string') continue;
-    references.push(
-      item.title[0].replace(/<[^>]*>/g, '').slice(0, 220) +
-        ' · ' +
-        (Number.isInteger(year) ? year + ' · ' : '') +
-        'https://doi.org/' +
-        item.DOI,
-    );
-  }
-  return references;
+  return references.concat(found.value || []);
 }
 function validate(obj, node = schema) {
   if (node.type === 'object')
@@ -127,4 +211,4 @@ function validate(obj, node = schema) {
     (node.type !== 'integer' || Number.isInteger(obj))
   );
 }
-module.exports = { schema, prompt, brief, validate, search };
+module.exports = { schema, prompt, brief, validate, search, expand };

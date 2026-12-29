@@ -48,7 +48,9 @@ async function generate(value, full = false) {
   for (const model of ['google/gemini-2.5-flash-lite', 'openai/gpt-4.1-mini']) {
     try {
       const result = await complete(brief, token, model, references);
-      return full ? { ...result, references } : result;
+      if (!full) return result;
+      const sources = await research.expand(references, result.study).catch(() => references);
+      return { ...result, references: sources };
     } catch (e) {
       last = e;
       if (/^gateway-(401|402|403|429)$/.test(e.message)) break;
