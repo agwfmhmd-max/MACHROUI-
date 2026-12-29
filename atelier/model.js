@@ -848,7 +848,7 @@
     };
     const [heading, unit, ...steps] = profiles[model];
     const custom = p.kind === 'custom' && p.workflow;
-    if (custom) steps.splice(0, 3, custom.start, custom.control, custom.finish);
+    if (custom?.start) steps.splice(0, 3, custom.start, custom.control, custom.finish);
     const tka = model === 'takaful',
       qr = model === 'mobile';
     const inputs = tka

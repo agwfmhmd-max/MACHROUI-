@@ -489,8 +489,72 @@
       '</div>'
     );
   }
+  function workflowEditor(p) {
+    if (p.kind !== 'custom') return '';
+    const sim = M.simulator(p);
+    const labels = {
+      service: t('Service', 'خدمة'),
+      production: t('Production', 'إنتاج'),
+      delivery: t('Livraison', 'توصيل'),
+      subscription: t('Abonnement', 'اشتراك'),
+    };
+    return (
+      '<details class="box"><summary>' +
+      t('Adapter le prototype à l’idée', 'تخصيص المحاكي للفكرة') +
+      '</summary><form id="workflow"><div class="fields"><label>' +
+      t('Activité', 'النشاط') +
+      '<select name="model">' +
+      Object.entries(labels)
+        .map(
+          ([k, label]) =>
+            '<option value="' + k + '" ' + (sim.model === k ? 'selected' : '') + '>' + label + '</option>',
+        )
+        .join('') +
+      '</select></label>' +
+      field('unit', t('Unité suivie', 'وحدة القياس'), sim.inputs[0][1], 800) +
+      ['start', 'control', 'finish']
+        .map((k, i) =>
+          field(
+            k,
+            [t('Lancement', 'البدء'), t('Contrôle', 'التحقق'), t('Clôture', 'الإتمام')][i],
+            sim.steps[i],
+            800,
+          ),
+        )
+        .join('') +
+      '</div>' +
+      save() +
+      '</form></details>'
+    );
+  }
   function simulatorView(p) {
     const sim = M.simulator(p, locale());
+    const variant = {
+      takaful: 'shield-halved',
+      mobile: 'qrcode',
+      service: 'handshake',
+      subscription: 'repeat',
+      production: 'industry',
+      delivery: 'truck-fast',
+    }[sim.model];
+    const panel =
+      '<div class="sim-panel' +
+      (sim.blocked && sim.stage >= 2 ? ' blocked' : '') +
+      '"><div>' +
+      icon(variant) +
+      '<strong>' +
+      esc(sim.heading) +
+      '</strong><b dir="ltr">' +
+      sim.stage +
+      ' / ' +
+      sim.steps.length +
+      '</b></div><progress max="' +
+      sim.steps.length +
+      '" value="' +
+      sim.stage +
+      '"></progress><span dir="auto">' +
+      esc(sim.stage ? sim.ledger[sim.stage - 1] : p.offer) +
+      '</span></div>';
     const steps = sim.steps
       .map(
         (label, i) =>
@@ -512,11 +576,9 @@
     return (
       '<div class="lab-grid"><form id="simulation" class="box"><div class="eyebrow">' +
       t('Prototype • simulation uniquement', 'نموذج تجريبي • محاكاة فقط') +
-      '</div><h3>' +
-      esc(sim.heading) +
-      '</h3><p>' +
-      esc(p.offer) +
-      '</p><div class="fields">' +
+      '</div>' +
+      panel +
+      '<div class="fields">' +
       sim.inputs
         .map(([k, l, , max]) =>
           num(k, l, sim.values[k], [0, max], ['quantity', 'capacity', 'connected'].includes(k) ? 1 : 'any'),
@@ -529,7 +591,9 @@
       '</p><div class="actions">' +
       '<button class="primary" type="submit"' +
       (sim.stage < sim.maxStage ? '' : ' hidden') +
-      '>' + esc(sim.steps[sim.stage] || sim.steps[0]) + '</button>' +
+      '>' +
+      esc(sim.steps[sim.stage] || sim.steps[0]) +
+      '</button>' +
       btn('resetSim', t('Recommencer', 'بدء محاكاة جديدة'), 'rotate-left') +
       '</div></form><div class="box"><h3>' +
       t('Évaluation et tarification', 'التقييم والتسعير') +
@@ -544,7 +608,8 @@
       ) +
       '</p>' +
       btn('tab:plan', t('Hypothèses', 'الفرضيات'), 'calculator') +
-      '</div></div>'
+      '</div></div>' +
+      workflowEditor(p)
     );
   }
   function dashboard(p) {
@@ -578,7 +643,7 @@
   function home(p) {
     const solar = p.kind === 'solar';
     return `<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
- <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator', 'primary')}</div></div>
+ <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
  <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
  ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
   }
@@ -1016,7 +1081,7 @@
     if (member) {
       host
         .querySelectorAll(
-          '.lab-bar,.projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
+          '.lab-bar,.library-title + .projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
         )
         .forEach((n) => n.remove());
       host.querySelector(':scope > .help').textContent = t(
@@ -1220,6 +1285,12 @@
   host.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.id === 'labPick') change('pick:' + el.value);
+    if (el.form?.id === 'workflow' && el.name === 'model') {
+      const sim = M.simulator({ ...study(), workflow: { model: el.value } });
+      const fields = el.form.elements;
+      fields.unit.value = sim.inputs[0][1];
+      ['start', 'control', 'finish'].forEach((k, i) => (fields[k].value = sim.steps[i]));
+    }
     if (el.name.startsWith('type')) {
       const [label, threshold] = [...el.closest('.qopts').children].slice(1);
       label.hidden = threshold.hidden = el.value !== 'binary';
@@ -1246,6 +1317,8 @@
       p = study(),
       data = Object.fromEntries(new FormData(f));
     for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'workflow' && p.kind === 'custom')
+      return commit({ ...p, workflow: data, simulation: { stage: 0 } });
     if (f.id === 'simulation') {
       const values = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
       const prev = M.simulator(p),

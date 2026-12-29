@@ -934,3 +934,15 @@ html.light #atelier .danger { color:#b91c1c; }
 #atelier .actions label { flex: 1; min-width: min(100%, 16rem); }
 #atelier .actions select { max-width:100%; }
 #atelier .box hr { border-color:#8098aa44; margin:1rem 0; }
+#atelier .sim-panel { color:#f6fbff; background:linear-gradient(115deg,#0b2338,#075855); padding:1.25rem; margin:1rem 0; border-radius:1rem; overflow-wrap:anywhere; }
+#atelier .sim-panel div { display:flex; align-items:center; gap:.8rem; }
+#atelier .sim-panel b { margin-inline-start:auto; flex-shrink:0; }
+#atelier .sim-panel i { color:#6ceaca; font-size:1.55rem; }
+#atelier .sim-panel span { font-size:1rem; color:#c6fff3; }
+#atelier .sim-panel.blocked { background:linear-gradient(115deg,#25192b,#733425); }
+#atelier .sim-panel.blocked progress::-webkit-progress-value { background:#ffc477; }
+#atelier .auto-study { display:flex; align-items:center; flex-wrap:wrap; gap:1rem; }
+#atelier .auto-study > div { flex:1 1 24rem; }
+#atelier .auto-study .help { margin:0; }
+#atelier #simulation button[hidden] {display:none}
+#atelier details.box summary { cursor:pointer; color:var(--green); font-weight:bold; }

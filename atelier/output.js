@@ -1203,6 +1203,60 @@
     const byKey = Object.fromEntries(parts.map((x) => [x.key, x]));
     const section = (heading, lines) => ({ heading, lines });
     const demo = section(sim.heading, sim.lines);
+    const central = sc[1],
+      critical = M.sensitivity(p).rows[0];
+    const money = (x) => fmt(x) + ' MRU';
+    const verdict = section(
+      t('Lecture des résultats et décision de pilotage', 'قراءة النتائج وقرار التجربة'),
+      [
+        t(
+          'Scénario central. L’investissement initial, BFR compris, atteint ',
+          'في السيناريو الأساسي يبلغ الاستثمار الأولي، بما فيه احتياج رأس المال العامل، ',
+        ) +
+          money(central.initial) +
+          t('. La VAN sur cinq ans est de ', '. وصافي القيمة الحالية لخمس سنوات ') +
+          money(central.npv) +
+          '.',
+        central.breakEven === null
+          ? t(
+              'La marge unitaire ne couvre pas les coûts variables. Revoir le tarif et les dépenses avant un élargissement.',
+              'هامش الوحدة غير موجب. راجع التسعير والتكاليف قبل التوسع.',
+            )
+          : t(
+              'Pour couvrir les charges fixes la première année, il faut ',
+              'لتغطية التكاليف الثابتة في السنة الأولى يلزم بلوغ ',
+            ) +
+            fmt(central.breakEven) +
+            t(' unités. La prévision de ', ' وحدة. التوقع البالغ ') +
+            fmt(central.units) +
+            (central.units >= central.breakEven
+              ? t(' laisse une marge de sécurité de ', ' يتجاوز العتبة أو يساويها بفارق ')
+              : t(' laisse un déficit de ', ' يقل عن العتبة بمقدار ')) +
+            fmt(Math.abs(central.units - central.breakEven)) +
+            t(' unités.', ' وحدة.'),
+        critical?.impact > 0
+          ? t('Hypothèse à vérifier en priorité — ', 'الفرضية الأولى للتحقق — ') +
+            labels(p.lang, p.kind)[critical.key] +
+            t('. À ±', '. عند تغييرها بنسبة ±') +
+            fmt(M.plan(p).shock) +
+            t(' %, la VAN varie au maximum de ', '٪ يبلغ أكبر فرق في صافي القيمة الحالية ') +
+            money(critical.impact) +
+            '.'
+          : t(
+              'Aucun écart mesurable dans le test retenu. Élargir les hypothèses testées.',
+              'لم يُظهر الاختبار فرقًا ملموسًا. وسّع نطاق الفرضيات المختبرة.',
+            ),
+        sc[0].npv >= 0
+          ? t(
+              'Une VAN non négative dans le cas prudent reste conditionnée à la validation des coûts et des volumes.',
+              'يظل صافي القيمة غير السالب في السيناريو المتحفظ مشروطًا بالتحقق من التكاليف والكميات.',
+            )
+          : t(
+              'Le scénario prudent détruit de la valeur. Chiffrer une solution de repli avant d’engager les dépenses.',
+              'صافي القيمة سالب في السيناريو المتحفظ. قدّر تكلفة البديل قبل الالتزام بالنفقات.',
+            ),
+      ],
+    );
     const market = section(t('Segmentation et positionnement', 'تقسيم السوق والتموقع'), [
       p.research?.market || M.pilot(p).market,
       strategy(p)[3].items[4].value,
@@ -1271,6 +1325,7 @@
       t('Chapitre 6 — Faisabilité et risques', 'الفصل السادس — الجدوى والمخاطر'),
       ...parts.filter((x) => x.group === 'sensitivity'),
       'risk',
+      verdict,
       impact,
     );
     chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion');
@@ -1330,6 +1385,7 @@
       ...figures.map((chart) => ({ chart })),
       ...parts.filter((x) => x.group === 'sensitivity'),
       byKey.risk,
+      verdict,
       impact,
     );
     add(7, byKey.conclusion, byKey.sources);

@@ -96,3 +96,18 @@ ai().catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });
+for (const model of ['service', 'production', 'delivery', 'subscription']) {
+  const study = M.create('custom', 'fr', brief);
+  const workflow = { model, unit: 'Bacs', start: 'Déposer', control: 'Trier', finish: 'Collecter' };
+  const edited = { ...study, workflow };
+  assert(M.valid(edited));
+  const sim = M.simulator(edited);
+  assert.equal(sim.model, model);
+  assert.deepEqual(sim.steps, ['Déposer', 'Trier', 'Collecter']);
+  assert.equal(sim.inputs[0][1], 'Bacs');
+  assert(
+    O.dossier(edited, O.sections(edited)).chapters.some((c) =>
+      c.items.some((x) => x.lines.some((l) => l.includes('Déposer'))),
+    ),
+  );
+}
