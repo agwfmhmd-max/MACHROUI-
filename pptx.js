@@ -79,8 +79,8 @@
     let logo = null;
     let logoBig = null;
     try { if (assets.logoSvg) { // deux tailles : petite (en-tête des diapositives, fichier léger) et grande (couverture / fin)
-      const sm = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, 0.2); logo = 'image/png;base64,' + b64(sm.bytes);
-      const bg = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, 0.42); logoBig = 'image/png;base64,' + b64(bg.bytes);
+      const sm = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, d ? 0.24 : 0.2); logo = 'image/png;base64,' + b64(sm.bytes);
+      const bg = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, d ? 0.66 : 0.42); logoBig = 'image/png;base64,' + b64(bg.bytes);
     } } catch (e) { /* logo facultatif */ }
     const instLogo = assets.instLogo ? assets.instLogo.replace(/^data:/, '') : null; // logo ISCAE (JPEG)
     // Capture du prototype dans le thème actif (sombre / clair) ; repli sur la version sombre si la claire est absente

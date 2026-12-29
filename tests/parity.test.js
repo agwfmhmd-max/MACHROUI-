@@ -225,3 +225,46 @@ for (const model of ['service', 'production', 'delivery', 'subscription']) {
     );
   }
 }
+
+{
+  global.PaygEngine = require('../engine');
+  const state = PaygEngine.defaultState(),
+    { evidence } = require('../server/evidence');
+  const studies = [
+    ...Object.keys(M.presets).map((k) => M.create(k, 'fr')),
+    M.create('custom', 'fr', brief),
+    ...require('../server/ideas')
+      .missing([], [])
+      .map((row) => row.study),
+  ];
+  const original = JSON.stringify([state, studies]);
+  for (const p of studies) {
+    const attached = { ...p, evidence: evidence(p) };
+    const fr = O.review(attached, 'fr', state),
+      ar = O.review(attached, 'ar', state);
+    assert.equal(fr.base, ar.base);
+    assert.equal(fr.stress, ar.stress);
+    assert.ok(Number.isFinite(fr.base) && Number.isFinite(fr.stress));
+    assert.equal(fr.refs.length, 6);
+    assert.ok(!/undefined|NaN|Infinity/.test(JSON.stringify([fr, ar])));
+    assert.equal(O.review({ ...attached, title: 'autre idée' }, 'fr', state).refs.length, 0);
+    if (p.kind !== 'solar') assert.equal(fr.base, M.projection(p).npv);
+    if (p.kind === 'takaful')
+      assert.equal(M.projection(p).expected, (p.params.frequency * p.params.payout) / 100);
+    if (p.idea) {
+      const svg = M.emblem(M.identity(p), true);
+      assert.match(svg, /<circle cx="50" cy="50" r="49.5"/);
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+    }
+  }
+  assert.equal(JSON.stringify([state, studies]), original);
+  const free = M.create('mobile', 'fr');
+  free.params.price = 0;
+  assert(O.review(free).flags.some((s) => s.includes('Tarif nul')));
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../index.html'), 'utf8');
+  assert.equal(html.match(/Mauritel \/ Mattel \/ Chinguitel/g).length, 2);
+  assert.match(html, /موريتل \/ ماتل \/ شنقيتل/);
+  console.log(
+    '18 bilingual financial reviews, scenario isolation, 14 circular logos and three IoT carriers OK',
+  );
+}

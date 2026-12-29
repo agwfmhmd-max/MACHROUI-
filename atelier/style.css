@@ -1076,3 +1076,11 @@ html.light #atelier .project-title h2 {color:#945508}
  #atelier #pilot .fields{grid-template-columns:1fr}
  #atelier #pilot aside{padding:12px}
 }
+#atelier .mr-review {padding:14px 18px; margin:12px 0; line-height:1.6}
+#atelier .mr-review summary {color:var(--green); font-size:14px; font-weight:700; cursor:pointer}
+#atelier .mr-review[open] summary {margin-bottom:14px}
+#atelier .mr-review h4 {margin-block:15px 6px}
+#atelier .mr-review ul, #atelier .mr-review ol {padding-inline-start:22px; list-style:disc; font-size:14px}
+#atelier .mr-review ol {list-style:decimal}
+#atelier .mr-review li {margin-block:7px}
+#atelier .mr-review a {text-decoration:underline;color:var(--green);font-weight:600;white-space:nowrap}
