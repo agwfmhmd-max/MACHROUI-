@@ -45,7 +45,7 @@ async function ai() {
   assert.equal(O.costWarnings({ ...sim, plan: { staff: 300000 } }).length, 0);
   const backup = await R.expand(['contexte'], { keywords: 'plastic waste recycling' }, async (url) => {
     if (url.includes('crossref')) throw Error('unavailable');
-    assert(url.startsWith('https://api.datacite.org/'));
+    if (!url.startsWith('https://api.datacite.org/')) return Response.json({});
     return Response.json({
       data: ['Plastic waste collection', 'Arctic ice', 'Plastic waste collection'].map((title, i) => ({
         id: '10.1234/data' + i,

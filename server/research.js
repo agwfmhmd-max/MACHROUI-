@@ -99,7 +99,9 @@ async function papers(q, request = fetch, secondary = false) {
   const words = terms(q).slice(0, 8);
   if (!words.length) return [];
   const term = encodeURIComponent(words.join(' '));
-  const jobs = [get('https://api.crossref.org/works?rows=8&query.title=' + term, request)];
+  const jobs = [
+    get('https://api.crossref.org/works?rows=6&select=title,DOI,issued&query.title=' + term, request),
+  ];
   if (secondary)
     jobs.push(
       get(
@@ -108,7 +110,19 @@ async function papers(q, request = fetch, secondary = false) {
         request,
       ),
     );
-  const [cross, dc] = await Promise.allSettled(jobs);
+  if (secondary)
+    jobs.push(
+      get(
+        'https://api.openalex.org/works?per_page=8&select=title,doi,publication_year&search=' + term,
+        request,
+      ),
+      get(
+        'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&query=' +
+          encodeURIComponent('TITLE:(' + words.join(' AND ') + ')'),
+        request,
+      ),
+    );
+  const [cross, dc, open, pmc] = await Promise.allSettled(jobs);
   const rows = [];
   const add = (doi, title, year) => {
     if (
@@ -145,6 +159,10 @@ async function papers(q, request = fetch, secondary = false) {
     add(x?.DOI, x?.title?.[0], (x?.published || x?.issued)?.['date-parts']?.[0]?.[0]);
   for (const x of Array.isArray(records) ? records : [])
     add(x?.id, x?.attributes?.titles?.[0]?.title, x?.attributes?.publicationYear);
+  for (const x of Array.isArray(open?.value?.results) ? open.value.results : [])
+    add(String(x?.doi || '').replace('https://doi.org/', ''), x?.title, x?.publication_year);
+  const health = pmc?.value?.resultList?.result;
+  for (const x of Array.isArray(health) ? health : []) add(x?.doi, x?.title, Number(x?.pubYear) || undefined);
   return rows
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
@@ -152,7 +170,7 @@ async function papers(q, request = fetch, secondary = false) {
 }
 async function expand(references, study, request = fetch) {
   if (references.some((s) => s.includes('https://doi.org/'))) return references;
-  if (!/^[a-z -]{4,100}$/i.test(study.keywords)) return references;
+  if (!/^[a-z,; -]{4,100}$/i.test(study.keywords)) return references;
   const words = terms(study.keywords);
   if (words.length < 2 || words.length > 6) return references;
   return references.concat(await papers(words.join(' '), request, true));
