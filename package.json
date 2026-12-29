@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "test": "node tests/engine.test.js && node tests/atelier.test.js && node tests/cloud.test.js && node tests/supabase.test.js && node tests/feasibility.test.js && node tests/projects.test.js && node tests/parity.test.js",
+    "test": "node tests/engine.test.js && node tests/atelier.test.js && node tests/cloud.test.js && node tests/supabase.test.js && node tests/feasibility.test.js && node tests/projects.test.js && node tests/parity.test.js && node tests/surveys.test.js",
     "build": "node server/build.js"
   },
   "dependencies": {

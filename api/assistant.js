@@ -9,7 +9,8 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
-    const full = req.body?.mode === 'study';
+    const sources = req.body?.mode === 'sources';
+    const full = sources || req.body?.mode === 'study';
     const brief = full ? require('../server/research').brief(req.body) : sanitize(req.body);
     if (!user.admin) {
       const query = require('../server/projects').rest(req.headers.authorization);
@@ -27,6 +28,19 @@ module.exports = async (req, res) => {
       recent = (requests.get(id) || []).filter((t) => t > now - 60000);
     if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
     requests.set(id, [...recent, now]);
+    if (sources) {
+      const { search, expand } = require('../server/research');
+      const keywords = {
+        cycle: 'waste recycling',
+        care: 'health services',
+        field: 'agricultural production',
+        route: 'transport logistics',
+        book: 'education training',
+        bank: 'financial inclusion',
+      }[require('../atelier/model').identity(brief).sector];
+      const references = await expand(await search(brief), { keywords });
+      return res.status(200).json({ references });
+    }
     return res.status(200).json({ draft: await generate(brief, full) });
   } catch (e) {
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });

@@ -36,7 +36,7 @@ const schema = object({
   model: { type: 'string', enum: ['service', 'production', 'subscription', 'delivery'] },
 });
 const prompt = `
-Also design the complete operating and financial plan. Infer missing audience, offer (max 100 characters each) and problem (max 200) from title. Write a precise market segmentation and alternatives (market), measurable impact and test protocol (impact), recommendations and rationale for numerical assumptions and how to verify them. In strategy give topic-specific statements, under 14 words each. bmc0..8: value, segment, channels, relations, resources, activities, partners, revenue, costs. pest0..5: political, economic, social, technical, environmental, legal (checks, not legal claims). score0..5: corresponding provisional impacts. swot0..3: strength, weakness, opportunity, threat. org0..5: legal form to assess, duties, continuity, complaints, competition, rollout. Set four illustrative yes-rate thresholds. Select a simulation model and name its unit and 3 concrete actions (start, control, finish) as short verbs with objects, tailored to this project. For all numbers propose EXPLICITLY HYPOTHETICAL test values only, never real observations or statutory rates. In MRU/year: units are whole customers, price and cost annual per customer, fixed excludes staff, marketing, systems and per-customer distribution. investment is upfront, growth/discount in percent, frequency (% claims) and payout only for takaful, otherwise 0. plan: tax=0 unless verified, inflation, borrowing share, interest, loss, share, shock, low and high are percentages, term is loan years, working is initial working capital, salvage net at year 5, market is reachable people, share is adoption. Ensure market × share/100 approximates units. Do not infer demand or prices from national indicators. Never cite papers from metadata as evidence. No URLs in generated text. For keywords only, supply 3 to 5 generic English subject terms for academic search (no proper names, personal information, organizations or places). Use the actual sector and operating model. For example, plastic waste recycling. For annual expenses use absolute MRU amounts, never percentages or thousands. Staff = employees × illustrative monthly pay × 12. Marketing and systems are yearly budgets for the entire enterprise. Use zero for costs already in fixed, and distribution in MRU per customer only. Explain the cost calculation with explicit numerical assumptions in rationale. Do not give a positive PESTEL score to a negative risk. Use a production workflow if the activity is manufacturing, processing or recycling materials.`;
+Also design the complete operating and financial plan. Infer missing audience, offer (max 100 characters each) and problem (max 200) from title. Write a precise market segmentation and alternatives (market), measurable impact and test protocol (impact), recommendations and rationale for numerical assumptions and how to verify them. In strategy give topic-specific statements, under 14 words each. bmc0..8: value, segment, channels, relations, resources, activities, partners, revenue, costs. pest0..5: political, economic, social, technical, environmental, legal (checks, not legal claims). score0..5: corresponding provisional impacts. swot0..3: strength, weakness, opportunity, threat. org0..5: legal form to assess, duties, continuity, complaints, competition, rollout. Set four illustrative yes-rate thresholds. Select a simulation model and name its unit and 3 concrete actions (start, control, finish) as short verbs with objects, tailored to this project. For all numbers propose EXPLICITLY HYPOTHETICAL test values only, never real observations or statutory rates. In MRU/year: units are whole customers, price and cost annual per customer, fixed excludes staff, marketing, systems and per-customer distribution. investment is upfront, growth/discount in percent, frequency (% claims) and payout only for takaful, otherwise 0. plan: tax=0 unless verified, inflation, borrowing share, interest, loss, share, shock, low and high are percentages, term is loan years, working is initial working capital, salvage net at year 5, market is reachable people, share is adoption. Ensure market × share/100 approximates units. Do not infer demand or prices from national indicators. Never cite papers from metadata as evidence. No URLs in generated text. For keywords only, supply exactly three single English words with the two most important words first, in lowercase without punctuation for academic search (no proper names, personal information, organizations or places). Use the actual sector and operating model. For example, plastic waste recycling. For annual expenses use absolute MRU amounts, never percentages or thousands. Staff = employees × illustrative monthly pay × 12. Marketing and systems are yearly budgets for the entire enterprise. Use zero for costs already in fixed, and distribution in MRU per customer only. Explain the cost calculation with explicit numerical assumptions in rationale. Do not give a positive PESTEL score to a negative risk. Use a production workflow if the activity is manufacturing, processing or recycling materials.`;
 function brief(v) {
   if (!['fr', 'ar'].includes(v?.lang) || !['solar', 'mobile', 'takaful', 'custom'].includes(v.kind))
     return null;
@@ -99,6 +99,9 @@ async function papers(q, request = fetch, secondary = false) {
   const words = terms(q).slice(0, 8);
   if (!words.length) return [];
   const term = encodeURIComponent(words.join(' '));
+  // Rank on all keywords. Requiring all of them in a title misses most papers.
+  const core = words.slice(0, 2);
+  const titleFilter = core.join(' AND ');
   const jobs = [
     get('https://api.crossref.org/works?rows=6&select=title,DOI,issued&query.title=' + term, request),
   ];
@@ -106,7 +109,7 @@ async function papers(q, request = fetch, secondary = false) {
     jobs.push(
       get(
         'https://api.datacite.org/dois?page%5Bsize%5D=8&query=' +
-          encodeURIComponent('titles.title:(' + words.join(' AND ') + ')'),
+          encodeURIComponent('titles.title:(' + titleFilter + ')'),
         request,
       ),
     );
@@ -117,8 +120,8 @@ async function papers(q, request = fetch, secondary = false) {
         request,
       ),
       get(
-        'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&query=' +
-          encodeURIComponent('TITLE:(' + words.join(' AND ') + ')'),
+        'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=15&query=' +
+          encodeURIComponent('TITLE:(' + titleFilter + ')'),
         request,
       ),
     );
@@ -170,10 +173,10 @@ async function papers(q, request = fetch, secondary = false) {
 }
 async function expand(references, study, request = fetch) {
   if (references.some((s) => s.includes('https://doi.org/'))) return references;
-  if (!/^[a-z,; -]{4,100}$/i.test(study.keywords)) return references;
+  if (typeof study.keywords !== 'string' || !/^[a-z,; -]{4,100}$/i.test(study.keywords)) return references;
   const words = terms(study.keywords);
-  if (words.length < 2 || words.length > 6) return references;
-  return references.concat(await papers(words.join(' '), request, true));
+  if (words.length < 2) return references;
+  return references.concat(await papers(words.slice(0, 5).join(' '), request, true));
 }
 async function search(b, request = fetch) {
   const fr = b.lang === 'fr';

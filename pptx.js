@@ -252,8 +252,8 @@
           chartBar(s,chart.categories,chart.series,{x:.65,y:1.8,w:12,h:4.85},{line:chart.line,values:!chart.line});
           continue;
         }
-        root.ResearchOutput.chunks(lines).forEach((block,page)=>{
-          const s=slide(heading+(page?' · '+(page+1):''),step,block.join('\n'));
+        (lines.length?[lines]:[]).forEach((block,page)=>{
+          const s=slide(heading+(page?' · '+(page+1):''),step,item.notes||block.join('\n'));
           const weights=block.map(line=>Math.max(2,line.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/75)),0)));
           let y=1.58;
           block.forEach((line,i)=>{
@@ -270,7 +270,7 @@
         if(table){
           for(let i=1;i<table.length;i+=7){
             const rows=[table[0],...table.slice(i,i+7)],cols=table[0].length;
-            const s=slide(heading+(table.length>8?' · '+Math.ceil(i/7):''),step,heading);
+            const s=slide(heading+(table.length>8?' · '+Math.ceil(i/7):''),step,item.notes||heading);
             const first=cols===2?6.6:3.42;
             s.addTable(rows.map((row,n)=>row.map((value,j)=>n?td(value,{align:j||ar?'right':'left',bold:!j,fill:{color:n%2?T.card:T.cardAlt}}):th(String(value)))),
               tableOpts({x:.62,y:1.76,w:12.05,colW:[first,...Array(cols-1).fill((12.05-first)/(cols-1))],rowH:.58,fontSize:cols>4?11:13,autoPage:false,rtlMode:ar}));
@@ -505,9 +505,11 @@
 
     if (ctx.research && root.ResearchOutput) {
       const section = ctx.research[3];
-      root.ResearchOutput.chunks(section.lines).forEach((lines) => {
-        const s = slide(section.heading, null, lines.join('\n'));
-        s.addText('Collecte locale complémentaire • indépendante de l’enquête connectée', {x:.55,y:1.23,w:11,h:.45,fontFace:FONT,fontSize:15,color:T.sub});
+      const blocks=root.ResearchOutput.chunks(section.lines);
+      const room=24-count;
+      blocks.slice(0,room).forEach((lines,j) => {
+        const s = slide(section.heading, null, (j===room-1?blocks.slice(j).flat():lines).join('\n'));
+        s.addText('Collecte MACHROUI complémentaire • indépendante de l’enquête connectée', {x:.55,y:1.23,w:11,h:.45,fontFace:FONT,fontSize:15,color:T.sub});
         lines.forEach((line,i) => s.addText(line, {x:.65,y:1.85+i*4.9/lines.length,w:12,h:4.8/lines.length,fontFace:FONT,fontSize:17,fit:'shrink',color:T.head,margin:.08}));
       });
     }
@@ -539,6 +541,7 @@
     }
 
     }
+    if(count>25) throw Error("Presentation limit");
     const raw = await pres.write({ outputType: 'uint8array' });
     let bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
     // Transitions + animations (module pptx-fx.js) ; en cas de problème, la présentation reste valide mais sans animation

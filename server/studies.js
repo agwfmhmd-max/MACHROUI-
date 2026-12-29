@@ -49,13 +49,16 @@ function seal(rows, key, project) {
     tag: c.getAuthTag().toString('base64'),
   };
 }
-function open(state, key, project) {
+function unseal(state, key, project) {
   if (state?.format !== 'machroui/1' || !state.generation) throw failure(503);
   const c = createDecipheriv('aes-256-gcm', key, Buffer.from(state.iv, 'base64'));
   c.setAAD(Buffer.from(project + '|' + state.generation));
   c.setAuthTag(Buffer.from(state.tag, 'base64'));
   const bytes = Buffer.concat([c.update(Buffer.from(state.data, 'base64')), c.final()]);
-  const rows = JSON.parse(gunzipSync(bytes, { maxOutputLength: 4200000 }).toString('utf8'));
+  return JSON.parse(gunzipSync(bytes, { maxOutputLength: 4200000 }).toString('utf8'));
+}
+function open(state,key,project) {
+  const rows = unseal(state,key,project);
   if (!rowsOK(rows)) throw failure(503);
   return rows;
 }
@@ -124,4 +127,4 @@ function prepareStore({ request = fetch, getKey = privateKey, old = legacy } = {
     return confirmed;
   };
 }
-module.exports = { prepareStore, store: prepareStore(), apply, seal, open, privateKey };
+module.exports = { prepareStore, store: prepareStore(), apply, seal, unseal, open, privateKey };

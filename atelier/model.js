@@ -977,7 +977,96 @@
       ],
     };
   }
+  // Vector identity. Only numeric values and fixed paths are interpolated into the markup.
+  function identity(p) {
+    const subject = p.title + ' ' + p.offer;
+    const sector =
+      p.kind !== 'custom'
+        ? p.kind
+        : /recycl|déchet|plastic|تدوير|نفايات|بلاستيك/iu.test(subject)
+          ? 'cycle'
+          : /agric|elevage|élevage|farm|زراع|مواش/iu.test(subject)
+            ? 'field'
+            : /santé|health|médic|صيدل|صح[ةي]/iu.test(subject)
+              ? 'care'
+              : /transport|livraison|logisti|delivery|توصيل|نقل/iu.test(subject)
+                ? 'route'
+                : /formation|école|éduc|تعليم|تكوين/iu.test(subject)
+                  ? 'book'
+                  : /banque|financ|crédit|تمويل|مصرف/iu.test(subject)
+                    ? 'bank'
+                    : 'star';
+    let h = 11;
+    for (const c of p.logoId || p.title + '|' + p.name) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0;
+    return { sector, h };
+  }
+  function emblem({ sector, h }) {
+    const motifs = {
+      takaful:
+        '<path d="M50 17 78 28V49Q78 68 50 84 22 68 22 49V28Z"/><path stroke="ACC" d="m35 48 10 11 21-22"/>',
+      mobile:
+        '<rect x="29" y="15" width="42" height="70" rx="9"/><path d="M46 74H54M43 25H57"/><path stroke="ACC" d="M17 50H56M46 40 56 50 46 60"/>',
+      solar:
+        '<circle cx="50" cy="50" r="18"/>' +
+        Array.from(
+          { length: 8 },
+          (_, i) => '<path transform="rotate(' + i * 45 + ' 50 50)" d="M50 17V23"/>',
+        ).join(''),
+      cycle: [0, 120, 240]
+        .map(
+          (r, i) =>
+            '<path stroke="' +
+            (i ? 'white' : 'ACC') +
+            '" transform="rotate(' +
+            r +
+            ' 50 50)" d="M25 42 40 20Q47 11 54 21L66 40M52 36 66 40 70 26"/>',
+        )
+        .join(''),
+      field:
+        '<path d="M29 72Q15 23 80 22 82 80 29 72Z"/><path stroke="ACC" d="m22 82 40-42M41 62V45M41 62H58"/>',
+      care: '<path d="M50 80 22 52Q7 26 32 22 42 20 50 32 59 20 69 22 94 26 78 52Z"/><path stroke="ACC" d="M37 50H63M50 37V63"/>',
+      route:
+        '<path d="M22 76Q66 70 44 54T72 25M59 17 76 24 69 41"/><circle stroke="ACC" cx="23" cy="75" r="6"/>',
+      bank: '<path d="M19 39 50 19 81 39ZM20 79H80M30 49V68M70 49V68"/><path stroke="ACC" d="M50 49V68"/>',
+      book: '<path d="M50 35Q37 23 17 25V67Q38 66 50 77 62 66 83 67V25Q64 22 50 35Z"/><path stroke="ACC" d="M50 35V77"/>',
+      star: Array.from(
+        { length: 3 + (h % 5) },
+        (_, i) =>
+          '<path stroke="' +
+          (i ? 'white' : 'ACC') +
+          '" transform="rotate(' +
+          (i * 360) / (3 + (h % 5)) +
+          ' 50 50)" d="M50 42 39 23 50 15 60 28"/>',
+      ).join(''),
+    };
+    const hue =
+      ({
+        takaful: 150,
+        mobile: 207,
+        cycle: 138,
+        solar: 23,
+        field: 106,
+        care: 337,
+        route: 218,
+        book: 257,
+        bank: 183,
+        star: h % 360,
+      }[sector] +
+        (h % 37)) %
+      360;
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="' +
+      (20 + (h % 26)) +
+      '" fill="hsl(' +
+      hue +
+      ',69%,26%)"/><g fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' +
+      motifs[sector].replaceAll('ACC', 'hsl(' + ((hue + 270) % 360) + ',90%,70%)') +
+      '</g></svg>'
+    );
+  }
   const api = {
+    identity,
+    emblem,
     simulator,
     plan,
     planLimits,

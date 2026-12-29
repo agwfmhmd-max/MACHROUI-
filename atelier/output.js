@@ -631,6 +631,20 @@
         ),
         'https://doi.org/10.4000/books.pufr.7311',
       );
+    add(
+      t(
+        'Banque mondiale, indicateurs de développement de la Mauritanie',
+        'البنك الدولي، مؤشرات التنمية في موريتانيا',
+      ),
+      'https://data.worldbank.org/country/mauritania',
+    );
+    add(
+      t(
+        'NIST, intervalles de confiance pour les proportions, méthode de Wilson',
+        'NIST، فواصل الثقة للنسب بطريقة ويلسون',
+      ),
+      'https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm',
+    );
     return suggestions;
   }
 
@@ -837,11 +851,7 @@
     );
     add(
       t('Sources et réserves', 'المصادر والتحفظات'),
-      p.sources ||
-        t(
-          'Aucune référence fournie. Ajouter auteur, titre, date et lien avant la soutenance.',
-          'لم تضف مراجع بعد. أضف المؤلف والعنوان والتاريخ والرابط قبل المناقشة.',
-        ),
+      p.sources,
       ...reading(p),
       t(
         'Les effectifs proviennent uniquement des saisies de cette version du questionnaire.',
@@ -1187,24 +1197,35 @@
       );
     }
     frame(p.title, [], true);
-    parts.forEach(({ heading, lines, table, group }) => {
-      chunks(lines).forEach((block, i) => frame(heading + (i ? ' · ' + (i + 1) : ''), block));
-      if (table) gridSlide(heading, table);
-      if (group === 'sensitivity' && table?.[0].length === 6) {
-        const sc = M.scenarios(p);
-        graph(
-          t('VAN par scénario • MRU', 'القيمة الحالية حسب السيناريو • أوقية'),
-          t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']),
-          sc.map((x) => x.npv),
+    if (p.kind === 'solar') {
+      for (const item of parts) {
+        const raw = item.lines.join('\n');
+        frame(
+          item.heading,
+          item.lines.slice(0, 4).map((l) => (l.length > 145 ? l.slice(0, 142) + '…' : l)),
         );
-        graph(
-          t('Flux annuels du projet • MRU', 'التدفقات السنوية للمشروع • أوقية'),
-          ['1', '2', '3', '4', '5'].map((y) => t('Année ', 'السنة ') + y),
-          sc[1].years,
-        );
+        lastSlide.addNotes(raw);
       }
-    });
+    } else
+      parts.forEach(({ heading, lines, table, group }) => {
+        chunks(lines).forEach((block, i) => frame(heading + (i ? ' · ' + (i + 1) : ''), block));
+        if (table) gridSlide(heading, table);
+        if (group === 'sensitivity' && table?.[0].length === 6) {
+          const sc = M.scenarios(p);
+          graph(
+            t('VAN par scénario • MRU', 'القيمة الحالية حسب السيناريو • أوقية'),
+            t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']),
+            sc.map((x) => x.npv),
+          );
+          graph(
+            t('Flux annuels du projet • MRU', 'التدفقات السنوية للمشروع • أوقية'),
+            ['1', '2', '3', '4', '5'].map((y) => t('Année ', 'السنة ') + y),
+            sc[1].years,
+          );
+        }
+      });
 
+    if (num > 25) throw Error('slide count');
     return pres.write({ outputType: 'blob' });
   }
   function defense(p, parts) {
@@ -1355,12 +1376,352 @@
         ' · ' +
         data.map((s, i) => 'Q' + (i + 1) + ' = ' + s.n).join('   '),
     ]);
+    // A decision sheet for each model input. Recalculate flows, including the specific
+    // effect of a change on taxes, working capital, claims and debt service.
+    const b = M.plan(p),
+      a = p.params;
+    const names = t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']);
+    const label = labels(p.lang, p.kind),
+      stress = M.sensitivity(p);
+    const checksByKey = {
+      price: t(
+        'Comparer le prix payé après remise au tarif affiché. Contrôler le montant encaissé sur un échantillon de reçus, puis tester les intentions d’achat à plusieurs prix. Une hausse du tarif peut réduire le volume.',
+        'قارن السعر بعد الخصم بالسعر المعلن. راجع المبالغ المحصلة من عينة إيصالات، واختبر نية الشراء عند أسعار مختلفة. قد تؤدي زيادة السعر إلى تراجع الكمية.',
+      ),
+      units: t(
+        'Rapprocher les intentions déclarées des commandes fermes et de la capacité de production. Compter une seule fois les opérations annulées puis reprises. Examiner le délai entre première demande et vente effective.',
+        'قارن الرغبة المعلنة بالطلبات المؤكدة والطاقة التشغيلية. احسب العملية الملغاة ثم المنفذة من جديد مرة واحدة، وقس المدة بين الطلب الأول والبيع الفعلي.',
+      ),
+      cost: t(
+        'Comparer au moins deux devis sur des quantités identiques et à la même date. Isoler les frais déjà inclus dans la distribution. Mesurer les pertes du pilote et le coût de remplacement.',
+        'قارن عرضين على الأقل للكميات نفسها وفي التاريخ نفسه، واعزل التكاليف المحتسبة ضمن التوزيع مسبقًا. قس فاقد التجربة وتكلفة الاستبدال.',
+      ),
+      fixed: t(
+        'Vérifier les contrats récurrents et ramener chaque facture à une base annuelle. Exclure les montants déjà inscrits en personnel, systèmes et marketing. Repérer le premier palier de capacité exigeant un nouveau local.',
+        'راجع العقود الدورية وحوّل كل فاتورة إلى أساس سنوي. استبعد المبالغ المسجلة للعمال والأنظمة والتسويق، وحدد مستوى النشاط الذي يتطلب مقرًا إضافيًا.',
+      ),
+      investment: t(
+        'Distinguer les équipements amortissables du fonds de roulement récupérable. Documenter installation et transport. Comparer achat immédiat et déploiement par étapes, en chiffrant aussi les ventes retardées.',
+        'افصل التجهيزات القابلة للاهتلاك عن احتياج رأس المال العامل المسترد، ووثّق التركيب والنقل. قارن الشراء الفوري بالتنفيذ التدريجي وقيّم المبيعات المؤجلة.',
+      ),
+      growth: t(
+        'Suivre séparément les nouveaux clients et les renouvellements. Réconcilier les ventes mensuelles avec le nombre d’unités prévu. Tester la croissance composée après arrondi et vérifier les limites de capacité.',
+        'تتبّع العملاء الجدد والتجديدات كلًّا على حدة. طابق المبيعات الشهرية مع الوحدات المتوقعة، واختبر النمو المركب بعد التقريب مقارنة بالطاقة المتاحة.',
+      ),
+      discount: t(
+        'Distinguer le taux exigé sur le projet du taux de l’emprunt. Comparer des hypothèses cohérentes avec la devise, le risque et le traitement de l’inflation. Le taux modifie la valeur actuelle des flux sans changer les encaissements.',
+        'ميّز العائد المطلوب للمشروع عن فائدة القرض. قارن فرضيات متسقة مع العملة والمخاطر والتضخم. يغيّر معدل الخصم القيمة الحالية للتدفقات ولا يغير التحصيلات.',
+      ),
+      frequency: t(
+        'Reconstituer la fréquence des sinistres sur des périodes et des zones comparables. Vérifier la concordance de l’indice avec les pertes réelles. Un choc commun peut entraîner des demandes simultanées.',
+        'احسب تواتر الأضرار لفترات ومناطق قابلة للمقارنة، وراجع تطابق المؤشر مع الخسائر الفعلية. قد تؤدي صدمة مشتركة إلى مطالبات متزامنة.',
+      ),
+      payout: t(
+        'Comparer le montant moyen indemnisé, le plafond contractuel et la perte constatée. Documenter les exceptions. Le besoin de liquidités dépend aussi des délais de règlement et de la concentration des sinistres.',
+        'قارن متوسط التعويض بالسقف التعاقدي والخسارة المرصودة، ووثّق الاستثناءات. يعتمد احتياج السيولة أيضًا على آجال التسوية وتركز الأضرار.',
+      ),
+    };
+    const trials = stress.rows.map(({ key, low, high, impact }, i) => {
+      const tests = [low, a[key], high].map((v) => M.projection({ ...p, params: { ...a, [key]: v } }));
+      const row = (name, f) => [name, ...tests.map((x) => fmt(f(x)))];
+      return {
+        ownPage: true,
+        heading: t('Sensibilité • ', 'الحساسية • ') + label[key],
+        lines: [
+          t('Rang par effet maximal sur la VAN', 'الترتيب حسب أقصى أثر على صافي القيمة الحالية') +
+            ' · ' +
+            (i + 1) +
+            ' / ' +
+            stress.rows.length +
+            '   |   ' +
+            money(impact),
+          p.offer +
+            ' • ' +
+            t('Variation relative testée', 'التغير النسبي المختبر') +
+            ' ± ' +
+            fmt(b.shock) +
+            ' %. ' +
+            t(
+              'Les autres paramètres restent constants. Les valeurs respectent les bornes du modèle et les volumes sont arrondis.',
+              'تبقى بقية المعطيات ثابتة، وتراعي القيم حدود النموذج مع تقريب الكميات.',
+            ),
+          checksByKey[key],
+          low === high
+            ? t(
+                'Les valeurs testées coïncident. Une variation multiplicative sur une base nulle ou un choc nul ne mesure pas le risque. Tester une valeur documentée différente.',
+                'تطابقت القيم المختبرة. لا يقيس التغير النسبي الخطر عند أساس أو صدمة تساوي صفرًا. اختبر قيمة مختلفة موثقة.',
+              )
+            : tests.some((x) => x.npv < 0) && tests.some((x) => x.npv >= 0)
+              ? t(
+                  'Le signe de la VAN change. Valider ce paramètre avant de retenir la décision centrale.',
+                  'تتغير إشارة صافي القيمة الحالية. تحقّق من هذا المعطى قبل اعتماد القرار الأساسي.',
+                )
+              : tests.every((x) => x.npv < 0)
+                ? t(
+                    'La VAN reste négative dans les trois essais. Ce levier seul ne suffit pas dans la plage étudiée.',
+                    'يبقى صافي القيمة الحالية سالبًا في الاختبارات الثلاثة. لا يكفي هذا العامل وحده ضمن النطاق المدروس.',
+                  )
+                : t(
+                    'La VAN reste non négative sur les trois points. Examiner également le choc combiné et le déficit maximal.',
+                    'يبقى صافي القيمة الحالية غير سالب في النقاط الثلاث. افحص كذلك الصدمة المركبة وأقصى عجز.',
+                  ),
+        ],
+        table: [
+          [
+            t('Essai • MRU', 'الاختبار • أوقية'),
+            '− ' + fmt(b.shock) + ' %',
+            t('Base', 'الأساس'),
+            '+ ' + fmt(b.shock) + ' %',
+          ],
+          [label[key], ...[low, a[key], high].map(fmt)],
+          row(t('Mise initiale', 'الاستثمار الأولي'), (x) => x.initial),
+          row(t('Marge unitaire', 'هامش الوحدة'), (x) => x.margin),
+          ...central.annual.map((_, j) =>
+            row(t('Flux • année ', 'تدفق السنة ') + (j + 1), (x) => x.years[j]),
+          ),
+          row(t('Besoin maximal', 'أقصى احتياج'), (x) => x.need),
+          row(t('Cumul à 60 mois', 'التراكمي بعد 60 شهرًا'), (x) => x.monthly[59].cumulative),
+          row(t('Écart de VAN', 'فرق القيمة الحالية'), (x) => x.npv - central.npv),
+          row('VAN', (x) => x.npv),
+        ],
+      };
+    });
+    const yearsDetail = sc.flatMap((r, k) =>
+      r.annual.map((y, j) => {
+        const base = central.annual[j],
+          prev = r.annual[j - 1];
+        const months = r.monthly.slice(j * 12, j * 12 + 12);
+        const low = months.reduce((l, v) => (v.cumulative < l.cumulative ? v : l));
+        const flow = y.cash - y.release;
+        const ratio = y.revenue ? fmt((100 * y.ebitda) / y.revenue) + ' %' : '—';
+        const phases = t(
+          [
+            'Démarrage. Vérifier le montant réellement déboursé, les premiers encaissements et le besoin de trésorerie avant de confirmer le rythme commercial.',
+            'Montée en charge. Distinguer la progression des volumes du renchérissement des coûts. Explorer les écarts de productivité avant d’engager du personnel.',
+            'Revue à mi-parcours. Recalculer la capacité de couverture des charges fixes. Réviser les hypothèses pour les deux exercices restants à partir des écarts constatés.',
+            'Consolidation. Isoler les paiements de principal et les intérêts. Contrôler la trésorerie disponible après service de la dette avant de préparer le renouvellement des équipements.',
+            'Clôture. Séparer le flux d’exploitation des recettes terminales. Justifier la valeur de cession et contrôler que le BFR peut être effectivement récupéré.',
+          ],
+          [
+            'الانطلاق. تحقّق من المبلغ المدفوع فعليًا وأول التحصيلات واحتياج السيولة قبل تثبيت وتيرة المبيعات.',
+            'التوسع. افصل نمو الكميات عن ارتفاع التكاليف. ادرس فروق الإنتاجية قبل الالتزام بتوظيف إضافي.',
+            'المراجعة النصفية. أعد حساب القدرة على تغطية التكاليف الثابتة، وراجع فرضيات السنتين المتبقيتين انطلاقًا من الفروق المرصودة.',
+            'الاستقرار. افصل سداد أصل القرض عن الفوائد. راجع الخزينة المتاحة بعد خدمة الدين قبل التحضير لتجديد المعدات.',
+            'الإقفال. افصل التدفق التشغيلي عن الموارد النهائية. وثّق قيمة التنازل وتحقّق من إمكانية استرجاع احتياج رأس المال العامل.',
+          ],
+        );
+        const compare =
+          k === 1 ? prev || { ...Object.fromEntries(Object.keys(y).map((key) => [key, 0])) } : base;
+        const comparator =
+          k !== 1
+            ? t('Central', 'الأساسي')
+            : j
+              ? t('Précédent', 'السابق')
+              : t('Avant activité', 'قبل النشاط');
+        const line = (name, key) => [name, fmt(y[key]), fmt(compare[key]), fmt(y[key] - compare[key])];
+        return {
+          annualReview: true,
+          ownPage: true,
+          heading:
+            names[k] +
+            t(' • exercice ', ' • السنة ') +
+            (j + 1) +
+            t(' — rapprochement des flux', ' — مطابقة التدفقات'),
+          lines: [
+            phases[j],
+            t('Taux de marge brute d’exploitation', 'نسبة فائض التشغيل الإجمالي') +
+              ' · ' +
+              ratio +
+              '   |   ' +
+              t('Flux hors récupération', 'التدفق قبل الاسترداد') +
+              ' · ' +
+              money(flow),
+            t(
+              'Point bas des soldes mensuels cumulés du projet sur cet exercice',
+              'أدنى رصيد شهري تراكمي للمشروع خلال السنة',
+            ) +
+              ' · M' +
+              low.m +
+              '  /  ' +
+              money(low.cumulative) +
+              '. ' +
+              (low.cumulative < 0
+                ? t('Déficit à couvrir avant financement.', 'عجز يحتاج إلى تغطية قبل التمويل.')
+                : t(
+                    'Le cumul demeure positif ou nul sur cette période.',
+                    'الرصيد التراكمي غير سالب خلال هذه الفترة.',
+                  )),
+            t('Flux du projet actualisé en fin d’exercice', 'تدفق المشروع المخصوم في نهاية السنة') +
+              ' · ' +
+              money(y.cash) +
+              ' ÷ (1 + ' +
+              fmt(a.discount) +
+              ' %) ^ ' +
+              (j + 1) +
+              ' = ' +
+              money(y.discounted),
+            t('Flux des associés', 'تدفق الشركاء') +
+              ' · ' +
+              money(y.net) +
+              ' + ' +
+              money(y.depreciation) +
+              ' − ' +
+              money(y.principal) +
+              ' + ' +
+              money(y.release) +
+              ' = ' +
+              money(y.owners),
+          ],
+          table: [
+            [t('Poste • MRU', 'البند • أوقية'), names[k], comparator, t('Écart', 'الفرق')],
+            ...Object.entries({
+              count: t('Volume', 'الكمية'),
+              revenue: t('Encaissements', 'التحصيلات'),
+              variable: t('Coûts variables', 'التكاليف المتغيرة'),
+              claims: t('Indemnisation', 'التعويضات'),
+              overhead: t('Frais fixes', 'التكاليف الثابتة'),
+              ebitda: 'EBE',
+              depreciation: t('Amortissement', 'الاهتلاك'),
+              ebit: t('Résultat opérationnel', 'نتيجة التشغيل'),
+              tax: t('Impôt avant dette', 'ضريبة قبل الدين'),
+              interest: t('Intérêts', 'الفوائد'),
+              principal: t('Capital remboursé', 'أصل القرض المسدد'),
+              net: t('Résultat net', 'النتيجة الصافية'),
+              release: t('BFR + valeur résiduelle', 'الاحتياج والقيمة المتبقية'),
+              cash: t('Flux projet', 'تدفق المشروع'),
+              owners: t('Flux associés', 'تدفق الشركاء'),
+              cumulative: t('Trésorerie cumulée', 'الخزينة التراكمية'),
+            })
+              .filter(([key]) => key !== 'claims' || p.kind === 'takaful')
+              .map(([key, name]) => line(name, key)),
+          ],
+        };
+      }),
+    );
+
+    const matrix = {
+      heading: t('Repères de décision', 'مؤشرات القرار'),
+      lines: [
+        p.objective,
+        t(
+          'Résultats prévisionnels sur cinq ans. Les montants sont exprimés en MRU. Les déclarations recueillies ne constituent pas des ventes fermes.',
+          'نتائج متوقعة لخمس سنوات بالأوقية الجديدة. لا تمثل النوايا المصرح بها مبيعات مؤكدة.',
+        ),
+        t('Enquête du projet', 'استبيان المشروع') +
+          ' · ' +
+          p.answers.length +
+          ' / ' +
+          p.sample +
+          '  •  ' +
+          t('Question ayant le moins de réponses valides', 'أقل عدد من الإجابات الصالحة لسؤال') +
+          ' · ' +
+          Math.min(...data.map((s) => s.n)),
+      ],
+      table: [
+        [t('Indicateur', 'المؤشر'), ...names],
+        ...Object.entries({
+          initial: t('Emploi initial', 'الاحتياج الأولي'),
+          margin: t('Marge unitaire', 'هامش الوحدة'),
+          need: t('Besoin maximal', 'ذروة التمويل'),
+          equityNeed: t('Après financement', 'بعد التمويل'),
+          npv: 'VAN',
+        }).map(([key, name]) => [name, ...sc.map((r) => fmt(r[key]))]),
+        [
+          t('Récupération • mois', 'الاسترداد • شهر'),
+          ...sc.map((r) => (r.payback == null ? '> 60' : fmt(r.payback))),
+        ],
+      ],
+    };
+    const protocol = {
+      heading: t('Démarche et limites de l’étude', 'منهج الدراسة وحدودها'),
+      lines: [
+        p.objective,
+        p.method,
+        t(
+          'La démarche distingue trois niveaux de preuve. Les réponses décrivent le public interrogé. Le prototype vérifie une séquence opérationnelle. La projection chiffre les conséquences des paramètres retenus. Un résultat favorable à un niveau ne valide pas automatiquement les deux autres.',
+          'تفصل المنهجية بين ثلاثة مستويات من الأدلة. تصف الإجابات المشاركين، ويختبر النموذج تسلسل التشغيل، وتحسب التوقعات آثار الفرضيات. لا تثبت النتيجة الإيجابية في أحدها صحة المستويين الآخرين تلقائيًا.',
+        ),
+        t(
+          'Le scénario central sert de référence. L’analyse fait varier chaque paramètre séparément avant de combiner les chocs. Les écarts sont calculés avant arrondi.',
+          'يعتمد السيناريو الأساسي للمقارنة. يغيّر التحليل كل معطى على حدة قبل جمع الصدمات. تحسب الفروق قبل التقريب.',
+        ),
+      ],
+      table: [
+        [t('Étape', 'المرحلة'), t('Question à résoudre', 'السؤال'), t('Preuve attendue', 'الدليل المطلوب')],
+        [
+          t('Demande', 'الطلب'),
+          t('Qui a répondu et qui manque ?', 'من أجاب ومن غاب؟'),
+          t('Effectifs valides par question', 'الردود الصالحة لكل سؤال'),
+        ],
+        [
+          t('Opérations', 'التشغيل'),
+          t('Le service peut-il être livré ?', 'هل يمكن تقديم الخدمة؟'),
+          t('Journal du pilote et incidents', 'سجل التجربة والأعطال'),
+        ],
+        [
+          t('Financement', 'التمويل'),
+          t('Quand apparaît le point bas ?', 'متى يبلغ العجز ذروته؟'),
+          t('Échéancier de trésorerie', 'جدول الخزينة'),
+        ],
+        [
+          t('Risque', 'المخاطر'),
+          t('Quel paramètre pèse le plus ?', 'ما العامل الأكثر تأثيرًا؟'),
+          label[critical.key],
+        ],
+      ],
+    };
+    const actionPlan = {
+      heading: t('Conditions de mise en œuvre', 'شروط التنفيذ'),
+      lines: [
+        p.risk,
+        t('Sous le choc combiné, la VAN atteint ', 'في الصدمة المركبة يبلغ صافي القيمة الحالية ') +
+          money(stress.adverse) +
+          '. ' +
+          (stress.adverse < 0
+            ? t(
+                'Préparer un scénario de repli avant de signer des engagements fixes.',
+                'أعد خطة بديلة قبل إبرام التزامات ثابتة.',
+              )
+            : t(
+                'Vérifier la capacité de financement même si la VAN reste positive ou nulle.',
+                'تحقق من قدرة التمويل حتى مع قيمة حالية غير سالبة.',
+              )),
+      ],
+      table: [
+        [t('Priorité', 'الأولوية'), t('Action avant décision', 'العمل قبل القرار')],
+        [
+          t('Terrain', 'الميدان'),
+          p.answers.length < p.sample
+            ? t(
+                'Poursuivre la collecte. Réponses manquantes pour la cible',
+                'واصل الجمع. المتبقي لبلوغ الهدف',
+              ) +
+              ' · ' +
+              (p.sample - p.answers.length)
+            : t(
+                'Comparer la composition des répondants à la cible.',
+                'قارن تركيبة المشاركين بالفئة المستهدفة.',
+              ),
+        ],
+        [t('Paramètre déterminant', 'العامل الحاسم'), checksByKey[critical.key]],
+        [t('Pilote', 'التجربة'), sim.steps[0]],
+        [
+          t('Trésorerie', 'الخزينة'),
+          t(
+            'Justifier les ressources couvrant le pic de besoin du scénario prudent',
+            'وثّق موارد تغطية ذروة الاحتياج في السيناريو المتحفظ',
+          ) +
+            ' · ' +
+            money(sc[0].need),
+        ],
+      ],
+    };
     const chapters = [];
     function chapter(heading, ...items) {
       chapters.push({ heading, items: items.map((x) => (typeof x === 'string' ? byKey[x] : x)) });
     }
-    chapter(t('Résumé exécutif', 'الملخص التنفيذي'), 'summary');
-    chapter(t('Introduction générale', 'المقدمة العامة'), 'problem');
+    chapter(t('Résumé exécutif', 'الملخص التنفيذي'), 'summary', matrix);
+    chapter(t('Introduction générale', 'المقدمة العامة'), 'problem', protocol);
     chapter(t('Chapitre 1 — Présentation du projet', 'الفصل الأول — تقديم المشروع'), 'canvas');
     chapter(
       t('Chapitre 2 — Étude de marché', 'الفصل الثاني — دراسة السوق'),
@@ -1399,9 +1760,239 @@
       verdict,
       impact,
     );
-    chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion');
+    chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion', actionPlan);
     chapter(t('Bibliographie', 'المراجع'), 'sources');
-    chapter(t('Annexes', 'الملاحق'), 'questionnaire', 'monthly');
+    const appendix = (heading, lines, table) => ({ heading, lines, table, ownPage: true });
+    const sampling = appendix(
+      t('Protocole de terrain et suivi de l’échantillon', 'منهجية الميدان ومتابعة العينة'),
+      [
+        p.method,
+        t('Réponses en ligne', 'الإجابات الإلكترونية') +
+          ' · ' +
+          (p.onlineCount || 0) +
+          '   |   ' +
+          t('Saisie manuelle', 'الإدخال اليدوي') +
+          ' · ' +
+          (p.answers.length - (p.onlineCount || 0)),
+        t('Population étudiée', 'الفئة المدروسة') + ' · ' + p.audience,
+        t('Progression', 'نسبة الإنجاز') +
+          ' · ' +
+          fmt((100 * p.answers.length) / p.sample) +
+          ' % · ' +
+          t('Réponses encore nécessaires', 'الإجابات المتبقية') +
+          ' · ' +
+          Math.max(0, p.sample - p.answers.length),
+        t(
+          'Comparer les canaux de recrutement et les zones couvertes à la population visée. Un lien partagé favorise les personnes connectées. Documenter les refus et les doublons possibles avant toute extrapolation.',
+          'قارن قنوات الاستقطاب والمناطق المشمولة بالفئة المستهدفة. قد يفضل الرابط الإلكتروني المتصلين بالإنترنت. وثّق حالات الرفض واحتمال التكرار قبل تعميم النتائج.',
+        ),
+        t(
+          'Une réponse absente est exclue du dénominateur de la question. Pour chaque proportion, l’intervalle de Wilson à 95 % décrit la précision statistique sans corriger le biais de recrutement.',
+          'تُستبعد الإجابات الناقصة من مقام كل سؤال. يوضح فاصل ويلسون عند 95٪ الدقة الإحصائية دون تصحيح تحيز الاستقطاب.',
+        ),
+      ],
+      [
+        [
+          t('Question', 'السؤال'),
+          t('Valides', 'الصالح'),
+          t('Manquantes', 'الناقص'),
+          t('Couverture', 'التغطية'),
+        ],
+        ...data.map((s, i) => [
+          'Q' + (i + 1),
+          String(s.n),
+          String(p.answers.length - s.n),
+          p.answers.length ? fmt((100 * s.n) / p.answers.length) + ' %' : '—',
+        ]),
+      ],
+    );
+    const evidence = appendix(
+      t('Registre des sources et des vérifications', 'سجل المصادر والتحقق'),
+      [
+        t(
+          'Valider chaque hypothèse avant de la présenter comme observation. Conserver le document, sa date, son auteur et son unité.',
+          'تحقق من كل فرضية قبل اعتبارها ملاحظة ميدانية، واحتفظ بالمستند وتاريخه ومؤلفه ووحدة القياس.',
+        ),
+        p.research?.rationale || p.objective,
+        ...costWarnings(p),
+      ],
+      [
+        [
+          t('Indicateur', 'المؤشر'),
+          t('Valeur', 'القيمة'),
+          t('Justificatif à réunir', 'وثيقة التحقق المطلوبة'),
+        ],
+        ...Object.entries(p.params).map(([k, v]) => [
+          labels(p.lang, p.kind)[k] || k,
+          fmt(v),
+          ['units', 'growth'].includes(k)
+            ? t('Registre et enquête', 'السجل والاستبيان')
+            : ['frequency', 'payout'].includes(k)
+              ? t('Historique des sinistres', 'سجل الأضرار')
+              : k === 'discount'
+                ? t('Offre de financement', 'عرض التمويل')
+                : t('Devis et test pilote', 'عروض الأسعار والتجربة الميدانية'),
+        ]),
+      ],
+    );
+    const quality = appendix(
+      t('Qualité des réponses et effet des données manquantes', 'جودة الإجابات وأثر البيانات الناقصة'),
+      [
+        t(
+          'Les résultats principaux utilisent les réponses valides. Le tableau teste deux bornes parmi les participants enregistrés. Pour chaque question binaire, on suppose tour à tour que toutes les réponses manquantes valent « non », puis « oui ». Les réponses reçues restent inchangées.',
+          'تعتمد النتائج الرئيسية على الإجابات الصالحة. يختبر الجدول حدّين بين المشاركين المسجلين، باعتبار كل إجابة مفقودة عن السؤال الثنائي «لا» ثم «نعم»، دون تغيير الإجابات الأصلية.',
+        ),
+        t(
+          'Une cible comprise entre les bornes peut changer de statut selon les absences. Cet exercice ne corrige pas la sélection des personnes qui ont accepté de participer. Pour les autres questions, seul le taux de couverture est présenté.',
+          'قد يتغير الحكم على العتبة الواقعة بين الحدين بحسب الردود المفقودة. لا يصحح هذا الاختبار تحيز اختيار المشاركين. وتقتصر الأسئلة الأخرى على قياس التغطية.',
+        ),
+        p.answers.length
+          ? t('Répondants ayant renseigné tous les champs', 'مشاركون أجابوا عن كل الأسئلة') +
+            ' · ' +
+            p.answers.filter((r) => r.every((v) => v !== null)).length +
+            ' / ' +
+            p.answers.length
+          : t(
+              'Aucun répondant enregistré. Les bornes ne sont pas calculables avant la première participation.',
+              'لا توجد مشاركات مسجلة. لا يمكن حساب الحدّين قبل أول مشاركة.',
+            ),
+        t(
+          'Pour chaque écart, examiner la clarté de la consigne, l’unité demandée et le canal de collecte avant de réviser le questionnaire dans une nouvelle version.',
+          'افحص وضوح التعليمات والوحدة المطلوبة وقناة الجمع قبل تعديل الاستبيان في نسخة جديدة.',
+        ),
+      ],
+      [
+        [
+          t('Question', 'السؤال'),
+          t('Couverture', 'التغطية'),
+          t('Minimum', 'الأدنى'),
+          t('Maximum', 'الأقصى'),
+          t('Seuil', 'العتبة'),
+        ],
+        ...data.map((r, i) => {
+          const n = p.answers.length,
+            rate = (v) => (n ? fmt((v * 100) / n) + ' %' : '—'),
+            binary = p.questions[i].type === 'binary';
+          return [
+            'Q' + (i + 1),
+            rate(r.n),
+            binary ? rate(r.yes || 0) : '—',
+            binary ? rate((r.yes || 0) + n - r.n) : '—',
+            binary ? p.questions[i].threshold + ' %' : '—',
+          ];
+        }),
+      ],
+    );
+    const debt = appendix(
+      t('Financement et capacité de remboursement', 'التمويل والقدرة على السداد'),
+      [
+        t('Ressources initiales', 'الموارد الأولية') +
+          ' · ' +
+          t('Fonds propres', 'أموال خاصة') +
+          ' ' +
+          money(central.initial - central.loan) +
+          ' + ' +
+          t('Emprunt', 'قرض') +
+          ' ' +
+          money(central.loan) +
+          ' = ' +
+          money(central.initial),
+        central.loan
+          ? t(
+              'Le capital est remboursé par fractions égales. Les intérêts portent sur le capital restant au début de chaque période. Le calcul suppose des versements conformes au calendrier.',
+              'يسدد الأصل بأقساط متساوية. تحتسب الفوائد على الرصيد المتبقي في بداية كل فترة بافتراض الالتزام بآجال السداد.',
+            )
+          : t(
+              'Le scénario central ne prévoit aucun emprunt. Le ratio de couverture est sans objet. Le besoin maximal reste à comparer aux apports mobilisables et au calendrier de décaissement.',
+              'لا يفترض السيناريو الأساسي قرضًا، لذلك لا تنطبق نسبة التغطية. تجب مقارنة أقصى احتياج بالمساهمات المتاحة وجدول المدفوعات.',
+            ),
+        t(
+          'Couverture indicative du service de la dette. Le flux disponible avant dette, hors récupération finale, est divisé par le principal et les intérêts exigibles. Une valeur inférieure à 1 indique un manque sur la période.',
+          'تحسب التغطية الاسترشادية بقسمة التدفق قبل التمويل دون الاسترداد النهائي على أصل القرض المستحق وفوائده. تشير القيمة الأقل من واحد إلى عجز خلال الفترة.',
+        ),
+        t('Besoin maximal après financement', 'أقصى احتياج بعد التمويل') + ' · ' + money(central.equityNeed),
+      ],
+      [
+        [t('MRU / année', 'أوقية / سنة'), '1', '2', '3', '4', '5'],
+        ...[
+          [t('Capital initial', 'رصيد البداية'), (y, i) => Math.max(0, central.loan * (1 - i / b.term))],
+          [t('Intérêts', 'الفوائد'), (y) => y.interest],
+          [t('Principal', 'الأصل المسدد'), (y) => y.principal],
+          [t('Service total', 'خدمة الدين'), (y) => y.principal + y.interest],
+          [t('Capital final', 'رصيد النهاية'), (y, i) => Math.max(0, central.loan * (1 - (i + 1) / b.term))],
+          [t('Flux hors reprise', 'التدفق دون استرداد'), (y) => y.cash - y.release],
+          [
+            t('Couverture', 'التغطية'),
+            (y) => (y.principal + y.interest ? (y.cash - y.release) / (y.principal + y.interest) : null),
+          ],
+          [t('Flux des associés', 'تدفق الشركاء'), (y) => y.owners],
+        ].map(([name, f]) => [name, ...central.annual.map((y, i) => (f(y, i) == null ? '—' : fmt(f(y, i))))]),
+      ],
+    );
+    const schedules = sc.map((r, i) =>
+      appendix(
+        t('Trajectoire financière • ', 'المسار المالي • ') +
+          t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل'])[i],
+        [
+          t('Volume initial', 'الحجم الأولي') +
+            ' · ' +
+            fmt(r.units) +
+            '   |   ' +
+            t('Marge unitaire', 'هامش الوحدة') +
+            ' · ' +
+            money(r.margin),
+          t(
+            'Les flux annuels intègrent la récupération du BFR et la valeur résiduelle en dernière année. Les flux actualisés excluent le service de la dette.',
+            'تتضمن التدفقات في السنة الأخيرة استرجاع احتياج رأس المال العامل والقيمة المتبقية. وتستبعد التدفقات المخصومة خدمة الدين.',
+          ),
+          t('Calcul de la VAN', 'حساب القيمة الحالية الصافية') +
+            ' · ' +
+            money(r.annual.reduce((a, y) => a + y.discounted, 0)) +
+            ' − ' +
+            money(r.initial) +
+            ' = ' +
+            money(r.npv),
+          t('Besoin maximal du projet', 'الاحتياج الأقصى للمشروع') +
+            ' · ' +
+            money(r.need) +
+            '   |   ' +
+            t('Après financement', 'بعد التمويل') +
+            ' · ' +
+            money(r.equityNeed),
+        ],
+        [
+          [t('MRU / année', 'أوقية / سنة'), '1', '2', '3', '4', '5'],
+          ...Object.entries({
+            count: t('Volume', 'العدد'),
+            revenue: t('Recettes', 'الإيرادات'),
+            variable: t('Coûts variables', 'التكاليف المتغيرة'),
+            overhead: t('Charges fixes', 'التكاليف الثابتة'),
+            ...(p.kind === 'takaful' ? { claims: t('Indemnités', 'التعويضات') } : {}),
+            ebitda: 'EBE',
+            tax: t('Impôt hors dette', 'الضريبة قبل الدين'),
+            release: t('BFR et résiduel', 'الاسترداد والمتبقي'),
+            cash: t('Flux du projet', 'تدفق المشروع'),
+            discounted: t('Flux actualisé', 'التدفق المخصوم'),
+            interest: t('Intérêts', 'الفائدة'),
+            principal: t('Capital remboursé', 'أصل القرض المسدد'),
+            owners: t('Flux des associés', 'تدفق الشركاء'),
+          }).map(([k, l]) => [l, ...r.annual.map((y) => fmt(y[k]))]),
+        ],
+      ),
+    );
+    chapter(
+      t('Annexes', 'الملاحق'),
+      'questionnaire',
+      sampling,
+      quality,
+      evidence,
+      debt,
+      ...schedules,
+      ...yearsDetail,
+      ...trials,
+      'monthly',
+    );
+
     if (parts.some((x) => !chapters.some((c) => c.items.includes(x)))) throw Error('Incomplete thesis');
     const series = (name, values, color = '#16803A') => ({ name, values, color });
     const years = ['1', '2', '3', '4', '5'];
@@ -1442,55 +2033,70 @@
         }
       : null;
     const slides = [];
-    const add = (step, ...items) => items.forEach((x) => slides.push({ ...x, step }));
-    add(1, byKey.problem, byKey.summary);
-    add(2, byKey.method, profile, byKey.survey);
-    if (surveyChart) add(2, { chart: surveyChart });
-    add(3, market, byKey.canvas, byKey.pest, byKey.swot);
-    add(4, byKey.technical, byKey.pilot, demo, byKey.steps, byKey.org);
-    add(5, byKey.readiness, byKey.params, byKey.formula, byKey.assumptions);
-    add(
-      6,
-      byKey.cases,
-      ...parts.filter((x) => x.group === 'finance'),
-      ...figures.map((chart) => ({ chart })),
-      ...parts.filter((x) => x.group === 'sensitivity'),
-      byKey.risk,
-      verdict,
-      impact,
-    );
-    add(7, byKey.conclusion, byKey.sources);
-    if (!short) add(7, byKey.monthly, byKey.questionnaire);
-    return {
-      p,
-      chapters,
-      figures,
-      surveyChart,
-      slides: short
-        ? [
-            ...defense(p, parts).flatMap((x, i) =>
-              i === 2
-                ? [{ ...x, step: 2 }]
-                : i === 4
-                  ? [
-                      { ...market, step: 3 },
-                      { ...demo, step: 4 },
-                      { ...x, step: 4 },
-                    ]
-                  : i === 11
-                    ? [
-                        { chart: figures[0], step: 6 },
-                        { chart: figures[1], step: 6 },
-                        { ...x, step: 7 },
-                      ]
-                    : [{ ...x, step: [1, 1, 2, 2, 4, 4, 4, 5, 6, 6, 6, 7][i] }],
-            ),
-          ]
-        : slides,
-      team: parts[0].team || [],
+    const notes = (x) =>
+      [x.heading, ...(x.lines || []), ...(x.table || []).map((row) => row.join(' | '))].join('\n');
+    const briefLine = (v) => {
+      const line = String(v).replace(/\s+/g, ' ').trim();
+      return line.length > 155 ? line.slice(0, 152).replace(/\s+\S*$/, '') + '…' : line;
     };
+    function card(step, source, lines = source.lines, extra = []) {
+      slides.push({
+        step,
+        heading: source.heading,
+        lines: lines.filter(Boolean).slice(0, 4).map(briefLine),
+        notes: [source, ...extra].map(notes).join('\n'),
+      });
+    }
+    const chart = (step, chart) => slides.push({ step, chart });
+    const defend = defense(p, parts);
+    card(1, byKey.problem, [p.problem, p.objective, p.audience], [byKey.summary]);
+    card(2, byKey.method, [p.method, profile.lines[1], p.audience], [profile, sampling]);
+    card(2, byKey.survey, byKey.survey.lines, [byKey.questionnaire]);
+    if (surveyChart) chart(2, surveyChart);
+    card(3, market, market.lines, [byKey.market]);
+    card(
+      3,
+      byKey.canvas,
+      [0, 1, 2, 7].map((i) => byKey.canvas.lines[i]),
+    );
+    if (!short) {
+      card(3, byKey.pest, byKey.pest.lines.slice(1, 5));
+      card(3, byKey.swot);
+      card(4, byKey.technical, [p.technical, p.offer]);
+    }
+    card(4, demo, [...sim.steps, sim.outcome], [byKey.pilot, byKey.steps]);
+    if (!short) card(4, byKey.org);
+    card(5, defend[7], defend[7].lines, [byKey.params, byKey.assumptions, byKey.formula, evidence]);
+    if (!short) card(5, byKey.funding, byKey.funding.lines, [byKey.income]);
+    chart(5, figures[1]);
+    chart(6, figures[0]);
+    if (!short) chart(6, figures[2]);
+    slides.push({
+      step: 6,
+      heading: byKey.profitability.heading,
+      lines: [],
+      table: byKey.profitability.table.slice(0, 7),
+      notes: notes(byKey.profitability) + '\n' + notes(byKey.cases),
+    });
+    if (!short)
+      slides.push({
+        step: 6,
+        heading: byKey.sensitivity.heading,
+        lines: [],
+        table: byKey.sensitivity.table.slice(0, 5),
+        notes: notes(byKey.sensitivity) + '\n' + notes(byKey.shock),
+      });
+    card(6, byKey.risk, [p.risk, verdict.lines[2], verdict.lines[3]], [verdict]);
+    if (!short) card(7, impact);
+    card(7, byKey.conclusion, byKey.conclusion.lines, [byKey.readiness]);
+    const refs = byKey.sources.lines.flatMap((x) => x.split('\n')).filter(Boolean);
+    card(7, byKey.sources, [
+      ...refs.filter((x) => x.includes('https://')),
+      ...refs.filter((x) => !x.includes('https://')),
+    ]);
+    if (slides.length > 22) throw Error('Presentation plan exceeds 25 slides');
+    return { p, chapters, figures, surveyChart, slides, team: parts[0].team || [] };
   }
-
   async function academic(p, parts, type) {
     const d = dossier(p, parts, type === 'defense');
     if (!root.PAYG_ASSETS)
@@ -1501,13 +2107,12 @@
         script.onerror = reject;
         document.head.append(script);
       });
-    const response = await fetch('atelier/machroui.svg');
-    if (!response.ok) throw Error('logo');
+
     const ctx = {
       dossier: d,
       team: d.team,
       date: new Date().toLocaleDateString('fr-FR'),
-      logoSvg: await response.text(),
+      logoSvg: M.emblem(M.identity(p)),
     };
     if (type === 'word') return new Blob(await root.PaygReport.build(ctx), { type: root.PaygReport.MIME });
     const result = await root.PaygPptx.build(ctx);
@@ -1516,6 +2121,7 @@
     });
   }
   root.ResearchOutput = {
+    reading,
     academic,
     dossier,
     defense,

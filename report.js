@@ -253,18 +253,22 @@
     const tocIndex = body.length; body.push('');
 
     if (d) {
+      const longForm=d.p.questions.length>18;
+      const textSize=d.chapters.flatMap(c=>c.items).filter(item=>!item.ownPage).flatMap(item=>item.lines).join('').length;
+      const dense=textSize>37000;
       for (const [index, chapter] of d.chapters.entries()) {
         H1(chapter.heading, {pageBreakBefore:index>0});
         for (const item of chapter.items) {
           if(item.key==='monthly'){sectBreak(false,false);curW=W_LAND;}
-          H2(item.heading);
-          item.lines.forEach(line=>line.split('\n').forEach(value=>P(value)));
+          const compact=(longForm&&['questionnaire','survey'].includes(item.key))||(dense&&item.annualReview);
+          heading(2,item.heading,{pageBreakBefore:!!item.ownPage && !compact});
+          item.lines.forEach(line=>line.split('\n').forEach(value=>P(value,compact?{run:{size:18},spacing:[0,48],line:230}:undefined)));
           if(item.table){
             caption('Tableau',item.heading);
-            table(item.table,{fs:item.table[0].length>=5?16:18});
+            table(item.table,{fs:compact||item.table[0].length>=5?16:18});
           }
           if(item.key==='survey' && d.surveyChart) await figure(D.gbars(d.surveyChart),d.surveyChart.title);
-          if(item.key==='funding')for(const chart of d.figures)await figure(chart.line?D.lines(chart):D.gbars(chart),chart.title);
+          if(item.key==='funding')for(const chart of d.figures)await figure(chart.line?D.lines(chart):D.gbars(chart),chart.title,14.2);
         }
       }
     } else {
@@ -375,7 +379,7 @@
     H1('Chapitre 2 — Étude de marché');
     fil('2 et 3', 'l’enquête apporte la preuve du besoin ; l’étude de marché en déduit le profil des clients, les prix acceptables et la demande.');
     if (!has) warn(noSurvey);
-    const sectionDists = async (keys, introTxt) => { for (const k of keys) { if (specs['s_' + k]) await figure(specs['s_' + k], specs.titles[k], 16); } };
+    const sectionDists = async (keys, introTxt) => { for (const k of keys) { if (specs['s_' + k]) await figure(specs['s_' + k], specs.titles[k], specs.surveyKeys.length>9?14:16); } };
     H2('2.1 Population cible');
     P('La population cible est constituée des **ménages et des petites entreprises** (commerces, artisans, agriculteurs, éleveurs) de Mauritanie qui n’ont pas d’accès fiable au réseau électrique ou qui supportent des dépenses d’énergie élevées, en priorité dans les zones périurbaines de Nouakchott et dans les wilayas à fort besoin d’électrification.');
     P('Le **marché adressable** retenu dans le modèle est de **' + num(g.addressable) + ' ménages ou entreprises** dans la zone cible. Il s’agit d’une **hypothèse de l’équipe**, à remplacer par une donnée externe vérifiée (ANSADE, recensement) avec sa source.');
@@ -612,6 +616,7 @@
     caption('Tableau', 'Analyse de sensibilité du scénario Réaliste');
     table([['Variante', 'VAN (MRU)', 'Récupération', 'Seuil (clients/an)', 'Résultat net 5 ans (MRU)']].concat(a.sens.map((s) => [s.label, num(s.npv, 0), s.payback == null ? '> 60 mois' : s.payback + ' mois', s.be == null ? 'impossible' : num(s.be), num(s.net5, 0)])), { widths: [34, 18, 15, 16, 17], fs: 17, boldRows: [1] });
     await figure(specs.sens, 'Sensibilité de la VAN', 16.4);
+
     const worst = a.sens.slice(1).reduce((b, s) => (s.npv < b.npv ? s : b), a.sens[1]);
     P('La variante la plus défavorable est « **' + worst.label + '** » (VAN de **' + mru(worst.npv) + '**). Les hypothèses à sécuriser en priorité sont donc celles qui pèsent le plus sur la VAN : le volume de clients, le taux d’impayés, le prix et le coût de financement.');
     H2('6.1 Risques financiers');
@@ -689,7 +694,7 @@
       table(rows, { widths: [34, 42, 12, 12], fs: 17 });
     } else P(noSurvey);
     if (ctx.research) {
-      H2('Complément — protocole et collecte locale');
+      H2('Complément — protocole et collecte MACHROUI');
       note('Cette collecte complémentaire reste séparée de l’enquête connectée et des indicateurs calculés dans les chapitres précédents.');
       ctx.research.forEach(({ heading, lines }) => { H3(heading); lines.forEach(line => line.split('\n').forEach(text => P(text))); });
     }
@@ -717,7 +722,7 @@
     curW = W_PORTRAIT;
     H2('Annexe E — Graphiques');
     await figure(specs.story, 'Fil conducteur de l’étude', 16.4);
-    if (has) for (const k of specs.surveyKeys) await figure(specs['s_' + k], specs.titles[k], 15.5);
+    if (has) for (const k of specs.surveyKeys) await figure(specs['s_' + k], specs.titles[k], specs.surveyKeys.length>9?12:15.5);
     await figure(specs.price, 'Composition du prix PAYG (scénario Réaliste)', 16.4);
     await figure(specs.clients, 'Nouveaux clients par année et par scénario', 16.4);
     await figure(specs.revenue, 'Chiffre d’affaires (encaissements) par année et par scénario', 16.4);
@@ -725,6 +730,27 @@
     await figure(specs.net, 'Résultat net par année et par scénario', 16.4);
     await figure(specs.cash, 'Trésorerie cumulée sur 60 mois', 16.4);
     await figure(specs.sens, 'Sensibilité de la VAN', 16.4);
+    // The existing profitability ratios are complemented by a reconciliation of cash
+    // and results for each scenario, including periods before payback.
+    for(const scenario of SC) {
+      const r=res[scenario.k], yy=r.years;
+      heading(2,'Annexe F — Diagnostic annuel • '+scenario.fr,{pageBreakBefore:true});
+      P('Les ventes de kits et les encaissements ne suivent pas nécessairement le même calendrier. Les échéances peuvent être encaissées après la livraison. Cette lecture rapproche le résultat après impôt des flux projetés, sans confondre la marge avec les liquidités disponibles.');
+      const row=(name,f)=>[name,...yy.map(y=>num(f(y),0))];
+      table([['Poste • MRU',...yy.map(y=>'An '+y.year)],
+        row('Nouveaux clients',y=>y.clients),row('Encaissements',y=>y.revenue),
+        row('Charges variables',y=>y.variable),row('Charges fixes',y=>y.fixed),
+        row('Amortissements',y=>y.deprec),row('Résultat avant impôt',y=>y.result),
+        row('Impôt sur le résultat',y=>y.tax),row('Résultat net',y=>y.netResult),
+        row('Flux du projet',y=>y.cash),row('Écart flux / résultat',y=>y.cash-y.netResult),
+        row('Écart des flux au scénario réaliste',y=>y.cash-cen.years[y.year-1].cash)
+      ],{fs:16,widths:[25,15,15,15,15,15]});
+      const min=yy.reduce((m,v)=>v.cash<m.cash?v:m);
+      note('Le flux annuel le plus faible apparaît en année '+min.year+' avec '+mru(min.cash)+'. Le besoin maximal sur la trajectoire mensuelle est de '+mru(r.fundingNeed)+'. Un excédent annuel peut recouvrir une tension au cours de certains mois.');
+      P('Le scénario '+scenario.fr+' présente une VAN de '+mru(r.npv)+'. '+(r.npv<0?'Les flux actualisés ne couvrent pas la mise initiale. Revoir les volumes, les impayés et le coût des kits avant tout élargissement.':'Comparer la rentabilité projetée au coût et à la disponibilité du refinancement avant d’engager les fonds.')+' '+(r.paybackMonths==null?'Le cumul reste à surveiller au-delà du mois 60.':'Le modèle situe la récupération au mois '+r.paybackMonths+'.'));
+      P('Contrôle proposé pour le pilote. Rapprocher chaque mois les contrats signés, les kits activés, les paiements effectivement reçus et les dossiers en retard. Conserver les justificatifs des coûts de maintenance et des indemnisations pour réviser les prévisions.');
+    }
+
 
     }
     /* ---------- SOMMAIRE ---------- */
