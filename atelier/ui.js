@@ -1277,7 +1277,23 @@
             input.value += (input.value ? '\n' : '') + line;
             n++;
           }
-          if (n) dirty = true;
+          if (n) {
+            dirty = true;
+            // Retire only our own temporary search messages, never user references.
+            const obsolete = [
+              'Aucune référence récupérée. Recherche à compléter.',
+              'لم تُسترجع مراجع آلية. يلزم التحقق من المصادر.',
+            ];
+            if (input.value.includes('https://doi.org/'))
+              obsolete.push(
+                'Aucune publication thématique récupérée. Indicateur national de contexte uniquement.',
+                'لم يُعثر على مرجع متخصص. المؤشر الوطني للسياق العام فقط.',
+              );
+            input.value = input.value
+              .split('\n')
+              .filter((line) => !obsolete.includes(line))
+              .join('\n');
+          }
           info(
             n
               ? t(

@@ -73,6 +73,21 @@ async function ai() {
   const local = { ...sim, title: 'تدوير البلاستيك في نواكشوط' };
   assert(JSON.stringify(O.sections(local)).includes('10.4000/books.pufr.7311'));
   assert(!JSON.stringify(O.sections(sim)).includes('10.4000/books.pufr.7311'));
+  for (const subject of ['Collecte et recyclage des déchets plastiques', 'تدوير البلاستيك']) {
+    const refs = await R.expand([], { keywords: 'waste recycling', subject }, async (url) => {
+      if (!url.includes('crossref')) return Response.json({});
+      return Response.json({
+        message: {
+          items: [
+            'A global perspective on e-waste recycling',
+            'Construction waste recycling',
+            'Plastic Waste Recycling',
+          ].map((title, i) => ({ title: [title], DOI: '10.1234/check' + i })),
+        },
+      });
+    });
+    assert.deepEqual(refs, ['Plastic Waste Recycling · https://doi.org/10.1234/check2']);
+  }
   const original = global.fetch;
   const answer = {
     objective: 'Objectif',

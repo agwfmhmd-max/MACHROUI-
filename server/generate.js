@@ -49,7 +49,7 @@ async function generate(value, full = false) {
     try {
       const result = await complete(brief, token, model, references);
       if (!full) return result;
-      const sources = await research.expand(references, result.study).catch(() => references);
+      const sources = await research.expand(references, { ...result.study, subject: brief.title }).catch(() => references);
       return { ...result, references: sources };
     } catch (e) {
       last = e;
