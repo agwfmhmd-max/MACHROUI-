@@ -1083,7 +1083,7 @@
   }
   function sensitivityHTML(p) {
     const z = M.sensitivity(p),
-      labels = O.labels(locale(), p.kind),
+      labels = O.labels(locale(), p.kind, p),
       max = Math.max(...z.rows.map((r) => r.impact), 1);
     return (
       '<div class="box"><h3>' +
@@ -1174,7 +1174,7 @@
           .find((s) => s.heading.includes('VAN') || s.heading.includes('محاكاة'))
           ?.lines.join(' • '),
       )}</p>${btn('solar', t('Modifier les scénarios PAYG', 'تعديل سيناريوهات الطاقة'), 'calculator', 'primary')}</div>`;
-    const l = O.labels(locale(), p.kind);
+    const l = O.labels(locale(), p.kind, p);
     return `<form class="box" id="finance"><h3>${t('Hypothèses financières • MRU', 'الفرضيات المالية • MRU')}</h3><p>${t('Exemples modifiables à vérifier. Les résultats sont recalculés à l’enregistrement.', 'أمثلة قابلة للتعديل والتحقق. يعاد الحساب عند الحفظ.')}</p><div class="fields">${Object.keys(
       l,
     )
@@ -1349,7 +1349,7 @@
       'fixed',
       ...(p.kind === 'takaful' ? ['frequency', 'payout'] : []),
     ];
-    const labels = O.labels(locale(), p.kind);
+    const labels = O.labels(locale(), p.kind, p);
     return (
       '<form id="pricing" class="box"><h3>' +
       t('Économie unitaire • MRU', 'اقتصاديات الوحدة • أوقية') +

@@ -27,19 +27,45 @@
         : t('Sous le seuil dans l’échantillon', 'دون العتبة في العينة'))
     );
   }
-  function labels(lang, kind) {
+  function labels(lang, kind, p) {
     const t = tr(lang),
       m = kind === 'takaful';
+    const units = new Map([
+      ['print', t('page', 'صفحة')],
+      ['buying', t('panier', 'سلة')],
+      ['lockers', t('colis', 'طرد')],
+      ['kitchen', t('heure de cuisine', 'ساعة مطبخ')],
+      ['parking', t('heure-place', 'ساعة موقف')],
+      ['power', t('jour de centrale', 'يوم محطة')],
+      ['carts', t('jour de chariot', 'يوم عربة')],
+      ['roofs', 'm²'],
+      ['usage', t('heure machine', 'ساعة آلة')],
+      ['carbon', t('kg', 'كغ')],
+      ['wool', 'm²'],
+      ['shells', t('pavé', 'بلاطة')],
+    ]);
+    const unit = units.get(p?.idea?.code);
+    const sea = p?.idea?.code === 'fishing';
     return {
-      units: m
-        ? t('Exploitations adhérentes', 'عدد المستغلات المشتركة')
-        : t('Clients en année 1', 'عملاء السنة الأولى'),
-      price: m
-        ? t('Cotisation annuelle / exploitation', 'الاشتراك السنوي لكل مستغلة')
-        : t('Recette annuelle / client', 'الإيراد السنوي لكل عميل'),
-      cost: m
-        ? t('Frais annuels de gestion / adhérent', 'رسوم التسيير السنوية لكل مشترك')
-        : t('Coût annuel / client', 'التكلفة السنوية لكل عميل'),
+      units: sea
+        ? t('Pirogues assurées', 'قوارب مؤمنة')
+        : unit
+          ? t('Volume en année 1 • ', 'حجم السنة الأولى • ') + unit
+          : m
+            ? t('Exploitations adhérentes', 'عدد المستغلات المشتركة')
+            : t('Clients en année 1', 'عملاء السنة الأولى'),
+      price: sea
+        ? t('Cotisation annuelle / pirogue', 'الاشتراك السنوي لكل قارب')
+        : unit
+          ? t('Tarif / ', 'التسعيرة لكل ') + unit
+          : m
+            ? t('Cotisation annuelle / exploitation', 'الاشتراك السنوي لكل مستغلة')
+            : t('Recette annuelle / client', 'الإيراد السنوي لكل عميل'),
+      cost: unit
+        ? t('Coût variable / ', 'التكلفة المتغيرة لكل ') + unit
+        : m
+          ? t('Frais annuels de gestion / adhérent', 'رسوم التسيير السنوية لكل مشترك')
+          : t('Coût annuel / client', 'التكلفة السنوية لكل عميل'),
       fixed: t('Charges fixes annuelles', 'التكاليف الثابتة السنوية'),
       investment: t('Investissement initial', 'الاستثمار الأولي'),
       growth: t('Croissance annuelle (%)', 'النمو السنوي (%)'),
@@ -216,10 +242,7 @@
           'Comparer forfait annuel et commissions sur paiements réussis.',
           'مقارنة الرسم السنوي بعمولات العمليات الناجحة.',
         ),
-        t(
-          'Valider le prix annuel par utilisateur et la fréquence d’achat.',
-          'التحقق من السعر السنوي وتكرار الشراء.',
-        ),
+        t('Valider le tarif unitaire et la fréquence d’achat.', 'التحقق من سعر الوحدة وتكرار الشراء.'),
       ),
       t(
         'Distinguer investissement, frais fixes, acquisition et coût de service.',
@@ -361,7 +384,7 @@
     if (b.market && Math.abs(demand - p.params.units) > Math.max(1, demand * 0.1))
       warnings.push(
         t(
-          'Écart de volume à justifier entre le marché × adoption et les clients de première année',
+          'Écart de volume à justifier entre le marché × adoption et le volume de première année',
           'راجع الفرق بين عدد العملاء المتوقع من السوق ومعدل التبني وعدد عملاء السنة الأولى',
         ) +
           ' · ' +
@@ -378,7 +401,7 @@
       sc = M.scenarios(p),
       r = sc[1],
       z = M.sensitivity(p),
-      l = labels(lang, p.kind),
+      l = labels(lang, p.kind, p),
       names = planNames(lang),
       fund = p.kind === 'takaful';
     const money = (x) => fmt(x) + ' MRU',
@@ -408,8 +431,8 @@
           t(' / volume retenu en A1 · ', ' / العدد المعتمد للسنة الأولى · ') +
           fmt(a.units),
         t(
-          'Prix annuel couvrant les charges d’exploitation en A1',
-          'السعر السنوي المغطي لتكاليف التشغيل في السنة الأولى',
+          'Tarif unitaire couvrant les charges d’exploitation en A1',
+          'سعر الوحدة المغطي لتكاليف التشغيل في السنة الأولى',
         ) +
           ' · ' +
           (r.floor == null ? unknown : money(r.floor)),
@@ -549,7 +572,7 @@
     section(
       t('Chocs croisés • VAN en MRU', 'الصدمات المشتركة • القيمة الحالية بالأوقية'),
       [
-        t('Lignes = effectif initial. Colonnes = prix annuel.', 'الصفوف للعدد الأولي والأعمدة للسعر السنوي.'),
+        t('Lignes = volume initial. Colonnes = tarif unitaire.', 'الصفوف للحجم الأولي والأعمدة لسعر الوحدة.'),
         (fund
           ? t(
               'Volumes en baisse, coûts fixes et variables et fréquence en hausse',
@@ -755,7 +778,7 @@
             );
       }
       list.push(...M.pilot(p).sections, ...extra.filter((x) => x.group === 'readiness'));
-      const l = labels(p.lang, p.kind);
+      const l = labels(p.lang, p.kind, p);
       add(
         t('Hypothèses financières • MRU', 'الفرضيات المالية • MRU'),
         t(
@@ -776,11 +799,11 @@
               'هامش الصندوق = الاشتراك المحصل − الإدارة − التوزيع − الاحتمال × التعويض. تعويض واحد كحد أقصى سنويًا. الرصيد المبسط لا يقيس الملاءة أو ربح المشغّل.',
             )
           : t(
-              'Marge = recette annuelle encaissée − coût variable − distribution par client.',
-              'الهامش = الإيراد السنوي المحصل للعميل − تكلفته المتغيرة − التوزيع.',
+              'Marge = recette encaissée − coût variable − distribution, par unité facturée.',
+              'الهامش = المبلغ المحصل للوحدة − تكلفتها المتغيرة − التوزيع.',
             ),
         t(
-          'Effectif initial −' +
+          'Volume initial −' +
             fmt(M.plan(p).low) +
             ' % / base / +' +
             fmt(M.plan(p).high) +
@@ -1328,7 +1351,7 @@
             t(' unités.', ' وحدة.'),
         critical?.impact > 0
           ? t('Hypothèse à vérifier en priorité — ', 'الفرضية الأولى للتحقق — ') +
-            labels(p.lang, p.kind)[critical.key] +
+            labels(p.lang, p.kind, p)[critical.key] +
             t('. À ±', '. عند تغييرها بنسبة ±') +
             fmt(M.plan(p).shock) +
             t(' %, la VAN varie au maximum de ', '٪ يبلغ أكبر فرق في صافي القيمة الحالية ') +
@@ -1381,7 +1404,7 @@
     const b = M.plan(p),
       a = p.params;
     const names = t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']);
-    const label = labels(p.lang, p.kind),
+    const label = labels(p.lang, p.kind, p),
       stress = M.sensitivity(p);
     const checksByKey = {
       price: t(
@@ -1823,7 +1846,7 @@
           t('Justificatif à réunir', 'وثيقة التحقق المطلوبة'),
         ],
         ...Object.entries(p.params).map(([k, v]) => [
-          labels(p.lang, p.kind)[k] || k,
+          labels(p.lang, p.kind, p)[k] || k,
           fmt(v),
           ['units', 'growth'].includes(k)
             ? t('Registre et enquête', 'السجل والاستبيان')

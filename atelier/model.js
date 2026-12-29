@@ -1017,7 +1017,7 @@
     const score = Math.round((checks.filter(Boolean).length * 100) / checks.length);
     const summary = [
       t('Préparation du pilote', 'جاهزية التجربة') + ' · ' + score + ' %',
-      t('Prix plancher annuel', 'السعر السنوي الأدنى') + ' · ' + (r.floor === null ? '—' : currency(r.floor)),
+      t('Tarif unitaire plancher', 'أدنى سعر للوحدة') + ' · ' + (r.floor === null ? '—' : currency(r.floor)),
       t('Marge unitaire', 'هامش الوحدة') + ' · ' + currency(r.margin),
     ];
     const method = t(
