@@ -417,4 +417,27 @@ function missing(records, active) {
         ),
     );
 }
-module.exports = { missing };
+const topics = {
+  print: 'printing kiosks self service',
+  buying: 'collective purchasing food cooperatives',
+  lockers: 'parcel lockers delivery',
+  kitchen: 'shared kitchens food entrepreneurs',
+  parking: 'automated parking vertical',
+  power: 'mobile solar generators rental',
+  carts: 'solar vending carts refrigeration',
+  roofs: 'cool roofs reflective coatings',
+  usage: 'equipment financing pay per use',
+  fishing: 'fisheries insurance parametric waves',
+  climate: 'index insurance crops livestock climate',
+  carbon: 'activated carbon date pits',
+  wool: 'wool insulation sheep thermal',
+  shells: 'seashell concrete aggregates',
+};
+function profile(title) {
+  const key = M.normalizeTitle(title);
+  const row = entries.find((r) => r.slice(1, 5).some((t) => M.normalizeTitle(t) === key));
+  if (!row) return null;
+  const [code] = row;
+  return { code, term: topics[code], measure: row.at(-2) };
+}
+module.exports = { missing, profile };

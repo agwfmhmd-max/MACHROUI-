@@ -204,8 +204,9 @@ async function search(b, request = fetch) {
     solar: 'EG.ELC.ACCS.ZS',
     custom: 'SP.POP.TOTL',
   };
-  const code = indicators[b.kind];
-  const term =
+  const profile=require('./ideas').profile(b.title);
+  const code = profile?.code==='fishing'?'ER.FSH.CAPT.MT':indicators[b.kind];
+  const term = profile?.term ||
     {
       takaful: 'index insurance drought livestock Sahel',
       mobile: 'mobile payments merchant adoption West Africa',

@@ -138,6 +138,21 @@ async function ai() {
   assert.equal(Object.keys(p.strategy).length, 31);
   assert.equal(p.plan.term, 1);
   assert(M.valid(p));
+  const catalog=require('../server/ideas');
+  for(const {study} of catalog.missing([],[])){
+    const profile=catalog.profile(study.title);
+    assert.deepEqual(profile,catalog.profile(study.idea.arTitle));
+    assert(profile.term && profile.measure);
+  }
+  const sea=catalog.missing([],[]).find(r=>r.id==='idea-fishing').study;
+  const urls=[];
+  await R.search(sea,async url=>{urls.push(decodeURIComponent(url));return Response.json({});});
+  assert(urls.some(u=>u.includes('fisheries')));
+  assert(!urls.some(u=>u.includes('livestock')));
+  const v=await ResearchAI.dossier(sea,sea);
+  assert.deepEqual(v.cover,sea.cover);
+  assert.equal(v.idea.arName,sea.idea.arName);
+  assert(M.valid(v));
   answer.study.plan.tax = 101;
   assert(!R.validate(answer.study));
   global.fetch = original;
