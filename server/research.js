@@ -95,7 +95,22 @@ function terms(q) {
       ].includes(w),
   );
 }
+// When a material is named, generic matches such as "waste" and "recycling"
+// are insufficient. Carry that constraint through the English fallback too.
+const materials = [
+  [/plastiqu|plastic|بلاستيك/iu, 'plastic'],
+  [/carton|cardboard|كرتون/iu, 'cardboard'],
+  [/textile|نسيج|منسوجات/iu, 'textile'],
+  [/verre|glass|زجاج/iu, 'glass'],
+  [/papier|paper|ورق/iu, 'paper'],
+];
+function materialOf(subject) {
+  if (!/recycl|déchet|waste|نفايات|تدوير|مخلفات/iu.test(subject)) return;
+  const found = materials.filter(([pattern]) => pattern.test(subject));
+  return found.length === 1 ? found[0] : undefined;
+}
 async function papers(q, request = fetch, secondary = false) {
+  const material = materialOf(q);
   const words = terms(q).slice(0, 8);
   if (!words.length) return [];
   const term = encodeURIComponent(words.join(' '));
@@ -140,6 +155,7 @@ async function papers(q, request = fetch, secondary = false) {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 220);
+    if (material && !material[0].test(title)) return;
     const tokens = terms(title);
     const score = words.filter((w) =>
       tokens.some((t) => w === t || (w.length >= 5 && w.slice(0, 5) === t.slice(0, 5))),
@@ -173,6 +189,8 @@ async function papers(q, request = fetch, secondary = false) {
 }
 async function expand(references, study, request = fetch) {
   if (references.some((s) => s.includes('https://doi.org/'))) return references;
+  const material = materialOf(study.subject);
+  if (material) return references.concat(await papers(material[1] + ' recycling waste', request, true));
   if (typeof study.keywords !== 'string' || !/^[a-z,; -]{4,100}$/i.test(study.keywords)) return references;
   const words = terms(study.keywords);
   if (words.length < 2) return references;
