@@ -1,6 +1,7 @@
 'use strict';
 const { identity } = require('../server/access.js');
-const { projects } = require('../server/projects.js');
+const { ballots } = require('../server/surveys');
+const { projects, rest } = require('../server/projects.js');
 const { rowsOK } = require('../server/database.js');
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -8,6 +9,10 @@ module.exports = async (req, res) => {
   try {
     const id = await identity(req);
     if (!id) return res.status(401).json({ error: 'auth' });
+    if (req.method === 'GET' && req.query?.ballots)
+      return res
+        .status(200)
+        .json(await ballots(rest(req.headers.authorization), req.query.ballots, Number(req.query.offset)));
     const rows = req.method === 'POST' ? req.body?.changes : null;
     if (req.method === 'POST' && !req.body?.action && !rowsOK(rows))
       return res.status(400).json({ error: 'invalid' });

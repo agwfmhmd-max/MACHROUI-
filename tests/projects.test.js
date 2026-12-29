@@ -25,7 +25,8 @@ const run = (user, body) =>
     },
     call: async (path, method = 'GET', data) => {
       const [name, query] = path.split('?');
-      if (name === 'rpc/machroui_save') {
+      if (name === 'machroui_forms') return [];
+      if (name === 'rpc/machroui_save' || name === 'rpc/machroui_save_checked') {
         for (const { prior, ...r } of data.batch) {
           assert.equal(prior, store.get(r.id)?.rev || 0);
           store.set(r.id, { ...r, owner_id: owner.id, expires_at: null });

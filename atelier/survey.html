@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>MACHROUI · Enquête | استبيان</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f0f6f5;
+        color: #102d36;
+        font:
+          17px/1.65 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: auto;
+        padding: 26px 16px 70px;
+        overflow-wrap: anywhere;
+      }
+      header {
+        border-radius: 20px;
+        background: #102d36;
+        color: white;
+        padding: 26px;
+      }
+      img {
+        display: block;
+        border-radius: 16px;
+        margin-bottom: 16px;
+      }
+      small {
+        font-weight: 700;
+        color: #8de3cb;
+        letter-spacing: 2px;
+      }
+      h1 {
+        font-size: clamp(21px, 4vw, 28px);
+        margin: 0.5em 0;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        background: white;
+        padding: 20px;
+        margin: 16px 0;
+        border: 1px solid #d0e2e2;
+        border-radius: 16px;
+      }
+      textarea,
+      input:not([type='checkbox']),
+      select,
+      button {
+        display: block;
+        font: inherit;
+        padding: 10px 14px;
+        border: 1px solid #86a8a3;
+        border-radius: 10px;
+        color: inherit;
+        background: white;
+        width: 100%;
+        margin-top: 0.75em;
+      }
+      button {
+        background: #006450;
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      input[type='checkbox'] {
+        height: 20px;
+        width: 20px;
+        accent-color: #006450;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      #status {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img alt="" width="68" height="68" hidden /><small>MACHROUI · ISCAE</small>
+        <h1>Enquête · استبيان</h1>
+      </header>
+      <form hidden></form>
+      <p role="status" id="status">Chargement… جارٍ التحميل</p>
+    </main>
+    <script src="model.js"></script>
+    <script src="survey.js"></script>
+  </body>
+</html>

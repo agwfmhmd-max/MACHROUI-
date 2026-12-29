@@ -33,7 +33,98 @@
     catalog = { assignments: [], trash: [] },
     solarAccess = false;
   const administration = () => !member && Boolean(window.PaygAuth?.isAdmin());
+  let forms = [],
+    formChanged = false;
+  const activeForm = () => forms.find((f) => f.project_id === db?.sync?.[db.active]?.id);
+  function presented() {
+    const p = study(),
+      f = activeForm(),
+      rows = f?.rows || [];
+    return {
+      ...p,
+      logoId: db.sync[db.active]?.id,
+      published: !!f,
+      onlineCount: rows.length,
+      answers: [...p.answers, ...rows],
+    };
+  }
+  function emblem(p, size = 68) {
+    const url =
+      p.kind === 'solar'
+        ? '/logo.svg'
+        : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(M.emblem(M.identity(p)));
+    return (
+      '<img alt="" width="' +
+      size +
+      '" height="' +
+      size +
+      '" style="flex-shrink:0;border-radius:20%;height:' +
+      size +
+      'px;width:' +
+      size +
+      'px" src="' +
+      esc(url) +
+      '">'
+    );
+  }
+  const pendingSurvey = () => {
+    const f = activeForm();
+    return f && f.rows.length < f.total;
+  };
+  async function loadBallots() {
+    const f = activeForm();
+    if (!pendingSurvey() || f.loading || f.error) return;
+    f.loading = true;
+    try {
+      while (f === activeForm() && f.rows.length < f.total) {
+        const page = await C.request(
+          'studies?ballots=' + encodeURIComponent(f.code) + '&offset=' + f.rows.length,
+        );
+        if (!page.answers?.length) throw Error('ballots');
+        f.rows = f.rows.concat(page.answers);
+      }
+    } catch {
+      f.error = true;
+    } finally {
+      f.loading = false;
+    }
+    if (f === activeForm() && !dirty) render();
+  }
+  const surveyLink = (f) => location.origin + '/atelier/survey.html#' + f.code;
+  function sample(p) {
+    const f = activeForm(),
+      count = p.answers.length;
+    return `<div class="box"><h3>${t('Échantillon et diffusion', 'العينة والنشر')}</h3>
+    <p dir="auto">${esc(p.audience)}</p><strong class="big">${count} / ${p.sample}</strong>
+    <progress max="${p.sample}" value="${count}"></progress>
+    <p>${t('En ligne', 'عبر الرابط')} · ${p.onlineCount} &nbsp; / &nbsp; ${t('Saisie manuelle', 'إدخال يدوي')} · ${count - p.onlineCount} &nbsp; / &nbsp; ${t('Objectif restant', 'المتبقي')} · ${Math.max(0, p.sample - count)}</p>
+    <p>${t('La cible est indicative. Le questionnaire reste ouvert jusqu’à sa suspension. Évitez de ressaisir une réponse reçue en ligne.', 'العدد المستهدف إرشادي. يستمر استقبال الردود حتى إيقاف النشر. تجنب إدخال الردود الإلكترونية يدويًا مرة أخرى.')}</p>
+    <div class="actions">${btn('tab:edit', t('Ajuster la cible', 'تعديل العدد المستهدف'), 'pen')}${btn('tab:questions', t('Voir les questions', 'مراجعة الأسئلة'), 'list-check')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}${btn('sync', t('Actualiser', 'تحديث'), 'arrows-rotate')}</div></div>
+    <div class="box"><h3>${!f ? t('Non publié', 'غير منشور') : f.enabled ? t('Collecte ouverte', 'استقبال الإجابات مفتوح') : t('Collecte suspendue', 'الاستقبال متوقف')}</h3>
+    <p>${t('Le lien donne accès au titre, au logo et aux questions. Il ne donne pas accès aux réponses. La version publiée est figée. Pour modifier les questions, créez une copie.', 'يتيح الرابط الاطلاع على عنوان الدراسة وشعارها وأسئلتها فقط. تُثبّت النسخة عند النشر. لتغيير الأسئلة أنشئ نسخة جديدة.')}</p>
+    ${f?.enabled ? `<input aria-label="URL" readonly id="surveyURL" dir="ltr" value="${esc(surveyLink(f))}"><div class="actions">${btn('copyLink', t('Copier le lien', 'نسخ الرابط'), 'copy')}<a href="${esc(surveyLink(f))}" target="_blank" rel="noopener noreferrer">${t('Ouvrir le formulaire', 'فتح الاستبيان')}</a></div>` : ''}
+    <div class="actions">${administration() ? (!f ? btn('publish', t('Publier le questionnaire', 'نشر الاستبيان'), 'share-nodes', 'primary') : f.enabled ? btn('pause', t('Suspendre', 'إيقاف النشر'), 'pause') : btn('resume', t('Reprendre la collecte', 'استئناف الاستقبال'), 'play', 'primary')) : t('Publication réservée au superviseur principal.', 'النشر متاح للمشرف الرئيسي فقط.')}</div></div>`;
+  }
+  setInterval(() => {
+    if (
+      !member &&
+      !document.hidden &&
+      !dirty &&
+      !managing &&
+      ['sample', 'results'].includes(tab) &&
+      activeForm()?.enabled
+    )
+      cloud?.refresh();
+  }, 30000);
   const remember = (data) => {
+    const next = data.forms || [];
+    formChanged =
+      JSON.stringify(forms.map(({ code, enabled, total }) => [code, enabled, total])) !==
+        JSON.stringify(next.map(({ code, enabled, total }) => [code, enabled, total])) ||
+      forms.some((f) => f.error);
+    if (formChanged)
+      forms = next.map((f) => ({ ...f, rows: forms.find((x) => x.code === f.code)?.rows || [] }));
+
     catalog = { assignments: data.assignments || [], trash: data.trash || [] };
   };
   function setSolar(value) {
@@ -72,6 +163,7 @@
         const data = await C.request('studies', null, email);
         if (closed) return;
         if (data.rows.length > 1) throw Error('scope');
+        remember(data);
         const row = data.rows[0];
         if (!row || row.id !== activeId) {
           job++;
@@ -113,6 +205,7 @@
             const sent = C.changes(db);
             const saved = await C.request('studies', { changes: sent }, email);
             if (closed) return;
+            remember(saved);
             const ack = saved.rows[0];
             if (!ack || ack.id !== activeId || ack.rev !== row.rev + 1) throw Error('ack');
             const next = structuredClone(db);
@@ -126,7 +219,7 @@
             return status(again ? 'pending' : 'ok');
           }
         }
-        if (!dirty && (!db || local.rev !== row.rev || (local.pending === false && raw))) {
+        if (!dirty && (formChanged || !db || local.rev !== row.rev || (local.pending === false && raw))) {
           const next = {
             active: 0,
             items: [row.study],
@@ -245,6 +338,20 @@
     if (!['ok', 'conflict'].includes(state) || C.changes(db).length)
       return info(t('Synchronisez les données avant de continuer.', 'أكمل المزامنة أولًا.'), true);
     let body;
+    if (['publish', 'pause', 'resume'].includes(k)) {
+      if (
+        k !== 'pause' &&
+        !confirm(
+          t(
+            'Toute personne disposant du lien pourra lire le titre et les questions. Confirmer la diffusion ?',
+            'سيتمكن أي شخص يحمل الرابط من قراءة العنوان والأسئلة. هل تؤكد النشر؟',
+          ),
+        )
+      )
+        return;
+      const { id, rev } = db.sync[db.active];
+      body = { action: k, id, rev };
+    }
     if (k === 'assign')
       body = { action: k, member: catalog.assignments[v].name, id: $('assignment' + v).value || null };
     if (k === 'trash') {
@@ -355,7 +462,7 @@
     const changed = JSON.stringify(db.items) !== JSON.stringify(next.items);
     if (dirty && JSON.stringify(study()) !== JSON.stringify(next.items[next.active])) return false;
     if (!persist(next, true)) return false;
-    if ((changed || tab === 'manage' || !study()) && !dirty) render();
+    if ((changed || formChanged || tab === 'manage' || !study()) && !dirty) render();
     return true;
   }
   function persist(next, background = false) {
@@ -416,6 +523,8 @@
     dirty = false;
     tab = 'home';
     setSolar(false);
+    forms = [];
+    formChanged = false;
     catalog = { assignments: [], trash: [] };
     if (!user) return;
     member = !user.admin;
@@ -469,7 +578,7 @@
   window.ResearchStudio = {
     solarAllowed: () => solarAccess,
     solarAppendix() {
-      if (study()?.kind === 'solar') return report(study());
+      if (study()?.kind === 'solar') return report(presented());
     },
   };
   function brief(p, optional = false) {
@@ -644,8 +753,8 @@
     const solar = p.kind === 'solar';
     return `<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
- <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
- ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
+ <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
+ ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${emblem({ ...v, logoId: db.sync[i].id }, 40)}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
   }
   const consentText = () =>
     t(
@@ -674,7 +783,21 @@
       .map(([k, l]) => field(k, l, p[k], 3000, !['sources', 'notes'].includes(k)))
       .join(
         '',
-      )}${num('sample', t('Objectif de réponses', 'العدد المستهدف'), p.sample, M.limits.sample, 1)}${field('name', t('Nom court', 'الاسم المختصر'), p.name, 240)}</div>${save()}</form>`;
+      )}${num('sample', t('Objectif de réponses', 'العدد المستهدف'), p.sample, M.limits.sample, 1)}${field('name', t('Nom court', 'الاسم المختصر'), p.name, 240)}</div>
+    <div class="actions">${save()}${btn('sources', t('Rechercher des sources', 'البحث عن مصادر'), 'magnifying-glass')}</div>
+    <p class="help">${t('La recherche envoie le sujet aux catalogues scientifiques. Les lectures proposées ci-dessous figurent également dans la bibliographie.', 'يرسل البحث موضوع الدراسة إلى الفهارس العلمية. تظهر القراءات المقترحة أدناه في قائمة المراجع أيضًا.')}</p>
+    ${O.reading(p)
+      .map((line) => {
+        const url = line.split(' · ').pop();
+        return (
+          '<p><a style="overflow-wrap:anywhere" href="' +
+          esc(url) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          esc(line) +
+          '</a></p>'
+        );
+      })
+      .join('')}</form>`;
   }
   const types = () => ({
     binary: t('Oui / Non', 'نعم / لا'),
@@ -682,8 +805,8 @@
     text: t('Texte', 'نص'),
   });
   function questions(p) {
-    const locked = p.answers.length > 0;
-    return `<form id="questions" class="box"><h3>${t('Questionnaire et hypothèses', 'الاستبيان والفرضيات')}</h3><p>${locked ? t('Version figée après la première réponse. Dupliquez pour modifier sans déplacer les réponses.', 'ثُبتت النسخة بعد أول إجابة. أنشئ نسخة للتعديل دون نقل الإجابات.') : t('Chaque hypothèse mesure la part minimale de réponses « Oui ». Fixez les seuils avant la collecte.', 'تقيس كل فرضية أدنى نسبة للإجابات بنعم. حدد العتبات قبل الجمع.')}</p>
+    const locked = p.published || p.answers.length > 0;
+    return `<form id="questions" class="box"><h3>${t('Questionnaire et hypothèses', 'الاستبيان والفرضيات')}</h3><p>${locked ? t('Version figée après publication ou première réponse. Dupliquez pour modifier sans déplacer les réponses.', 'تُثبّت النسخة بعد النشر أو أول إجابة. أنشئ نسخة للتعديل دون نقل الإجابات.') : t('Chaque hypothèse mesure la part minimale de réponses « Oui ». Fixez les seuils avant la collecte.', 'تقيس كل فرضية أدنى نسبة للإجابات بنعم. حدد العتبات قبل الجمع.')}</p>
  ${p.questions
    .map(
      (
@@ -994,10 +1117,10 @@
             ...c.items,
           ]);
     return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
- <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
+ <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
- <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}"><h2>${esc(p.title)}</h2>${contents
+ <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}">${emblem(p)}<h2>${esc(p.title)}</h2>${contents
    .map(
      (s, i) =>
        `${s.chapter ? '<h2>' + esc(s.heading) + '</h2>' : '<h3>' + esc(s.heading) + '</h3>'}${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}${tableHTML(s.table)}`,
@@ -1016,6 +1139,7 @@
     assistant,
     edit,
     questions,
+    sample,
     collect,
     results,
     finance,
@@ -1037,7 +1161,7 @@
       status(state);
       return;
     }
-    const p = study(),
+    const p = presented(),
       solar = p.kind === 'solar';
     if (member) setSolar(solar);
     if (solar && ['plan', 'strategy', 'timeline', 'sensitivity', 'simulator'].includes(tab)) tab = 'home';
@@ -1052,6 +1176,7 @@
         : {}),
       edit: t('Étude', 'الدراسة'),
       questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
+      sample: t('Échantillon', 'العينة والنشر'),
       collect: t('Collecte', 'الجمع'),
       results: t('Résultats', 'النتائج'),
       ...(!solar
@@ -1072,7 +1197,7 @@
     };
     host.innerHTML = `<div class="lab-bar"><label>${t('Projet actif', 'المشروع النشط')}<select id="labPick">${db.items.map((v, i) => `<option value="${i}" ${db.active === i ? 'selected' : ''}>${esc(displayName(v, i))}</option>`).join('')}</select></label>${p.kind !== 'custom' && p.lang !== locale() ? btn('localize', t('Ouvrir le modèle français', 'فتح القالب العربي'), 'language', 'localize') : ''}${btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus', 'primary')}</div>
  <div id="cloudState" role="status" class="cloud-state"></div>
- <div class="lab-hero"><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
+ <div class="lab-hero"><div style="float:inline-end;margin-inline-start:10px">${emblem(p)}</div><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
  <h2 dir="auto">${esc(p.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
  <nav aria-label="${t('Étude', 'الدراسة')}">${Object.entries(names)
    .map(([k, v]) =>
@@ -1093,6 +1218,15 @@
       );
     }
     status(state);
+    if (pendingSurvey()) {
+      info(
+        activeForm().error
+          ? t('Réponses incomplètes. Actualisez avant export.', 'الردود غير مكتملة. حدّث قبل التصدير.')
+          : t('Chargement des réponses…', 'جارٍ تحميل الإجابات…'),
+        true,
+      );
+      loadBallots();
+    }
     dirty = false;
     if (tab === 'home' && solar) window.dispatchEvent(new Event('resize'));
   }
@@ -1120,7 +1254,70 @@
       login(window.PaygAuth.user());
       return;
     }
-    if (['assign', 'trash', 'recover'].includes(k)) return administer(k, v);
+    if (k === 'sources') {
+      const form = $('edit'),
+        input = form.elements.sources,
+        button = host.querySelector('[data-do=sources]');
+      button.disabled = true;
+      info(t('Recherche bibliographique…', 'جارٍ البحث عن المراجع…'));
+      return C.request('assistant', {
+        mode: 'sources',
+        kind: p.kind,
+        lang: p.lang,
+        title: form.elements.title.value,
+        projectId: db.sync[db.active].id,
+      })
+        .then(({ references }) => {
+          if (!form.isConnected) return;
+          let n = 0;
+          for (const line of references) {
+            const url = line.match(/https:\/\/[^\s]+/)?.[0];
+            if (!url || input.value.includes(url) || input.value.length + line.length + 1 > input.maxLength)
+              continue;
+            input.value += (input.value ? '\n' : '') + line;
+            n++;
+          }
+          if (n) dirty = true;
+          info(
+            n
+              ? t(
+                  'Références ajoutées. Vérifiez-les puis enregistrez.',
+                  'أُضيفت مراجع. راجعها ثم احفظ الدراسة.',
+                )
+              : t(
+                  'Aucune nouvelle référence à ajouter. Vérifiez aussi la place disponible.',
+                  'لم تُضف مراجع جديدة. تحقق أيضًا من المساحة المتبقية.',
+                ),
+          );
+          input.focus();
+        })
+        .catch(() => {
+          if (form.isConnected) info(t('Recherche indisponible.', 'تعذر البحث حاليًا.'), true);
+        })
+        .finally(() => (button.disabled = false));
+    }
+    if (k === 'copyLink') {
+      const input = $('surveyURL');
+      input.select();
+      return navigator.clipboard
+        ?.writeText(input.value)
+        .then(() => info(t('Lien copié.', 'تم نسخ الرابط.')))
+        .catch(() => input.select());
+    }
+    if (k === 'logo') {
+      if (p.kind === 'solar') {
+        const a = document.createElement('a');
+        a.href = '/logo.svg';
+        a.download = 'Solar.svg';
+        return a.click();
+      }
+      return O.download(
+        new Blob([M.emblem(M.identity(presented()))], { type: 'image/svg+xml' }),
+        'MACHROUI-' + db.sync[db.active].id + '.svg',
+      );
+    }
+    if (pendingSurvey() && ['print', 'download', 'backup', 'full'].includes(k)) return cloud?.refresh();
+    if (['assign', 'trash', 'recover', 'publish', 'pause', 'resume'].includes(k)) return administer(k, v);
     if (k === 'enrich') {
       if (!canLeave()) return;
       const token = ++job;
@@ -1236,7 +1433,9 @@
       );
     if (k === 'backup')
       O.download(
-        new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }),
+        new Blob([JSON.stringify({ ...p, answers: presented().answers }, null, 2)], {
+          type: 'application/json',
+        }),
         'etude-' + (db.active + 1) + '.json',
       );
     if (k === 'import') $('restore').click();
@@ -1245,7 +1444,9 @@
       window.print();
     }
     if (k === 'full') document.querySelector('[data-export="' + v + '"]').click();
-    if (k === 'download') exportDoc(p, v);
+    if (k === 'download' && v === 'word' && p.kind === 'solar')
+      return document.querySelector('[data-export=docx]').click();
+    if (k === 'download') exportDoc(presented(), v);
   }
   host.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]');
@@ -1337,6 +1538,11 @@
       $('pilot')?.scrollIntoView();
     }
     if (f.id === 'edit') {
+      if (activeForm() && data.title !== p.title)
+        return info(
+          t('Le titre publié est figé. Créez une copie.', 'عنوان الاستبيان المنشور ثابت. أنشئ نسخة جديدة.'),
+          true,
+        );
       const extra = {};
       if (p.research)
         for (const k in p.research) {
@@ -1345,7 +1551,7 @@
         }
       commit({ ...p, ...data, ...(p.research ? { research: extra } : {}), sample: +data.sample });
     }
-    if (f.id === 'questions') commit({ ...p, questions: readQuestions() });
+    if (f.id === 'questions' && !activeForm()) commit({ ...p, questions: readQuestions() });
     if (f.id === 'finance')
       commit({ ...p, params: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, +v])) });
     if (f.id === 'collect') {

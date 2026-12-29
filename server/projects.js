@@ -1,6 +1,7 @@
 'use strict';
 const { seal, open, privateKey, store, apply } = require('./studies');
 const { rowsOK } = require('./database');
+const { publish } = require('./surveys');
 const config = require('../site-config');
 const fail = (code) => {
   throw Object.assign(Error('projects'), { code });
@@ -56,7 +57,7 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
   }
   let { records, links } = await read();
   let key;
-  const write = async (rows, initial = false) => {
+  const write = async (rows, initial = false, structural = new Set()) => {
     const batch = rows.map(({ id, study, rev }) => {
       const prior = initial ? 0 : rev,
         next = initial ? Math.max(1, rev) : rev + 1;
@@ -69,7 +70,11 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
         payload: seal([{ id, study, rev: next }], key, scope(owner, id)),
       };
     });
-    await call('rpc/machroui_save', 'POST', { batch });
+    if (structural.size) {
+      await call('rpc/machroui_save_checked', 'POST', {
+        batch: batch.map((r) => ({ ...r, structure: structural.has(r.id) })),
+      });
+    } else await call('rpc/machroui_save', 'POST', { batch });
     ({ records, links } = await read());
     for (const item of batch) {
       const row = records.find((x) => x.id === item.id);
@@ -96,7 +101,10 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     if (!admin) fail(403);
     const { action, id, member, rev } = body;
     const row = records.find((r) => r.id === id);
-    if (action === 'assign') {
+    if (['publish', 'pause', 'resume'].includes(action)) {
+      if (!row || row.expires_at || row.rev !== rev) fail(409);
+      await publish(call, keyFor, action, decode(row));
+    } else if (action === 'assign') {
       const target = roster.find((u) => u.name === member);
       if (!target) fail(400);
       if (id === null)
@@ -138,9 +146,17 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     const rows = body.changes;
     if (!rowsOK(rows)) fail(400);
     const current = active();
+    const structural = new Set();
     for (const r of rows) {
       const old = current.find((x) => x.id === r.id);
       if (!admin && !old) fail(403);
+      if (
+        old &&
+        (old.study.title !== r.study.title ||
+          old.study.lang !== r.study.lang ||
+          JSON.stringify(old.study.questions) !== JSON.stringify(r.study.questions))
+      )
+        structural.add(r.id);
       if (old && old.study.kind !== r.study.kind) fail(400);
       if (!old && records.some((x) => x.id === r.id)) fail(409);
       // A shared questionnaire with responses must keep its structure and all saved answers.
@@ -153,9 +169,12 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     }
     apply(current, rows);
     if (!key) key = await keyFor(uid, !records.length);
-    await write(rows);
+    await write(rows, false, structural);
   }
   const result = { storage: 'supabase', rows: active() };
+  result.forms = (await call('machroui_forms?select=project_id,code,enabled,total')).filter((f) =>
+    result.rows.some((r) => r.id === f.project_id),
+  );
   if (admin) {
     result.assignments = roster.map((u) => ({
       name: u.name,
