@@ -54,6 +54,22 @@ async function ai() {
     });
   });
   assert.deepEqual(backup, ['contexte', 'Plastic waste collection · 2024 · https://doi.org/10.1234/data0']);
+  const broader = await R.expand(
+    [],
+    { keywords: 'plastic waste recycling recovery reuse materials production' },
+    async (url) => {
+      if (!url.includes('europepmc')) return Response.json({});
+      return Response.json({
+        resultList: {
+          result: decodeURIComponent(url).includes('TITLE:(plastic AND waste)')
+            ? [{ title: 'Plastic waste and reuse', doi: '10.1234/second', pubYear: '2023' }]
+            : [],
+        },
+      });
+    },
+  );
+  assert.equal(broader.length, 1);
+  assert(broader[0].includes('10.1234/second'));
   const local = { ...sim, title: 'تدوير البلاستيك في نواكشوط' };
   assert(JSON.stringify(O.sections(local)).includes('10.4000/books.pufr.7311'));
   assert(!JSON.stringify(O.sections(sim)).includes('10.4000/books.pufr.7311'));
