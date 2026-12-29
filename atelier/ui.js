@@ -262,6 +262,141 @@
       },
     };
   }
+  // Transient diagnostics. Use the real dossier endpoint, without saving any edits.
+  let audit = { rows: [], running: false };
+  function auditHTML() {
+    const ok = audit.rows.filter((r) => r.pass).length;
+    return (
+      '<h3>' +
+      t('Test de l’assistant', 'اختبار المساعد') +
+      '</h3><p>' +
+      t(
+        'Un appel IA par idée, potentiellement facturé. Seuls le sujet et son cadrage sont transmis comme pour une étude. Aucun enregistrement. Gardez cette page ouverte.',
+        'طلب ذكاء اصطناعي لكل فكرة وقد تترتب تكلفة. يُرسل الموضوع وإطاره فقط كما في الدراسة العادية. لا تُحفظ النتائج. أبقِ الصفحة مفتوحة.',
+      ) +
+      '</p>' +
+      (audit.running
+        ? btn('stop-audit', t('Arrêter', 'إيقاف'), 'stop')
+        : btn('audit', t('Tester les idées', 'اختبار الأفكار'), 'vial') +
+          (audit.rows.some((r) => !r.pass)
+            ? btn(
+                'retry-audit',
+                t('Réessayer les tests incomplets', 'إعادة الاختبارات غير المكتملة'),
+                'rotate',
+              )
+            : '')) +
+      '<p role="status">' +
+      ok +
+      ' / ' +
+      audit.rows.length +
+      ' · ' +
+      t('dossiers générés', 'ملفات مولدة') +
+      '</p>' +
+      audit.rows
+        .map(
+          (r) =>
+            '<details><summary>' +
+            esc(r.name) +
+            ' · ' +
+            esc(r.status) +
+            '</summary>' +
+            '<div dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">' +
+            esc(r.summary) +
+            '</div></details>',
+        )
+        .join('')
+    );
+  }
+  function updateAudit() {
+    const area = $('auditPanel');
+    if (!area || !administration()) return;
+    const opened = Array.from(area.querySelectorAll('details'), (d) => d.open);
+    area.innerHTML = auditHTML();
+    area.querySelectorAll('details').forEach((d, i) => (d.open = !!opened[i]));
+  }
+  async function testIdeas(retry) {
+    if (!administration() || audit.running || !db.items.length) return;
+    if (!['ok', 'conflict'].includes(state) || C.changes(db).length)
+      return info(t('Synchronisez les dossiers avant le test.', 'أكمل المزامنة قبل الفحص.'), true);
+    const prev = audit.rows;
+    const run = (audit = {
+      running: true,
+      rows: library().items.map((i) => {
+        const p = db.items[i],
+          { id, rev } = db.sync[i];
+        return (
+          (retry && prev.find((r) => r.pass && r.id === id && r.rev === rev)) || {
+            id,
+            rev,
+            name: p.name,
+            status: t('En attente', 'بانتظار الفحص'),
+            summary: '',
+          }
+        );
+      }),
+    });
+    const date = new Date().toISOString();
+    updateAudit();
+    for (const row of run.rows) {
+      if (row.pass) continue;
+      if (run !== audit || !run.running || !administration()) break;
+      const i = db.sync.findIndex((m) => m.id === row.id && m.rev === row.rev && !m.pending);
+      if (i === -1) {
+        row.status = t('Dossier modifié', 'تغير الملف');
+        continue;
+      }
+      const p = db.items[i],
+        start = Date.now();
+      const solar = p.kind === 'solar';
+      const params = solar ? window.StudyUI?.getState() : { ...p.params, ...M.plan(p) };
+      const saved =
+        t('Hypothèses enregistrées', 'الفرضيات المسجلة') + ' · ' + JSON.stringify(params) + '\n' + p.sources;
+      row.status = t('En cours', 'جارٍ الفحص');
+      row.summary = saved;
+      updateAudit();
+      try {
+        const draft = await ResearchAI.dossier(p, p, row.id);
+        if (run !== audit || !administration()) return;
+        if (
+          !M.valid(draft) ||
+          draft.questions.length !== 6 ||
+          draft.answers.length ||
+          (!solar && (!Number.isFinite(M.projection(draft).npv) || M.simulator(draft).steps.length < 3))
+        )
+          throw Error('format');
+        const seconds = Math.round((Date.now() - start) / 1000);
+        row.pass = true;
+        row.status =
+          'OK · ' + seconds + ' s · ' + (draft.sources.match(/https:\/\/doi.org\//g) || []).length + ' DOI';
+        row.summary = [
+          date,
+          saved,
+          t('Proposition IA à vérifier', 'مقترح المساعد للمراجعة'),
+          draft.objective,
+          solar
+            ? t('Moteur solaire conservé', 'استُبقي محرك الطاقة الشمسية')
+            : JSON.stringify({ ...draft.params, ...draft.plan }),
+          draft.research?.rationale,
+          ...draft.questions.map((q) => q.q),
+          draft.sources,
+        ].join('\n');
+      } catch (e) {
+        row.status = t('Échec', 'تعذر الاختبار') + ' · ' + (e.status || '') + ' ' + (e.reason || e.name);
+        if (
+          [401, 403].includes(e.status) ||
+          ['configuration', 'gateway-402', 'gateway-401', 'gateway-403'].includes(e.reason)
+        )
+          run.running = false;
+      }
+      if (run !== audit) return;
+      updateAudit();
+      if (!run.running) break;
+      const pause = Math.max(0, 13000 - (Date.now() - start));
+      if (pause && row !== run.rows.at(-1)) await new Promise((done) => setTimeout(done, pause));
+    }
+    run.running = false;
+    if (run === audit) updateAudit();
+  }
   function manage() {
     const options = (memberId) =>
       '<option value="">' +
@@ -289,6 +424,9 @@
       ) +
       '</p>' +
       btn('catalog', t('Ajouter les idées manquantes', 'إضافة الأفكار الناقصة'), 'layer-group') +
+      '</section>' +
+      '<section class="box" id="auditPanel">' +
+      auditHTML() +
       '</section>' +
       '<section class="box"><h3>' +
       t('Accès des membres', 'مشاريع الأعضاء') +
@@ -589,6 +727,7 @@
     }
   }
   function login(user) {
+    audit = { running: false, rows: [] };
     delete document.documentElement.dataset.studioView;
     cloud?.close();
     cloud = null;
@@ -1528,6 +1667,12 @@
       localStorage.setItem(key + '.conflict.' + crypto.randomUUID(), raw);
       localStorage.removeItem(key);
       login(window.PaygAuth.user());
+      return;
+    }
+    if (k === 'audit' || k === 'retry-audit') return testIdeas(k === 'retry-audit');
+    if (k === 'stop-audit' && administration()) {
+      audit.running = false;
+      updateAudit();
       return;
     }
     if (k === 'sources') {
