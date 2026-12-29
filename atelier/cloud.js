@@ -169,7 +169,7 @@
       } catch (e) {
         if (!closed)
           notify(
-            e.reason === 'revoked'
+            e.reason === 'revoked' || e.message === 'auth'
               ? 'revoked'
               : e.status === 413
                 ? 'large'

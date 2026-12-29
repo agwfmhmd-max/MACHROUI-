@@ -128,6 +128,12 @@ async function verify() {
     assert.equal(result.error, 'revoked');
   }
   global.fetch = old;
+  client.auth.getSession = async () => ({ data: { session: null } });
+  let state;
+  const missing = C.connect('test@example.invalid', () => db, () => true, (v) => { state = v; });
+  await missing.refresh();
+  assert.equal(state, 'revoked');
+  missing.close();
   for (const endpoint of ['studies', 'assistant']) {
     let status;
     await require('../api/' + endpoint + '.js')(
