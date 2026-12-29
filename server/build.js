@@ -67,7 +67,13 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
   });
 }
 (async()=>{
-const research=require('./research');
-const hits=await research.expand([],{keywords:'plastic waste recycling'});
-assert(hits.some(x=>x.includes('https://doi.org/')));
-})().catch(e=>{console.error('Literature discovery failed',e.name);process.exitCode=1;});
+global.ResearchModel=require('../atelier/model');
+require('../atelier/assistant');
+require('../atelier/output');
+const {generate}=require('./generate');
+global.MachrouiCloud={request:async(_,body)=>({draft:await generate(body,true)})};
+const p=await ResearchAI.dossier({title:'Collecte et recyclage des déchets plastiques à Nouakchott',kind:'custom',lang:'fr'});
+assert(ResearchModel.valid(p)&&p.questions.length===6);
+assert(p.sources.includes('https://doi.org/'));
+assert(ResearchOutput.dossier(p,ResearchOutput.sections(p)).chapters.length===11);
+})().catch(e=>{console.error('Preview research contract',e.name);process.exitCode=1});

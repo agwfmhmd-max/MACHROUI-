@@ -592,6 +592,48 @@
     return output;
   }
 
+  // Suggested reading is separate from retrieved metadata, respondent data and the author's own references.
+  function reading(p) {
+    const t = tr(p.lang);
+    const suggestions = [];
+    function add(label, link) {
+      if (!p.sources.includes(link))
+        suggestions.push(
+          t('Lecture complémentaire à vérifier', 'قراءة إضافية للمراجعة') + ' · ' + label + ' · ' + link,
+        );
+    }
+    if (p.kind === 'takaful')
+      add(
+        t(
+          'Assurance indicielle et risque de base au nord du Kenya, Food Policy',
+          'التأمين المؤشري ومخاطر الأساس في شمال كينيا، Food Policy',
+        ),
+        'https://doi.org/10.1016/j.foodpol.2018.01.002',
+      );
+    if (p.kind === 'mobile')
+      add(
+        t(
+          'Banque mondiale, Global Findex 2025, Mauritanie, fréquence des paiements numériques en magasin',
+          'البنك الدولي، Global Findex 2025، موريتانيا، تواتر الدفع الرقمي في المتاجر',
+        ),
+        'https://microdata.worldbank.org/catalog/7943/variable/V91',
+      );
+    if (
+      p.kind === 'custom' &&
+      /plastiqu|plastic|بلاستيك/iu.test(p.title) &&
+      /recycl|déchet|waste|تدوير|نفايات|مخلفات/iu.test(p.title) &&
+      /nouakchott|نواكشوط/iu.test(p.title)
+    )
+      add(
+        t(
+          'La filière locale du recyclage du plastique à Nouakchott, Sociétés urbaines et déchets',
+          'قطاع إعادة تدوير البلاستيك في نواكشوط، Sociétés urbaines et déchets',
+        ),
+        'https://doi.org/10.4000/books.pufr.7311',
+      );
+    return suggestions;
+  }
+
   function sections(p, solar, team = []) {
     const t = tr(p.lang),
       data = M.stats(p),
@@ -800,6 +842,7 @@
           'Aucune référence fournie. Ajouter auteur, titre, date et lien avant la soutenance.',
           'لم تضف مراجع بعد. أضف المؤلف والعنوان والتاريخ والرابط قبل المناقشة.',
         ),
+      ...reading(p),
       t(
         'Les effectifs proviennent uniquement des saisies de cette version du questionnaire.',
         'الأعداد مستمدة فقط من الإدخالات لهذه النسخة من الاستبيان.',

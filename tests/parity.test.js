@@ -54,6 +54,9 @@ async function ai() {
     });
   });
   assert.deepEqual(backup, ['contexte', 'Plastic waste collection · 2024 · https://doi.org/10.1234/data0']);
+  const local = { ...sim, title: 'تدوير البلاستيك في نواكشوط' };
+  assert(JSON.stringify(O.sections(local)).includes('10.4000/books.pufr.7311'));
+  assert(!JSON.stringify(O.sections(sim)).includes('10.4000/books.pufr.7311'));
   const original = global.fetch;
   const answer = {
     objective: 'Objectif',
