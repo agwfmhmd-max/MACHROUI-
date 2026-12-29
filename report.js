@@ -134,9 +134,10 @@
    *  CONSTRUCTION DU DOCUMENT
    * ===================================================================== */
   async function build(ctx) {
-    const a = analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
-    const specs = chartSpecs(a);
-    const assets = root.PAYG_ASSETS || {};
+    const d = ctx.dossier, ar = d?.p.lang === 'ar';
+    const a = d ? {team:ctx.team, date:ctx.date, res:{central:{}}} : analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
+    const specs = d ? null : chartSpecs(a);
+    const assets = d ? { instLogo: root.PAYG_ASSETS?.instLogo, logoSvg: ctx.logoSvg } : root.PAYG_ASSETS || {};
     const body = [], toc = [], media = [];
     const W_PORTRAIT = 9638, W_LAND = 14570; // largeur utile (twips) A4 portrait / paysage, marges 2 cm
     let curW = W_PORTRAIT, figN = 0, tabN = 0, bm = 0, imgSeq = 0;
@@ -216,7 +217,7 @@
 
     /* =================== PAGE DE GARDE =================== */
     let logo = null;
-    try { if (assets.logoSvg) { const lp = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, 0.5); logo = addMedia(lp, 'Logo Solar PAYG Mauritanie'); } } catch (e) { console.warn('[report] logo', e); }
+    try { if (assets.logoSvg) { const lp = await D.svgToPngTransparent(assets.logoSvg, 1092, 1092, 0.5); logo = addMedia(lp, d ? 'MACHROUI' : 'Logo Solar PAYG Mauritanie'); } } catch (e) { console.warn('[report] logo', e); }
     // Page de garde (modèle « mémoire de fin d'études ») : institut, logo ISCAE, filet, intitulé, thème encadré, logo du projet, auteurs, encadrant (à compléter), année
     const rule = (c, sz, after) => '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="' + sz + '" w:space="1" w:color="' + c + '"/></w:pBdr><w:spacing w:before="0" w:after="' + after + '"/></w:pPr></w:p>';
     const cv = (t, o, sp, al) => para(run(t, o), { align: al || 'center', spacing: sp });
@@ -228,29 +229,45 @@
       } catch (e) { console.warn('[report] logo ISCAE', e); }
     }
     body.push(rule('16803A', 18, 240));
-    body.push(cv('PROJET DE FIN D’ÉTUDES', { size: 36, bold: true, color: '0F172A' }, [60, 120]));
-    body.push(cv('Pour l’obtention de :', { size: 22, color: '475569' }, [0, 100]));
-    body.push(cv('Spécialité : Banque et Assurance', { size: 28, bold: true, color: '16803A' }, [0, 260]));
-    body.push(cv('Thème :', { size: 28, bold: true, color: '0F172A' }, [0, 100]));
+    body.push(cv((ar ? 'مشروع التخرج' : 'PROJET DE FIN D’ÉTUDES'), { size: 36, bold: true, color: '0F172A' }, [60, 120]));
+    body.push(cv((ar ? 'لنيل شهادة التخرج' : 'Pour l’obtention de :'), { size: 22, color: '475569' }, [0, 100]));
+    body.push(cv((ar ? 'تخصص البنوك والتأمين' : 'Spécialité : Banque et Assurance'), { size: 28, bold: true, color: '16803A' }, [0, 260]));
+    body.push(cv((ar ? 'الموضوع' : 'Thème :'), { size: 28, bold: true, color: '0F172A' }, [0, 100]));
     body.push('<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="single" w:sz="18" w:space="0" w:color="16803A"/><w:left w:val="single" w:sz="18" w:space="0" w:color="16803A"/><w:bottom w:val="single" w:sz="18" w:space="0" w:color="16803A"/><w:right w:val="single" w:sz="18" w:space="0" w:color="16803A"/></w:tblBorders><w:tblCellMar><w:top w:w="160" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="160" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9638"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="9638" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F0FDF4"/><w:vAlign w:val="center"/></w:tcPr>' +
-      para(run('Étude de faisabilité d’une entreprise de financement PAYG de l’énergie solaire en Mauritanie', { size: 30, bold: true, color: '14532D' }), { align: 'center', spacing: [40, 80], line: 320 }) +
-      para(run('Scoring de crédit · Micro-assurance · Paiement mobile · Verrouillage à distance (IoT)', { size: 19, color: '475569' }), { align: 'center', spacing: [0, 40] }) + '</w:tc></w:tr></w:tbl>');
-    if (logo) body.push(para(drawing(logo, 3.4, 'Logo Solar PAYG Mauritanie'), { align: 'center', spacing: [280, 200] }));
+      para(run(d ? d.p.title : 'Étude de faisabilité d’une entreprise de financement PAYG de l’énergie solaire en Mauritanie', { size: d && d.p.title.length > 140 ? 24 : 30, bold: true, color: '14532D' }), { align: 'center', spacing: [40, 80], line: 320 }) +
+      para(run(d ? d.p.offer : 'Scoring de crédit · Micro-assurance · Paiement mobile · Verrouillage à distance (IoT)', { size: 19, color: '475569' }), { align: 'center', spacing: [0, 40] }) + '</w:tc></w:tr></w:tbl>');
+    if (logo) body.push(para(drawing(logo, 3.4, d ? 'MACHROUI' : 'Logo Solar PAYG Mauritanie'), { align: 'center', spacing: [280, 200] }));
     else body.push(para('', { spacing: [200, 100] }));
-    body.push(cv('Elaboré par :', { size: 22, italic: true, color: '475569' }, [300, 80], 'left').replace('<w:pPr>', '<w:pPr><w:ind w:left="1100"/>'));
+    body.push(cv((ar ? 'إعداد' : 'Elaboré par :'), { size: 22, italic: true, color: '475569' }, [300, 80], 'left').replace('<w:pPr>', '<w:pPr><w:ind w:left="1100"/>'));
     const team = (a.team && a.team.length ? a.team : []);
     (team.length ? team : ['']).forEach((n) => body.push(para(run('-  ', { size: 24, bold: true }) + run(n, { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] })));
-    body.push(cv('Encadré par :', { size: 22, italic: true, color: '475569' }, [420, 80], 'left').replace('<w:pPr>', '<w:pPr><w:ind w:left="1100"/>'));
-    body.push(para(run('Dr.  ', { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] }));
+    body.push(cv((ar ? 'إشراف' : 'Encadré par :'), { size: 22, italic: true, color: '475569' }, [420, 80], 'left').replace('<w:pPr>', '<w:pPr><w:ind w:left="1100"/>'));
+    body.push(para(run((ar ? 'الدكتور  ' : 'Dr.  '), { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] }));
     body.push(para(run(' ', { size: 24 }), { ind: [2600, 0], spacing: [0, 160] }));
     { const d = new Date(), y = d.getFullYear(), st = d.getMonth() >= 8 ? y : y - 1;
-      body.push(cv('Année Universitaire : ' + st + '–' + (st + 1), { size: 22, bold: true, italic: true, color: '0F172A' }, [700, 0])); }
+      body.push(cv((ar ? 'السنة الجامعية  ' : 'Année Universitaire : ') + st + '–' + (st + 1), { size: 22, bold: true, italic: true, color: '0F172A' }, [700, 0])); }
     // fin de section 1 (page de garde, sans en-tête ni pied de page)
     body.push(para('', { sect: '<w:sectPr><w:headerReference w:type="default" r:id="rIdHdrEmpty"/><w:footerReference w:type="default" r:id="rIdFtrEmpty"/><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="1134" w:bottom="900" w:left="1134" w:header="560" w:footer="480" w:gutter="0"/><w:pgBorders w:offsetFrom="page"><w:top w:val="double" w:sz="18" w:space="24" w:color="1D6FB8"/><w:left w:val="double" w:sz="18" w:space="24" w:color="1D6FB8"/><w:bottom w:val="double" w:sz="18" w:space="24" w:color="1D6FB8"/><w:right w:val="double" w:sz="18" w:space="24" w:color="1D6FB8"/></w:pgBorders></w:sectPr>' }));
 
     /* =================== SOMMAIRE (placeholder, rempli à la fin) =================== */
     const tocIndex = body.length; body.push('');
 
+    if (d) {
+      for (const [index, chapter] of d.chapters.entries()) {
+        H1(chapter.heading, {pageBreakBefore:index>0});
+        for (const item of chapter.items) {
+          if(item.key==='monthly'){sectBreak(false,false);curW=W_LAND;}
+          H2(item.heading);
+          item.lines.forEach(line=>line.split('\n').forEach(value=>P(value)));
+          if(item.table){
+            caption('Tableau',item.heading);
+            table(item.table,{fs:item.table[0].length>=5?16:18});
+          }
+          if(item.key==='survey' && d.surveyChart) await figure(D.gbars(d.surveyChart),d.surveyChart.title);
+          if(item.key==='funding')for(const chart of d.figures)await figure(chart.line?D.lines(chart):D.gbars(chart),chart.title);
+        }
+      }
+    } else {
     /* =================== RÉSUMÉ EXÉCUTIF =================== */
     H1('Résumé exécutif');
     P('Ce rapport présente l’étude de faisabilité d’une entreprise de **financement PAYG (Pay-As-You-Go)** de systèmes solaires domestiques et productifs en Mauritanie. Le client verse un acompte puis règle de petites échéances par **portefeuille mobile** (Bankily, Masrivi, Sedad, Click) ; l’équipement est **verrouillé à distance** en cas d’impayé et rétabli dès le paiement. Le risque est évalué par un **score alternatif (Mauri-Score)** et couvert par une **micro-assurance** intégrée.');
@@ -709,9 +726,10 @@
     await figure(specs.cash, 'Trésorerie cumulée sur 60 mois', 16.4);
     await figure(specs.sens, 'Sensibilité de la VAN', 16.4);
 
+    }
     /* ---------- SOMMAIRE ---------- */
     const tocXml = [];
-    tocXml.push(para(run('Sommaire', { bold: true, size: 36, color: '14532D' }), { spacing: [0, 240], keepNext: true }));
+    tocXml.push(para(run((ar ? 'الفهرس' : 'Sommaire'), { bold: true, size: 36, color: '14532D' }), { spacing: [0, 240], keepNext: true }));
     const entries = toc.filter((t) => t.level <= 2);
     entries.forEach((t, i) => {
       const first = i === 0, last = i === entries.length - 1;
@@ -724,7 +742,9 @@
 
     /* ---------- Assemblage du paquet .docx ---------- */
     const finalSect = '<w:sectPr><w:headerReference w:type="default" r:id="rIdHdr"/><w:footerReference w:type="default" r:id="rIdFtr"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1134" w:bottom="1134" w:left="1134" w:header="560" w:footer="480" w:gutter="0"/></w:sectPr>';
-    const documentXml = XML + '<w:document ' + NS + '><w:body>' + body.join('') + finalSect + '</w:body></w:document>';
+    const pages = body.join('');
+    const content = ar ? pages.replaceAll('<w:pPr>','<w:pPr><w:bidi/>').replaceAll('<w:jc w:val="left"/>','<w:jc w:val="right"/>') : pages;
+    const documentXml = XML + '<w:document ' + NS + '><w:body>' + content + (d ? finalSect.replace('w:w="11906" w:h="16838"','w:w="16838" w:h="11906" w:orient="landscape"') : finalSect) + '</w:body></w:document>';
     const stylesXml = XML + '<w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="fr-FR" w:eastAsia="fr-FR" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
       '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="D4AF37"/></w:pBdr><w:spacing w:before="0" w:after="260"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:bCs/><w:color w:val="14532D"/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr></w:style>' +
@@ -753,6 +773,10 @@
       { name: 'docProps/core.xml', data: XML + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Étude de faisabilité — Solar PAYG Mauritanie</dc:title><dc:creator>Solar PAYG Mauritanie</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</dcterms:created></cp:coreProperties>' },
       { name: 'docProps/app.xml', data: XML + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Solar PAYG Mauritanie</Application></Properties>' }
     ].concat(media.map((m) => ({ name: 'word/media/' + m.name, data: m.bytes })));
+    if (d) for (const file of files) {
+      if (typeof file.data==='string' && /^(docProps|word\/(header|footer))/.test(file.name))
+        file.data=file.data.replaceAll('Solar PAYG Mauritanie','MACHROUI').replace('Étude de faisabilité — MACHROUI</dc:title>',esc(d.p.title)+'</dc:title>');
+    }
     return D.zip(files);
   }
 

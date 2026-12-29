@@ -1583,6 +1583,7 @@
 
         // ---------- Résultats de l'enquête ----------
         async function loadSurveyResults() {
+            if (!window.ResearchStudio?.solarAllowed()) return;
             const icon = document.getElementById('surveyRefreshIcon');
             if (icon) icon.classList.add('fa-spin');
             const first = dbState.survey.status !== 'ok';

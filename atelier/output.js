@@ -208,7 +208,10 @@
       M.pilot(p, lang).steps[1].slice(0, 640),
       partners,
       topic(
-        t('Cotisation au fonds, distincte des revenus de gestion.', 'اشتراك الصندوق منفصل عن إيرادات الإدارة.'),
+        t(
+          'Cotisation au fonds, distincte des revenus de gestion.',
+          'اشتراك الصندوق منفصل عن إيرادات الإدارة.',
+        ),
         t(
           'Comparer forfait annuel et commissions sur paiements réussis.',
           'مقارنة الرسم السنوي بعمولات العمليات الناجحة.',
@@ -292,7 +295,10 @@
       group(
         'swot',
         t('Analyse SWOT', 'تحليل SWOT'),
-        t(['Forces', 'Faiblesses', 'Opportunités', 'Menaces'], ['نقاط القوة', 'نقاط الضعف', 'الفرص', 'التهديدات']),
+        t(
+          ['Forces', 'Faiblesses', 'Opportunités', 'Menaces'],
+          ['نقاط القوة', 'نقاط الضعف', 'الفرص', 'التهديدات'],
+        ),
         swot,
       ),
       group('org', t('Étude juridique et organisationnelle', 'الدراسة القانونية والتنظيمية'), org, ops),
@@ -328,7 +334,10 @@
       t('Tarif confronté aux capacités de paiement', 'مقارنة السعر بالقدرة على الدفع'),
       t('Partenaires et obligations vérifiés', 'التحقق من الشركاء والالتزامات'),
       p.kind === 'takaful'
-        ? t('Indice et réserves vérifiés sur des séries historiques', 'اختبار المؤشر والاحتياطي ببيانات تاريخية')
+        ? t(
+            'Indice et réserves vérifiés sur des séries historiques',
+            'اختبار المؤشر والاحتياطي ببيانات تاريخية',
+          )
         : p.kind === 'mobile'
           ? t('Rapprochement et remboursement testés', 'اختبار المطابقة والاسترداد')
           : t('Capacité de service vérifiée en pilote', 'اختبار الطاقة التشغيلية ميدانيًا'),
@@ -351,7 +360,10 @@
       section = (heading, lines, table, group = 'finance') => output.push({ heading, lines, table, group });
     const sn = t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']);
     const heads = [t('Indicateur', 'المؤشر'), ...sn];
-    const years = [t('MRU • central', 'أوقية • أساسي'), ...['1', '2', '3', '4', '5'].map((x) => t('A', 'س') + x)];
+    const years = [
+      t('MRU • central', 'أوقية • أساسي'),
+      ...['1', '2', '3', '4', '5'].map((x) => t('A', 'س') + x),
+    ];
     const row = (label, key) => [label, ...r.annual.map((y) => fmt(y[key]))];
     const comparison = (label, fn) => [label, ...sc.map(fn)];
     const live = checks(p, lang);
@@ -381,7 +393,9 @@
           ' · ' +
           score +
           ' / 5',
-        ...live.map((x, i) => (p.checks?.[i] ? t('Validé', 'مؤكد') : t('À vérifier', 'للمراجعة')) + ' — ' + x),
+        ...live.map(
+          (x, i) => (p.checks?.[i] ? t('Validé', 'مؤكد') : t('À vérifier', 'للمراجعة')) + ' — ' + x,
+        ),
       ],
       null,
       'readiness',
@@ -694,7 +708,10 @@
             '٪. عتبة التشغيل = المصاريف الثابتة ÷ الهامش الموجب بالتقريب للأعلى.',
         ) +
           (m
-            ? t(' Probabilité × 1,25 / 1 / 0,75, plafonnée à 100 %.', ' الاحتمال × 1.25 / 1 / 0.75 بحد أقصى 100٪.')
+            ? t(
+                ' Probabilité × 1,25 / 1 / 0,75, plafonnée à 100 %.',
+                ' الاحتمال × 1.25 / 1 / 0.75 بحد أقصى 100٪.',
+              )
             : ''),
       );
       add(
@@ -738,7 +755,10 @@
       t('Conclusion et prochaines étapes', 'الخلاصة والخطوات المقبلة'),
       decision,
       n === 0
-        ? t('Aucune observation. La demande reste à mesurer.', 'لا توجد ملاحظات بعد. لا يزال الطلب بحاجة للقياس.')
+        ? t(
+            'Aucune observation. La demande reste à mesurer.',
+            'لا توجد ملاحظات بعد. لا يزال الطلب بحاجة للقياس.',
+          )
         : t(
             'Vérifier la représentativité et analyser les non-réponses avant de généraliser.',
             'تحقق من تمثيل العينة وحلل عدم الإجابة قبل التعميم.',
@@ -777,6 +797,40 @@
           (n - data[i].n),
       ),
     );
+    list[0].team = team;
+    if (sc.length) {
+      const names = [
+        'summary',
+        'problem',
+        'method',
+        'survey',
+        'technical',
+        'canvas',
+        'pest',
+        'swot',
+        'org',
+        'market',
+        'pilot',
+        'steps',
+        'readiness',
+        'params',
+        'formula',
+        'cases',
+        'assumptions',
+        'profitability',
+        'income',
+        'funding',
+        'sensitivity',
+        'shock',
+        'risk',
+        'conclusion',
+        'sources',
+        'monthly',
+        'questionnaire',
+      ];
+      if (names.length !== list.length) throw Error('Report structure');
+      list.forEach((entry, i) => (entry.key = names[i]));
+    }
     return list;
   }
   function chunks(lines) {
@@ -965,7 +1019,16 @@
         cover ? mint : '007665',
         true,
       );
-      text(h, 0.75, cover ? 1.45 : 0.91, 11.8, cover ? 3.6 : 0.8, cover ? 36 : 28, cover ? 'FFFFFF' : dark, true);
+      text(
+        h,
+        0.75,
+        cover ? 1.45 : 0.91,
+        11.8,
+        cover ? 3.6 : 0.8,
+        cover ? 36 : 28,
+        cover ? 'FFFFFF' : dark,
+        true,
+      );
       if (cover) {
         rect(0.76, 5.34, 1.4, 0.08, mint);
         text(p.audience, 0.76, 5.65, 11.75, 0.8, 19, 'C8DDD9');
@@ -1083,7 +1146,10 @@
     const chosen = [
       pack(t('Question de recherche', 'إشكالية الدراسة'), [p.problem, p.objective, p.audience]),
       pack(t('Offre et mise en œuvre', 'العرض والتنفيذ'), [p.offer, p.technical, groups[0].items[2].value]),
-      pack(t('Protocole', 'المنهجية'), [p.method, p.answers.length + ' / ' + p.sample + t(' réponses', ' إجابة')]),
+      pack(t('Protocole', 'المنهجية'), [
+        p.method,
+        p.answers.length + ' / ' + p.sample + t(' réponses', ' إجابة'),
+      ]),
       pack(
         t('Hypothèses et enquête', 'الفرضيات والاستبيان'),
         p.questions
@@ -1128,7 +1194,203 @@
     );
     return chosen;
   }
+  // Keep the research sections intact while ordering them for the thesis and its defence.
+  function dossier(p, parts, short = false) {
+    const t = tr(p.lang),
+      sim = M.simulator(p),
+      data = M.stats(p),
+      sc = M.scenarios(p);
+    const byKey = Object.fromEntries(parts.map((x) => [x.key, x]));
+    const section = (heading, lines) => ({ heading, lines });
+    const demo = section(sim.heading, sim.lines);
+    const market = section(t('Segmentation et positionnement', 'تقسيم السوق والتموقع'), [
+      p.research?.market || M.pilot(p).market,
+      strategy(p)[3].items[4].value,
+    ]);
+    const impact = section(t('Impact attendu en Mauritanie', 'الأثر المتوقع في موريتانيا'), [
+      p.research?.impact ||
+        t(
+          'Comparer le coût, le délai et les abandons avant et après le pilote auprès de ',
+          'مقارنة التكلفة والمدة والانسحاب قبل التجربة وبعدها لدى ',
+        ) + p.audience,
+      p.research?.rationale ||
+        t(
+          'Valider les prix par devis et confronter les volumes au registre du pilote.',
+          'مراجعة الأسعار وفق عروض فعلية ومطابقة الكميات بسجل التجربة.',
+        ),
+    ]);
+    const profile = section(t('Profil et couverture de l’enquête', 'الفئة وتغطية الاستبيان'), [
+      p.audience,
+      t('Réponses enregistrées / objectif', 'الإجابات المسجلة / الهدف') +
+        ' · ' +
+        p.answers.length +
+        ' / ' +
+        p.sample,
+      t('Réponses exploitables par question', 'الإجابات الصالحة لكل سؤال') +
+        ' · ' +
+        data.map((s, i) => 'Q' + (i + 1) + ' = ' + s.n).join('   '),
+    ]);
+    const chapters = [];
+    function chapter(heading, ...items) {
+      chapters.push({ heading, items: items.map((x) => (typeof x === 'string' ? byKey[x] : x)) });
+    }
+    chapter(t('Résumé exécutif', 'الملخص التنفيذي'), 'summary');
+    chapter(t('Introduction générale', 'المقدمة العامة'), 'problem');
+    chapter(t('Chapitre 1 — Présentation du projet', 'الفصل الأول — تقديم المشروع'), 'canvas');
+    chapter(
+      t('Chapitre 2 — Étude de marché', 'الفصل الثاني — دراسة السوق'),
+      'market',
+      market,
+      'method',
+      profile,
+      'survey',
+      'pest',
+      'swot',
+    );
+    chapter(
+      t('Chapitre 3 — Étude technique et opérationnelle', 'الفصل الثالث — الدراسة الفنية والتشغيلية'),
+      'technical',
+      'pilot',
+      demo,
+      'steps',
+    );
+    chapter(
+      t('Chapitre 4 — Étude juridique et institutionnelle', 'الفصل الرابع — الدراسة القانونية والمؤسسية'),
+      'org',
+    );
+    chapter(
+      t('Chapitre 5 — Étude financière', 'الفصل الخامس — الدراسة المالية'),
+      'readiness',
+      'params',
+      'formula',
+      'cases',
+      'assumptions',
+      ...parts.filter((x) => x.group === 'finance'),
+    );
+    chapter(
+      t('Chapitre 6 — Faisabilité et risques', 'الفصل السادس — الجدوى والمخاطر'),
+      ...parts.filter((x) => x.group === 'sensitivity'),
+      'risk',
+      impact,
+    );
+    chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion');
+    chapter(t('Bibliographie', 'المراجع'), 'sources');
+    chapter(t('Annexes', 'الملاحق'), 'questionnaire', 'monthly');
+    if (parts.some((x) => !chapters.some((c) => c.items.includes(x)))) throw Error('Incomplete thesis');
+    const series = (name, values, color = '#16803A') => ({ name, values, color });
+    const years = ['1', '2', '3', '4', '5'];
+    const figures = [
+      {
+        title: t('VAN par scénario • MRU', 'القيمة الحالية حسب السيناريو • MRU'),
+        categories: t(['Prudent', 'Central', 'Favorable'], ['متحفظ', 'أساسي', 'متفائل']),
+        series: [
+          series(
+            'VAN',
+            sc.map((x) => x.npv),
+          ),
+        ],
+      },
+      {
+        title: t('Flux annuels • MRU', 'التدفقات السنوية • MRU'),
+        categories: years,
+        series: [series('MRU', sc[1].years, '#1D6FE0')],
+      },
+      {
+        title: t('Trésorerie cumulée • 60 mois', 'الخزينة التراكمية • 60 شهرًا'),
+        line: true,
+        categories: Array.from({ length: 61 }, (_, i) => String(i)),
+        series: [series('MRU', [-sc[1].initial, ...sc[1].monthly.map((m) => m.cumulative)])],
+      },
+    ];
+    const votes = data.flatMap((s, i) => (Number.isFinite(s.rate) ? [[i + 1, s.rate]] : []));
+    const surveyChart = votes.length
+      ? {
+          title: t('Part des réponses « Oui » (%)', 'نسبة الإجابات بنعم (%)'),
+          categories: votes.map((v) => 'Q' + v[0]),
+          series: [
+            series(
+              '%',
+              votes.map((v) => v[1]),
+            ),
+          ],
+        }
+      : null;
+    const slides = [];
+    const add = (step, ...items) => items.forEach((x) => slides.push({ ...x, step }));
+    add(1, byKey.problem, byKey.summary);
+    add(2, byKey.method, profile, byKey.survey);
+    if (surveyChart) add(2, { chart: surveyChart });
+    add(3, market, byKey.canvas, byKey.pest, byKey.swot);
+    add(4, byKey.technical, byKey.pilot, demo, byKey.steps, byKey.org);
+    add(5, byKey.readiness, byKey.params, byKey.formula, byKey.assumptions);
+    add(
+      6,
+      byKey.cases,
+      ...parts.filter((x) => x.group === 'finance'),
+      ...figures.map((chart) => ({ chart })),
+      ...parts.filter((x) => x.group === 'sensitivity'),
+      byKey.risk,
+      impact,
+    );
+    add(7, byKey.conclusion, byKey.sources);
+    if (!short) add(7, byKey.monthly, byKey.questionnaire);
+    return {
+      p,
+      chapters,
+      figures,
+      surveyChart,
+      slides: short
+        ? [
+            ...defense(p, parts).flatMap((x, i) =>
+              i === 2
+                ? [{ ...x, step: 2 }]
+                : i === 4
+                  ? [
+                      { ...market, step: 3 },
+                      { ...demo, step: 4 },
+                      { ...x, step: 4 },
+                    ]
+                  : i === 11
+                    ? [
+                        { chart: figures[0], step: 6 },
+                        { chart: figures[1], step: 6 },
+                        { ...x, step: 7 },
+                      ]
+                    : [{ ...x, step: [1, 1, 2, 2, 4, 4, 4, 5, 6, 6, 6, 7][i] }],
+            ),
+          ]
+        : slides,
+      team: parts[0].team || [],
+    };
+  }
+
+  async function academic(p, parts, type) {
+    const d = dossier(p, parts, type === 'defense');
+    if (!root.PAYG_ASSETS)
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'assets.js';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    const response = await fetch('atelier/machroui.svg');
+    if (!response.ok) throw Error('logo');
+    const ctx = {
+      dossier: d,
+      team: d.team,
+      date: new Date().toLocaleDateString('fr-FR'),
+      logoSvg: await response.text(),
+    };
+    if (type === 'word') return new Blob(await root.PaygReport.build(ctx), { type: root.PaygReport.MIME });
+    const result = await root.PaygPptx.build(ctx);
+    return new Blob([result.bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    });
+  }
   root.ResearchOutput = {
+    academic,
+    dossier,
     defense,
     strategy,
     planNames,

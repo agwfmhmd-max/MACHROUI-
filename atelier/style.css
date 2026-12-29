@@ -903,3 +903,34 @@ html.light #atelier .cloud-state.error {
     break-inside: avoid;
   }
 }
+
+#atelier .operations {
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+  display: grid;
+  gap: .65rem;
+  margin: 1.25rem 0;
+}
+#atelier .operations li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  padding: .9rem;
+  border: 1px solid #8098aa55;
+  border-radius: .85rem;
+  overflow-wrap:anywhere;
+}
+#atelier .operations li:before {
+  content: counter(step,decimal-leading-zero);
+  grid-row: span 2;
+  font-weight: 800;
+}
+#atelier .operations span { font-size: .88rem; opacity: .8; }
+#atelier .operations .done { background:#14b89c18; border-color:#14b89c88; }
+#atelier .operations .done:before { color:#0eae8a; content:'✓'; }
+#atelier .danger { color:#f87171; border-color:#f8717166; }
+html.light #atelier .danger { color:#b91c1c; }
+#atelier .actions label { flex: 1; min-width: min(100%, 16rem); }
+#atelier .actions select { max-width:100%; }
+#atelier .box hr { border-color:#8098aa44; margin:1rem 0; }

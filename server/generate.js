@@ -1,5 +1,6 @@
 'use strict';
 const { getVercelOidcToken } = require('@vercel/oidc');
+const research = require('./research');
 const text = { type: 'string' };
 const pair = {
   type: 'object',
@@ -30,8 +31,8 @@ function sanitize(value) {
   }
   return brief;
 }
-async function generate(value) {
-  const brief = sanitize(value);
+async function generate(value, full = false) {
+  const brief = full ? research.brief(value) : sanitize(value);
   if (!brief) throw Error('brief');
   let token = process.env.AI_GATEWAY_API_KEY;
   if (!token) {
@@ -42,10 +43,12 @@ async function generate(value) {
     }
   }
   if (!token) throw Error('configuration');
+  const references = full ? await research.search(brief).catch(() => []) : null;
   let last;
   for (const model of ['google/gemini-2.5-flash-lite', 'openai/gpt-4.1-mini']) {
     try {
-      return await complete(brief, token, model);
+      const result = await complete(brief, token, model, references);
+      return full ? { ...result, references } : result;
     } catch (e) {
       last = e;
       if (/^gateway-(401|402|403|429)$/.test(e.message)) break;
@@ -53,8 +56,16 @@ async function generate(value) {
   }
   throw last;
 }
-async function complete(value, token, model) {
-  const brief = sanitize(value);
+async function complete(value, token, model, references) {
+  const full = Boolean(references);
+  const brief = full ? { ...value, context: references } : sanitize(value);
+  const contract = full
+    ? {
+        ...schema,
+        properties: { ...properties, study: research.schema },
+        required: [...schema.required, 'study'],
+      }
+    : schema;
   if (!brief) throw Error('brief');
 
   if (!token) throw Error('configuration');
@@ -69,12 +80,15 @@ async function complete(value, token, model) {
     body: JSON.stringify({
       model,
       temperature: 0.3,
-      max_tokens: 2200,
+      max_tokens: full ? 5100 : 2200,
       messages: [
-        { role: 'system', content: prompt },
+        { role: 'system', content: prompt + (full ? research.prompt : '') },
         { role: 'user', content: JSON.stringify(brief) },
       ],
-      response_format: { type: 'json_schema', json_schema: { name: 'research', strict: true, schema } },
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'research', strict: true, schema: contract },
+      },
     }),
   });
   if (!response.ok) throw Error('gateway-' + response.status);
@@ -115,6 +129,14 @@ async function complete(value, token, model) {
     )
   )
     throw Error('format');
+  if (full) {
+    if (!research.validate(draft.study)) throw Error('format');
+    const langTest = brief.lang === 'ar' ? /[ء-ي]/u : /[a-zéèà]/i;
+    if (![draft.objective, draft.risk, draft.study.market].every((x) => langTest.test(x)))
+      throw Error('format');
+    if (!['need', 'demand', 'access', 'barrier'].every((k) => /^[^?؟]+[?؟]$/u.test(draft[k].question.trim())))
+      throw Error('format');
+  }
   return draft;
 }
 module.exports = { generate, sanitize };

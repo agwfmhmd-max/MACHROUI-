@@ -1,0 +1,83 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { projects } = require('../server/projects');
+const M = require('../atelier/model');
+const config = require('../site-config');
+const [owner, one, two] = config.AUTH_USERS.map((u) => ({ ...u, id: randomUUID() }));
+const key = randomBytes(32);
+const store = new Map(),
+  links = new Map();
+let migrated = 0;
+const legacy = [
+  { id: 'preset-takaful-fr', rev: 7, study: M.create('takaful', 'fr') },
+  { id: 'preset-mobile-fr', rev: 1, study: M.create('mobile', 'fr') },
+];
+const run = (user, body) =>
+  projects(user, 'test', body, {
+    keyFor: async (id) => {
+      assert.equal(id, owner.id);
+      return key;
+    },
+    legacy: async () => {
+      migrated++;
+      return legacy;
+    },
+    call: async (path, method = 'GET', data) => {
+      const [name, query] = path.split('?');
+      if (name === 'rpc/machroui_save') {
+        for (const { prior, ...r } of data.batch) {
+          assert.equal(prior, store.get(r.id)?.rev || 0);
+          store.set(r.id, { ...r, owner_id: owner.id, expires_at: null });
+        }
+      } else if (name === 'machroui_assignments') {
+        if (method === 'GET')
+          return Array.from(links.values()).filter((a) => user.admin || a.member === user.email);
+        if (method === 'POST') links.set(data.member, data);
+        if (method === 'DELETE') links.delete(new URLSearchParams(query).get('member').slice(3));
+      } else {
+        if (method === 'GET')
+          return Array.from(store.values()).filter(
+            (r) => user.admin || (!r.expires_at && r.id === links.get(user.email)?.project_id),
+          );
+        const id = new URLSearchParams(query).get('id').slice(3);
+        store.get(id).expires_at = data.expires_at ? new Date(Date.now() + 86400000).toISOString() : null;
+        if (data.expires_at) for (const [k, v] of links) if (v.project_id === id) links.delete(k);
+        return [{ id }];
+      }
+    },
+  });
+(async () => {
+  assert.deepEqual((await run(one)).rows, []);
+  assert.deepEqual((await run(owner)).rows, legacy);
+  assert(!JSON.stringify([...store.values()]).includes(legacy[0].study.name));
+  const id = legacy[0].id;
+  await run(owner, { action: 'assign', member: one.name, id });
+  assert.deepEqual((await run(one)).rows, [legacy[0]]);
+  assert.deepEqual((await run(two)).rows, []);
+  await assert.rejects(run(one, { action: 'trash', id, rev: 7 }), { code: 403 });
+  await assert.rejects(run(one, { changes: [legacy[1]] }), { code: 403 });
+  const change = structuredClone(legacy[0]);
+  Object.assign(change.study, { plan: { shock: 19, working: 33120 }, strategy: { pest0: 'Test' } });
+  await run(one, { changes: [change] });
+  await assert.rejects(run(owner, { changes: [legacy[0]] }), { code: 409 });
+  const updated = (await run(owner)).rows[0];
+  assert.deepEqual(updated.study, change.study);
+  assert.equal(M.scenarios(updated.study)[1].npv, M.scenarios(change.study)[1].npv);
+  const trash = await run(owner, { action: 'trash', id, rev: 8 });
+  assert.deepEqual(trash.rows, [legacy[1]]);
+  assert.equal(trash.trash[0].name, change.study.name);
+  assert.deepEqual((await run(one)).rows, []);
+  await assert.rejects(run(owner, { changes: [{ ...change, rev: 0 }] }), { code: 409 });
+  assert.deepEqual((await run(owner, { action: 'restore', id, rev: 8 })).rows[0], updated);
+  await run(owner, { action: 'trash', id, rev: 8 });
+  store.get(id).expires_at = '2020-01-01T00:00:00Z';
+  await assert.rejects(run(owner, { action: 'restore', id, rev: 8 }), { code: 409 });
+  store.get(id).payload = null;
+  assert.deepEqual((await run(owner)).removed, [id]);
+  assert.equal(migrated, 1);
+  console.log('Encrypted project migration, member isolation, revisions, recovery and expiry OK');
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

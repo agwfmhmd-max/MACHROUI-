@@ -392,7 +392,9 @@
       irr: yieldRate(initial, years),
       breakEven: margin > 0 ? Math.ceil(fixed / margin) : null,
       floor:
-        units && b.loss < 100 ? (fixed / units + a.cost + b.distribution + expected) / (1 - b.loss / 100) : null,
+        units && b.loss < 100
+          ? (fixed / units + a.cost + b.distribution + expected) / (1 - b.loss / 100)
+          : null,
     };
   }
   function scenarios(p) {
@@ -514,12 +516,50 @@
     )
       return false;
     if (!validPlan(p)) return false;
+    if (
+      p.workflow !== undefined &&
+      (p.kind !== 'custom' ||
+        !['service', 'delivery', 'production', 'subscription'].includes(p.workflow?.model) ||
+        !['start', 'control', 'finish', 'unit'].every((k) => str(p.workflow[k], 800) && p.workflow[k].trim()))
+    )
+      return false;
+    if (
+      p.research !== undefined &&
+      !['market', 'impact', 'rationale'].every((k) => str(p.research?.[k], 800))
+    )
+      return false;
     if (p.pilot !== undefined) {
-      if (!p.pilot || typeof p.pilot !== 'object' || Array.isArray(p.pilot) || p.kind === 'solar') return false;
+      if (!p.pilot || typeof p.pilot !== 'object' || Array.isArray(p.pilot) || p.kind === 'solar')
+        return false;
       const fields = pilot(p).inputs;
       if (
         !Object.keys(p.pilot).every((k) =>
           fields.some(([key, , , max]) => k === key && range(p.pilot[k], [0, max])),
+        )
+      )
+        return false;
+    }
+    if (p.simulation !== undefined) {
+      if (
+        p.kind === 'solar' ||
+        !p.simulation ||
+        typeof p.simulation !== 'object' ||
+        Array.isArray(p.simulation)
+      )
+        return false;
+      const sim = simulator({ ...p, simulation: undefined });
+      if (!Number.isInteger(p.simulation.stage) || !range(p.simulation.stage, [0, sim.steps.length]))
+        return false;
+      if (
+        !Object.entries(p.simulation).every(
+          ([k, v]) =>
+            k === 'stage' ||
+            sim.inputs.some(
+              ([name, , , max]) =>
+                name === k &&
+                range(v, [0, max]) &&
+                (!['connected', 'quantity', 'capacity'].includes(k) || Number.isInteger(v)),
+            ),
         )
       )
         return false;
@@ -567,7 +607,12 @@
     const money = (x) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(x) + ' MRU';
     const inputs = taka
       ? [
-          ['index', t('Indice de végétation simulé (0–100)', 'مؤشر الغطاء النباتي الافتراضي (0–100)'), 25, 100],
+          [
+            'index',
+            t('Indice de végétation simulé (0–100)', 'مؤشر الغطاء النباتي الافتراضي (0–100)'),
+            25,
+            100,
+          ],
           ['trigger', t('Seuil de déclenchement (0–100)', 'عتبة التعويض (0–100)'), 35, 100],
           ['exposed', t('Exploitations dans la zone (%)', 'نسبة المستغلات في المنطقة (%)'), 40, 100],
           ['reserve', t('Réserve disponible • MRU', 'الاحتياطي المتاح • MRU'), 200000, 1e12],
@@ -708,12 +753,232 @@
             method,
           ],
         },
-        { heading: t('Plan du pilote', 'خطة التجربة الميدانية'), lines: steps.map((l, i) => i + 1 + ' — ' + l) },
+        {
+          heading: t('Plan du pilote', 'خطة التجربة الميدانية'),
+          lines: steps.map((l, i) => i + 1 + ' — ' + l),
+        },
       ],
     };
   }
 
+  // The simulator uses no real payment or device connection. All events are replayable from the inputs.
+  function simulator(p, lang = p.lang) {
+    const t = (fr, ar) => (lang === 'ar' ? ar : fr),
+      a = p.params,
+      b = plan(p),
+      r = projection(p),
+      test = pilot(p, lang).values;
+    const currency = (x) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(x) + ' MRU';
+    const title = p.title + ' ' + p.offer;
+    const inferred = /livraison|transport|logisti|نقل|توصيل/iu.test(title)
+      ? 'delivery'
+      : /recycl|product|usine|agric|élevage|مصنع|إنتاج|زراع|تدوير/iu.test(title)
+        ? 'production'
+        : /abonn|formation|logiciel|plateforme|اشتراك|منصة|تكوين/iu.test(title)
+          ? 'subscription'
+          : 'service';
+    const model = p.kind === 'custom' ? p.workflow?.model || inferred : p.kind;
+    const profiles = {
+      takaful: t(
+        [
+          'Fonds indiciel',
+          'exploitations',
+          'Enregistrer les cotisations',
+          'Lire l’indice de végétation',
+          'Régler les indemnités',
+        ],
+        [
+          'صندوق التكافل المؤشري',
+          'مستغلة',
+          'تسجيل الاشتراكات',
+          'قراءة مؤشر الغطاء النباتي',
+          'تسوية التعويضات',
+        ],
+      ),
+      mobile: t(
+        [
+          'Terminal de paiement QR',
+          'transactions',
+          'Émettre la demande QR',
+          'Vérifier la confirmation',
+          'Rapprocher le règlement',
+        ],
+        ['محطة الدفع بالرمز QR', 'عملية', 'إنشاء طلب الدفع', 'التحقق من التأكيد', 'مطابقة التسوية'],
+      ),
+      production: t(
+        [
+          'Atelier de production',
+          'unités',
+          'Lancer le lot',
+          'Contrôler la qualité',
+          'Livrer les unités conformes',
+        ],
+        ['ورشة الإنتاج', 'وحدة', 'بدء الإنتاج', 'فحص الجودة', 'تسليم الوحدات المطابقة'],
+      ),
+      delivery: t(
+        [
+          'Suivi des livraisons',
+          'commandes',
+          'Affecter les commandes',
+          'Contrôler les livraisons',
+          'Encaisser à réception',
+        ],
+        ['تتبع التوصيل', 'طلب', 'توزيع الطلبات', 'فحص التسليم', 'تحصيل المبالغ عند الاستلام'],
+      ),
+      subscription: t(
+        [
+          'Cycle des abonnements',
+          'abonnés',
+          'Activer les comptes',
+          'Suivre les résiliations',
+          'Facturer les comptes actifs',
+        ],
+        ['دورة الاشتراكات', 'مشترك', 'تفعيل الحسابات', 'رصد الإلغاء', 'فوترة الحسابات النشطة'],
+      ),
+      service: t(
+        [
+          'Parcours de service',
+          'demandes',
+          'Enregistrer les demandes',
+          'Vérifier les places',
+          'Clôturer les prestations',
+        ],
+        ['مسار الخدمة', 'طلب', 'تسجيل الطلبات', 'فحص الطاقة الاستيعابية', 'إتمام الخدمات'],
+      ),
+    };
+    const [heading, unit, ...steps] = profiles[model];
+    const custom = p.kind === 'custom' && p.workflow;
+    if (custom) steps.splice(0, 3, custom.start, custom.control, custom.finish);
+    const tka = model === 'takaful',
+      qr = model === 'mobile';
+    const inputs = tka
+      ? [
+          ['index', t('Indice observé (simulation)', 'المؤشر المحاكى'), test.index, 100],
+          ['exposed', t('Part exposée (%)', 'الحصة المعرضة (%)'), test.exposed, 100],
+          ['reserve', t('Réserve • MRU', 'الاحتياطي • MRU'), test.reserve, 1e12],
+        ]
+      : qr
+        ? [
+            ['ticket', t('Montant • MRU', 'المبلغ • MRU'), test.ticket, 1e8],
+            ['fee', t('Commission (%)', 'العمولة (%)'), test.fee, 100],
+            ['connected', t('Réseau • 1 en ligne / 0 hors ligne', 'الشبكة • 1 متصلة / 0 منقطعة'), 1, 1],
+          ]
+        : [
+            ['quantity', custom?.unit || unit, Math.min(a.units, test.reach), 1e7],
+            ['capacity', t('Capacité', 'الطاقة'), test.capacity, 1e7],
+            [
+              'loss',
+              {
+                production: t('Rebuts', 'التالف'),
+                delivery: t('Retours', 'المرتجعات'),
+                subscription: t('Résiliations', 'الإلغاءات'),
+                service: t('Annulations', 'الإلغاءات'),
+              }[model] + ' (%)',
+              5,
+              100,
+            ],
+          ];
+    const v = Object.fromEntries(inputs.map(([k, , def]) => [k, p.simulation?.[k] ?? def]));
+    const stage = p.simulation?.stage || 0;
+    let ledger,
+      outcome,
+      blocked = false;
+    if (tka) {
+      const triggered = v.index <= test.trigger;
+      const n = triggered ? Math.round((a.units * v.exposed) / 100) : 0;
+      const available =
+        v.reserve + a.units * (a.price * (1 - b.loss / 100) - a.cost - b.distribution) - r.fixed;
+      const due = n * a.payout;
+      blocked = available < due;
+      outcome = blocked
+        ? t('Réserve insuffisante • règlement bloqué', 'احتياطي غير كافٍ • الصرف موقوف')
+        : triggered
+          ? t('Seuil atteint', 'تحققت العتبة')
+          : t('Aucun déclenchement', 'لم تتحقق العتبة');
+      ledger = [
+        t('Disponible avant règlement', 'المتاح قبل الصرف') + ' · ' + currency(available),
+        v.index + ' / ' + test.trigger + ' · ' + n + ' ' + unit + ' · ' + currency(due),
+        t('Solde après règlement', 'الرصيد بعد التسوية') + ' · ' + currency(available - due),
+      ];
+    } else if (qr) {
+      blocked = !v.connected || !v.ticket;
+      outcome = blocked
+        ? t('Paiement non confirmé • aucune commission', 'دفعة غير مؤكدة • لا عمولة')
+        : t('Paiement confirmé', 'تم تأكيد الدفع');
+      ledger = [
+        t('Demande', 'طلب') + ' · ' + currency(v.ticket),
+        t('Commission', 'العمولة') + ' · ' + currency(blocked ? 0 : (v.ticket * v.fee) / 100),
+        t('Net commerçant', 'صافي التاجر') + ' · ' + currency(v.ticket * (1 - v.fee / 100)),
+        t('Remboursement total • net et commission annulés', 'استرداد كامل • إلغاء الصافي والعمولة') +
+          ' · 0 MRU',
+      ];
+      steps.push(t('Rembourser', 'استرداد'));
+    } else {
+      const planned = Math.min(v.quantity, v.capacity),
+        served = Math.round(planned * (1 - v.loss / 100));
+      const billed = served * a.price * (1 - b.loss / 100);
+      const incurred = ['production', 'delivery'].includes(model) ? planned : served;
+      const costs = incurred * (a.cost + b.distribution) + r.fixed;
+      outcome =
+        planned < v.quantity
+          ? t('Capacité saturée', 'بلوغ حد الطاقة')
+          : t('Capacité suffisante', 'الطاقة كافية');
+      ledger = [
+        p.offer + ' · ' + v.quantity + ' → ' + planned,
+        t('Unités facturées', 'الوحدات المفوترة') + ' · ' + served + ' / ' + planned,
+        t('Encaissements − coûts annuels', 'التحصيل − التكاليف السنوية') +
+          ' · ' +
+          currency(billed) +
+          ' − ' +
+          currency(costs) +
+          ' = ' +
+          currency(billed - costs),
+      ];
+    }
+    const checks = [
+      r.margin > 0,
+      r.breakEven !== null && r.units >= r.breakEven,
+      r.npv >= 0,
+      p.answers?.length >= p.sample,
+      ...(p.checks || Array(5).fill(false)),
+    ];
+    const score = Math.round((checks.filter(Boolean).length * 100) / checks.length);
+    const summary = [
+      t('Préparation du pilote', 'جاهزية التجربة') + ' · ' + score + ' %',
+      t('Prix plancher annuel', 'السعر السنوي الأدنى') + ' · ' + (r.floor === null ? '—' : currency(r.floor)),
+      t('Marge unitaire', 'هامش الوحدة') + ' · ' + currency(r.margin),
+    ];
+    const method = t(
+      'Score indicatif sur neuf contrôles de même poids. Marge positive, seuil atteint, VAN non négative, cible de collecte atteinte et cinq vérifications du registre.',
+      'الدرجة استرشادية لتسعة بنود متساوية الوزن. هامش موجب وبلوغ التعادل وقيمة حالية غير سالبة وبلوغ هدف الاستبيان وخمسة بنود من سجل الفرضيات.',
+    );
+    const maxStage = blocked ? 2 : steps.length;
+    return {
+      model,
+      heading,
+      inputs,
+      values: v,
+      steps,
+      stage,
+      ledger,
+      blocked,
+      outcome,
+      summary,
+      method,
+      maxStage,
+      lines: [
+        p.offer,
+        ...summary,
+        method,
+        ...inputs.map(([k, label]) => label + ' · ' + v[k]),
+        ...steps.map((s, i) => s + ' — ' + (i < maxStage ? ledger[i] : t('Bloqué', 'موقوف'))),
+        outcome,
+        t('Étapes exécutées', 'الخطوات المنفذة') + ' · ' + stage + ' / ' + steps.length,
+      ],
+    };
+  }
   const api = {
+    simulator,
     plan,
     planLimits,
     projection,

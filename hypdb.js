@@ -32,7 +32,7 @@
   // Sans superviseur connecté, aucune lecture/écriture n'est tentée. (Repli sur le client public seulement si auth.js est absent.)
   const client = () => {
     try {
-      if (window.PaygAuth && typeof window.PaygAuth.client === 'function') return window.PaygAuth.user() ? window.PaygAuth.client() : null;
+      if (window.PaygAuth && typeof window.PaygAuth.client === 'function') return window.PaygAuth.user() && window.ResearchStudio?.solarAllowed() ? window.PaygAuth.client() : null;
       return typeof getSupabase === 'function' ? getSupabase() : null;
     } catch (e) { return null; }
   };

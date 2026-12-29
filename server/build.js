@@ -66,3 +66,17 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+
+// Temporary integration check for this feature preview only, never expose a diagnostic endpoint.
+if(process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='feature/machroui-projects'){
+ (async()=>{
+   global.ResearchModel=require('../atelier/model');
+   require('../atelier/assistant');
+   const {generate}=require('./generate');
+   global.MachrouiCloud={request:async(_,body)=>({draft:await generate(body,true)})};
+   const p=await ResearchAI.dossier({title:'Collecte et recyclage du plastique à Nouakchott',kind:'custom',lang:'fr'});
+   assert(ResearchModel.valid(p) && p.questions.length===6 && p.workflow);
+   assert(p.sources.includes('https://'));
+   console.log('Live research contract verified');
+ })().catch(e=>{console.error('Live research failed',e.name);process.exitCode=1;});
+}
