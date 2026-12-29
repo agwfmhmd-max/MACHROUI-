@@ -69,7 +69,7 @@
     const d = ctx.dossier, ar = d?.p.lang === 'ar';
     const a = d ? {team:ctx.team,date:ctx.date,res:{}} : R.analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
     const cen = res.central, pru = res.prudent, dyn = res.dynamique, SC = R.SC;
-    const assets = d ? { instLogo:root.PAYG_ASSETS?.instLogo, logoSvg:ctx.logoSvg } : root.PAYG_ASSETS || {};
+    const assets = d ? { instLogo:root.PAYG_ASSETS?.instLogo || root.MachrouiInstitution, logoSvg:ctx.logoSvg } : root.PAYG_ASSETS || {};
     const isLight = ctx.theme ? ctx.theme === 'light' : !!(assets.isLight ? assets.isLight() : (typeof document !== 'undefined' && document.documentElement.classList.contains('light')));
     const T = makeTheme(isLight);
     const pres = new root.PptxGenJS();

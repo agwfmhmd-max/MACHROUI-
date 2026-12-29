@@ -481,6 +481,34 @@
     frequency: [0, 100],
     payout: [0, 1e9],
   };
+  function normalizeTitle(s) {
+    return s
+      .normalize('NFKD')
+      .toLowerCase()
+      .replace(/[\p{M}ـ]/gu, '')
+      .replace(/[ى]/g, 'ي')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  }
+  function labelsFor(p, lang) {
+    const tr = p.idea;
+    if (tr && lang === 'ar')
+      return {
+        name: p.name === tr.name ? tr.arName : p.name,
+        title: p.title === tr.title ? tr.arTitle : p.title,
+        offer: p.offer === tr.offer ? tr.arOffer : p.offer,
+      };
+    if (!tr && presets[p.kind] && lang !== p.lang) {
+      const original = presets[p.kind][+(p.lang === 'ar')],
+        alt = presets[p.kind][+(lang === 'ar')];
+      return {
+        name: p.name === original[0] ? alt[0] : p.name,
+        title: p.title === original[1] ? alt[1] : p.title,
+        offer: p.offer === original[3] ? alt[3] : p.offer,
+      };
+    }
+    return p;
+  }
   function valid(p) {
     const str = (s, max = 3000) => typeof s === 'string' && s.length <= max;
     const range = (v, [a, b]) => Number.isFinite(v) && v >= a && v <= b;
@@ -516,6 +544,21 @@
     )
       return false;
     if (!validPlan(p)) return false;
+    if (
+      p.idea !== undefined &&
+      !['name', 'arName', 'title', 'arTitle', 'offer', 'arOffer', 'code'].every(
+        (k) => str(p.idea?.[k], 600) && p.idea[k].trim(),
+      )
+    )
+      return false;
+    if (
+      p.cover !== undefined &&
+      (p.kind !== 'takaful' ||
+        !['index', 'start', 'control', 'finish', 'unit'].every(
+          (k) => str(p.cover?.[k], 600) && p.cover[k].trim(),
+        ))
+    )
+      return false;
     if (
       p.workflow !== undefined &&
       (p.kind !== 'custom' ||
@@ -609,12 +652,20 @@
       ? [
           [
             'index',
-            t('Indice de végétation simulé (0–100)', 'مؤشر الغطاء النباتي الافتراضي (0–100)'),
+            p.cover?.index ||
+              t('Indice de végétation simulé (0–100)', 'مؤشر الغطاء النباتي الافتراضي (0–100)'),
             25,
             100,
           ],
           ['trigger', t('Seuil de déclenchement (0–100)', 'عتبة التعويض (0–100)'), 35, 100],
-          ['exposed', t('Exploitations dans la zone (%)', 'نسبة المستغلات في المنطقة (%)'), 40, 100],
+          [
+            'exposed',
+            p.cover
+              ? t('Contrats exposés (%)', 'العقود المعرضة (%)')
+              : t('Exploitations dans la zone (%)', 'نسبة المستغلات في المنطقة (%)'),
+            40,
+            100,
+          ],
           ['reserve', t('Réserve disponible • MRU', 'الاحتياطي المتاح • MRU'), 200000, 1e12],
         ]
       : mobile
@@ -670,6 +721,16 @@
           'تجربة الصرف والاعتراض ومراجعة الاحتياطات والعقود وحوكمة الصندوق.',
         ),
       ];
+      if (p.cover) {
+        heading = p.cover.index;
+        metrics[0][0] = t('Contrats indemnisés', 'العقود المعوضة');
+        method = t(
+          'Si l’indice est inférieur ou égal au seuil, les contrats exposés sont indemnisés. Le solde retranche les frais et les indemnités des réserves et des cotisations.',
+          'تُعوض العقود المعرضة إذا بلغ المؤشر العتبة أو انخفض عنها. يخصم الرصيد النفقات والتعويضات من الاحتياطي والاشتراكات.',
+        );
+        market = p.problem;
+        steps = [p.technical, p.risk, p.cover.finish];
+      }
     } else if (mobile) {
       heading = t('Encaissement marchand par QR', 'تحصيل مدفوعات التجار عبر QR');
       const n = a.units * values.payments * (1 - values.failure / 100);
@@ -729,6 +790,15 @@
           'قياس تكرار الاستخدام والتخلي عن الخدمة وتكلفتها الفعلية قبل مراجعة الطاقة التشغيلية.',
         ),
       ];
+    }
+    if (p.workflow) {
+      heading = t('Demande et capacité • ', 'الطلب والطاقة • ') + p.workflow.unit;
+      inputs[0][1] = t('Volume potentiel annuel • ', 'الحجم السنوي المحتمل • ') + p.workflow.unit;
+      metrics[1][0] = t('Volume servi', 'الحجم المنجز');
+      method = t(
+        'Volume servi = minimum entre volume converti et capacité. Le flux retranche les coûts variables majorés et les charges fixes.',
+        'الحجم المنجز هو الأصغر بين الطلب المتوقع والطاقة. يخصم التدفق التكاليف المتغيرة بعد زيادتها والتكاليف الثابتة.',
+      );
     }
     const format = ([k, label]) => label + ' · ' + values[k];
     return {
@@ -846,14 +916,16 @@
         ['مسار الخدمة', 'طلب', 'تسجيل الطلبات', 'فحص الطاقة الاستيعابية', 'إتمام الخدمات'],
       ),
     };
-    const [heading, unit, ...steps] = profiles[model];
+    const [heading, unit, ...steps] = p.cover
+      ? [p.cover.index, p.cover.unit, p.cover.start, p.cover.control, p.cover.finish]
+      : profiles[model];
     const custom = p.kind === 'custom' && p.workflow;
     if (custom?.start) steps.splice(0, 3, custom.start, custom.control, custom.finish);
     const tka = model === 'takaful',
       qr = model === 'mobile';
     const inputs = tka
       ? [
-          ['index', t('Indice observé (simulation)', 'المؤشر المحاكى'), test.index, 100],
+          ['index', p.cover?.index || t('Indice observé (simulation)', 'المؤشر المحاكى'), test.index, 100],
           ['exposed', t('Part exposée (%)', 'الحصة المعرضة (%)'), test.exposed, 100],
           ['reserve', t('Réserve • MRU', 'الاحتياطي • MRU'), test.reserve, 1e12],
         ]
@@ -945,7 +1017,7 @@
     const score = Math.round((checks.filter(Boolean).length * 100) / checks.length);
     const summary = [
       t('Préparation du pilote', 'جاهزية التجربة') + ' · ' + score + ' %',
-      t('Prix plancher annuel', 'السعر السنوي الأدنى') + ' · ' + (r.floor === null ? '—' : currency(r.floor)),
+      t('Tarif unitaire plancher', 'أدنى سعر للوحدة') + ' · ' + (r.floor === null ? '—' : currency(r.floor)),
       t('Marge unitaire', 'هامش الوحدة') + ' · ' + currency(r.margin),
     ];
     const method = t(
@@ -998,10 +1070,56 @@
                     : 'star';
     let h = 11;
     for (const c of p.logoId || p.title + '|' + p.name) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0;
-    return { sector, h };
+    return {
+      sector: [
+        'print',
+        'buying',
+        'lockers',
+        'kitchen',
+        'parking',
+        'power',
+        'carts',
+        'roofs',
+        'usage',
+        'fishing',
+        'climate',
+        'carbon',
+        'wool',
+        'shells',
+      ].includes(p.idea?.code)
+        ? p.idea.code
+        : sector,
+      h,
+    };
   }
   function emblem({ sector, h }) {
     const motifs = {
+      print:
+        '<path d="M32 34V17H68V34M30 67H18V35H82V67H70M32 54H68V83H32Z"/><path stroke="ACC" d="M44 66H56M69 45H70"/>',
+      buying:
+        '<path d="M18 40H82L73 75H27ZM39 52V64M61 52V64"/><path stroke="ACC" d="M30 40 45 20M70 40 55 20"/>',
+      lockers:
+        '<path d="M23 18H77V82H23ZM50 18V82M23 50H77"/><path stroke="ACC" d="M39 33V37M61 33V37M39 64V68M61 64V68"/>',
+      kitchen:
+        '<path d="M32 68V55C6 52 15 21 35 27Q50 6 65 27C85 21 94 52 68 55V68Z"/><path stroke="ACC" d="M32 79H68M50 66V48"/>',
+      parking:
+        '<path d="M35 73V24H53C79 24 79 54 53 54H35"/><path stroke="ACC" d="M23 83H77M63 71 72 62 81 71"/>',
+      power: '<path d="M23 33H76V72H23ZM33 72V79M65 72V79"/><path stroke="ACC" d="M55 18 39 52H60L47 79"/>',
+      carts:
+        '<path d="M17 30H83L72 17H28ZM28 30V66H73V30M28 47H73"/><path stroke="ACC" d="M42 17 38 30M58 17 62 30"/><circle cx="36" cy="76" r="5"/><circle cx="65" cy="76" r="5"/>',
+      roofs:
+        '<path d="M17 57 50 37 83 57M29 58V80H71V58"/><path stroke="ACC" d="M22 23 39 34 56 17M44 17H56V29"/>',
+      usage:
+        '<path d="M22 68A32 32 0 1 1 78 68ZM50 27V35M26 42 32 46M74 42 68 46"/><path stroke="ACC" d="M50 59 65 38M38 79H62"/>',
+      fishing:
+        '<path d="M16 35 35 47Q58 20 84 48 58 76 35 49L16 62Z"/><path stroke="ACC" d="M68 46H69M29 76Q39 70 50 76T71 76"/>',
+      climate:
+        '<path d="M23 46C6 27 33 17 40 27 51 6 77 22 75 32Q88 34 82 46ZM50 81V57M48 74Q29 75 28 57 46 57 48 74Z"/><path stroke="ACC" d="M52 77Q52 57 73 58 70 77 52 77Z"/>',
+      carbon:
+        '<path d="M50 15 80 33V67L50 85 20 67V33ZM34 66Q21 43 65 30 78 64 34 66Z"/><path stroke="ACC" d="M36 64 56 43"/>',
+      wool: '<path d="M23 60Q7 38 31 33 33 11 53 22 73 15 74 37 96 52 73 66 51 76 23 60Z"/><path stroke="ACC" d="M28 74 50 81 74 74M36 50Q50 30 62 50"/>',
+      shells:
+        '<path d="M40 78 16 41Q16 26 32 26 41 12 50 22 59 12 68 26 84 26 84 41L60 78Z"/><path stroke="ACC" d="M50 26V75M32 31 46 75M68 31 54 75"/>',
       takaful:
         '<path d="M50 17 78 28V49Q78 68 50 84 22 68 22 49V28Z"/><path stroke="ACC" d="m35 48 10 11 21-22"/>',
       mobile:
@@ -1065,6 +1183,8 @@
     );
   }
   const api = {
+    normalizeTitle,
+    labelsFor,
     identity,
     emblem,
     simulator,

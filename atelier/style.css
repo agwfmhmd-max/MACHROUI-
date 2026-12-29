@@ -224,7 +224,7 @@ html.light #atelier {
   font-size: 13px;
   font-weight: 600;
 }
-#atelier .lab-bar select#labPick {
+#atelier .lab-bar select:is(#labPick,#labVersion) {
   width: min(350px, 50vw);
   color: var(--txt);
   font-weight: 600;
@@ -585,7 +585,7 @@ html.light #atelier {
     width: 100%;
     justify-content: space-between;
   }
-  #atelier .lab-bar select#labPick {
+  #atelier .lab-bar select:is(#labPick,#labVersion) {
     width: 65%;
   }
   #atelier .lab-hero {
@@ -946,3 +946,133 @@ html.light #atelier .danger { color:#b91c1c; }
 #atelier .auto-study .help { margin:0; }
 #atelier #simulation button[hidden] {display:none}
 #atelier details.box summary { cursor:pointer; color:var(--green); font-weight:bold; }
+
+/* Shared study navigation. The legacy Solar modules keep their original layout. */
+.other-study main > #module-team,
+.other-study main > #module-stats {
+  display: none;
+}
+.other-study:is([data-studio-view='team'],[data-studio-view='stats']) main {
+  display: block !important;
+  padding-top: 0;
+}
+.other-study[data-studio-view='team'] main > #module-team,
+.other-study[data-studio-view='stats'] main > #module-stats:not(.hidden) {
+  display: block;
+  margin-top: 0;
+}
+#atelier .project-title {
+  background: linear-gradient(105deg, var(--bg), var(--input), var(--bg));
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  padding:18px 24px;
+  text-align:center;
+  color:var(--muted);
+}
+#atelier .project-title h2{
+  width:auto;
+  font-size:16px;
+  margin:0 0 5px;
+  text-transform:uppercase;
+  color:#fbbf24;
+  letter-spacing:.035em;
+  line-height:1.6;
+}
+html.light #atelier .project-title h2 {color:#945508}
+#atelier .project-title p{font-size:13px;margin:2px 0}
+#atelier .project-title small{font-size:11px}
+#atelier .module-nav {
+  display:grid;
+  grid-template-columns:repeat(20,minmax(0,1fr));
+  gap:8px;
+  margin-block:22px;
+  padding-bottom:18px;
+  align-items:stretch;
+}
+#atelier .module-nav button {
+  grid-column:span 5;
+  color:var(--txt);
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:9px;
+  padding:11px 7px;
+  font-size:13px;
+  line-height:1.5;
+  min-height:47px;
+}
+#atelier .module-nav:has(button:nth-child(9)) button:nth-child(n+5){grid-column:span 4}
+#atelier .module-nav i{font-size:15px;color:var(--green)}
+#atelier .module-nav button:nth-child(1) i,#atelier .module-nav button:nth-child(8) i{color:#e5a12d}
+#atelier .module-nav button:nth-child(3) i,#atelier .module-nav button:nth-child(5) i{color:#3595ed}
+#atelier .module-nav button:nth-child(4) i,#atelier .module-nav button:nth-child(7) i{color:#a581f2}
+#atelier .module-nav button:nth-child(6) i{color:#eb7290}
+#atelier .module-nav button:nth-child(9){background:#d5961914;border-color:#d5961960}
+#atelier .module-nav button:is(:hover,.selected),#atelier .module-tools button.selected,#atelier .lab-bar .selected{
+  background:var(--tint);
+  border-color:var(--green);
+  color:var(--green);
+}
+#atelier .module-heading,#atelier .module-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:16px 0;
+}
+#atelier .module-heading h3{margin:0;font-size:20px}
+#atelier .module-heading>span{
+  border:1px solid #e4a73077;
+  color:#ffc453;
+  background:#efb0371c;
+  text-transform:uppercase;
+  font-weight:700;
+  border-radius:6px;
+  padding:5px 10px;
+  font-size:12px;
+}
+.light #atelier .module-heading>span{color:#87520c}
+#atelier .pilot-desk{margin-top:0}
+#atelier .pilot-desk .pilot-notice {
+  padding:13px 15px;
+  background:#efb03713;
+  border:1px solid #e4a73055;
+  margin:0 0 20px;
+  border-radius:9px;
+}
+#atelier #pilot {display:grid;grid-template-columns:1.45fr 1fr;gap:26px}
+#atelier #pilot .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#atelier #pilot aside {
+  background:var(--input);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:18px;
+}
+#atelier #pilot aside h4{margin:0;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+#atelier #pilotMetrics .projects {grid-template-columns:1fr; gap:8px}
+#atelier #pilotMetrics .kpi{background:var(--bg);padding:11px 14px}
+#atelier #pilotMetrics b{font-size:18px}
+#atelier .pilot-desk + .analysis,#atelier .analysis + .auto-study{margin-block:20px}
+#atelier .module-tools button{padding:8px 13px}
+#atelier .box .table-box {content-visibility:auto;contain-intrinsic-size:auto 320px}
+#atelier article details{border-top:1px solid var(--line);padding:12px 0}
+#atelier article summary{font-size:16px;color:var(--green);font-weight:700;cursor:pointer}
+#atelier article details[open] summary{margin-bottom:18px}
+@media(max-width:980px){
+ #atelier .module-nav,#atelier .module-nav:has(button:nth-child(9)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #atelier .module-nav button,#atelier .module-nav:has(button:nth-child(9)) button:nth-child(n+5){grid-column:span 1}
+ #atelier .module-nav button:last-child:nth-child(odd){grid-column:1/-1!important}
+ #atelier #pilot{grid-template-columns:1fr}
+}
+@media(max-width:580px){
+ #atelier .project-title{flex-direction:column;gap:6px;padding:14px 10px}
+ #atelier .project-title h2{font-size:14px}
+ #atelier .module-nav{gap:6px;margin-block:14px}
+ #atelier .module-nav button{font-size:12px;gap:6px;justify-content:flex-start;text-align:start;padding:9px}
+ #atelier .module-heading h3{font-size:17px}
+ #atelier #pilot .fields{grid-template-columns:1fr}
+ #atelier #pilot aside{padding:12px}
+}

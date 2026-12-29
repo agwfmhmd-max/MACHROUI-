@@ -9,7 +9,13 @@
   const lang = () => (typeof currentLang !== 'undefined' ? currentLang : 'fr');
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const nf = (x, d) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('fr-FR', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }));
+  const formats = new Map();
+  const nf = (x,d=0) => {
+    if(x==null||!isFinite(x))return '—';
+    const decimals=d||0;
+    if(!formats.has(decimals))formats.set(decimals,new Intl.NumberFormat('fr-FR',{minimumFractionDigits:decimals, maximumFractionDigits:decimals}));
+    return formats.get(decimals).format(x);
+  };
   const mru = (x) => (x == null || !isFinite(x) ? '—' : nf(Math.round(x)) + ' MRU');
   const mm = (x) => (x == null || !isFinite(x) ? '—' : (x / 1e6 >= 0 ? '' : '') + nf(x / 1e6, 2) + ' M MRU');
   const pc = (x, d) => (x == null || !isFinite(x) ? '—' : nf(x * 100, d == null ? 1 : d) + ' %');
@@ -376,6 +382,22 @@
     try { const u = window.PaygAuth && window.PaygAuth.user(); if (u) sup = u.name; } catch (e) { /* ignore */ }
     return { E, state, results, research: window.ResearchStudio?.solarAppendix(), ind: indicators, survey: surveyMeta && surveyMeta.status === 'ok' ? surveyMeta : null, date: surveyDate(), supervisor: sup, team };
   }
+  const loaded = new Map();
+  function loadFile(src) {
+    if(!loaded.has(src))loaded.set(src,new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=src;
+      script.onload=resolve;
+      script.onerror=()=>{loaded.delete(src);script.remove();reject(Error('Resource unavailable'));};
+      document.head.appendChild(script);
+    }));
+    return loaded.get(src);
+  }
+  window.prepareDocuments = async function(solar=false){
+    const files=window.docFiles;
+    if(!files)return;
+    await Promise.all([loadFile(files.reports),!solar && loadFile(files.institution)]);
+  };
   let docBusy = false;
   // assets.js (logo + captures du prototype, ~1 Mo) n'est chargé qu'au moment d'un export Word / PowerPoint
   function ensureAssets() {
@@ -387,7 +409,7 @@
     const btn = document.querySelector('[data-export="' + kind + '"]'), lbl = btn ? btn.querySelector('span') : null, old = lbl ? lbl.textContent : '';
     if (lbl) lbl.textContent = lang() === 'ar' ? 'جارٍ الإنشاء…' : 'Génération…';
     try {
-      await ensureAssets();
+      await Promise.all([ensureAssets(),window.prepareDocuments(true)]);
       if (kind === 'docx') {
         if (!window.PaygReport || !window.PaygDocs) throw new Error('report');
         const parts = await window.PaygReport.build(docContext());
@@ -461,7 +483,7 @@
   }
 
   window.StudyUI = {
-    init() { bind(); renderAll(); },
+    init(languageWillRender = false) { bind(); if (!languageWillRender) renderAll(); },
     onLanguage() { renderAll(); },
     onSurvey, renderPricing, renderFinOutputs,
     setState(ns) { state = ns; save(); if (surveyMeta) onSurvey(surveyMeta); renderAll(); },

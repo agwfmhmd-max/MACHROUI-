@@ -119,7 +119,22 @@
   function reconcile(db, result) {
     const removed = new Set(result.removed || []);
     const next = structuredClone(db);
-    const activeId = next.sync[next.active]?.id;
+    let activeId = next.sync[next.active]?.id;
+    // A fresh browser may start in the opposite language. Reuse the saved
+    // template and its assignment instead of uploading another language row.
+    for (let i = next.sync.length - 1; i >= 0; i--) {
+      const m = next.sync[i],
+        p = next.items[i];
+      if (m.rev || m.pending || !/^preset-(solar|mobile|takaful)-(fr|ar)$/.test(m.id)) continue;
+      const other = 'preset-' + p.kind + '-' + (p.lang === 'ar' ? 'fr' : 'ar');
+      if (!result.rows.some((r) => r.id === other) && !removed.has(other)) continue;
+      if (result.rows.some((r) => r.id === m.id)) continue;
+      if (activeId === m.id) activeId = other;
+      if (next.sync.some((x) => x.id === other) || removed.has(other)) {
+        next.sync.splice(i, 1);
+        next.items.splice(i, 1);
+      } else m.id = other;
+    }
     for (let i = next.sync.length - 1; i >= 0; i--) {
       const meta = next.sync[i];
       if (!removed.has(meta.id)) continue;
@@ -137,7 +152,8 @@
     return merge(next, result.rows);
   }
   function connect(email, read, accept, notify, catalog = () => {}) {
-    let running = false,
+    let confirmed = false,
+      running = false,
       again = false,
       closed = false;
     async function refresh() {
@@ -151,17 +167,23 @@
       try {
         let conflict = false;
         for (let attempt = 0; attempt < 4; attempt++) {
-          const result = await request('studies', null, email);
-          if (closed) return;
-          catalog(result);
-          const merged = reconcile(read(), result);
-          conflict ||= merged.conflict;
-          // Only seed a missing template after loading the account's existing revisions.
-          for (const meta of merged.next.sync) {
-            if (meta.rev === 0 && meta.id.startsWith('preset-')) meta.pending = true;
+          // Once synchronized, send the pending revisions directly. The server checks
+          // membership, prior revision and trash state atomically. A 409 falls back to
+          // the complete read/merge cycle, preserving divergent drafts.
+          let batch = confirmed && attempt === 0 ? changes(read()) : [];
+          if (!batch.length) {
+            const result = await request('studies', null, email);
+            if (closed) return;
+            catalog(result);
+            const merged = reconcile(read(), result);
+            conflict ||= merged.conflict;
+            // Only seed a missing template after loading the account's existing revisions.
+            for (const meta of merged.next.sync) {
+              if (meta.rev === 0 && meta.id.startsWith('preset-')) meta.pending = true;
+            }
+            if (!accept(merged.next)) throw Error('tab');
+            batch = changes(merged.next);
           }
-          if (!accept(merged.next)) throw Error('tab');
-          const batch = changes(merged.next);
           if (batch.length) {
             try {
               const saved = await request('studies', { changes: batch }, email);
@@ -184,11 +206,13 @@
               throw e;
             }
           }
+          confirmed = true;
           notify(conflict ? 'conflict' : 'ok');
           return;
         }
         throw Error('collision');
       } catch (e) {
+        confirmed = false;
         if (!closed)
           notify(
             e.reason === 'revoked' || e.message === 'auth'

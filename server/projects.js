@@ -34,10 +34,11 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
   const { admin, id: uid, email } = user;
   if (!admin && body && (!body.changes || body.action)) fail(403);
   const table = 'machroui_projects';
-  async function read() {
-    const [records, links] = await Promise.all([
+  async function read(includeForms = true) {
+    const [records, links, forms] = await Promise.all([
       call(table + '?select=*&order=id'),
       call('machroui_assignments?select=member,project_id'),
+      includeForms ? call('machroui_forms?select=project_id,code,enabled,total') : [],
     ]);
     if (!Array.isArray(records) || !Array.isArray(links)) fail(503);
     // Supabase caps each response. Old expiry markers must never hide newer projects.
@@ -53,9 +54,9 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
         records.some((r) => r.expires_at || !links.some((a) => a.member === email && a.project_id === r.id)))
     )
       fail(403);
-    return { records, links };
+    return { records, links, forms };
   }
-  let { records, links } = await read();
+  let { records, links, forms } = await read(!body);
   let key;
   const write = async (rows, initial = false, structural = new Set()) => {
     const batch = rows.map(({ id, study, rev }) => {
@@ -75,7 +76,7 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
         batch: batch.map((r) => ({ ...r, structure: structural.has(r.id) })),
       });
     } else await call('rpc/machroui_save', 'POST', { batch });
-    ({ records, links } = await read());
+    ({ records, links, forms } = await read());
     for (const item of batch) {
       const row = records.find((x) => x.id === item.id);
       if (row?.payload?.generation !== item.payload.generation || row.rev !== item.rev) fail(409);
@@ -101,7 +102,15 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     if (!admin) fail(403);
     const { action, id, member, rev } = body;
     const row = records.find((r) => r.id === id);
-    if (['publish', 'pause', 'resume'].includes(action)) {
+    if (action === 'catalog') {
+      const current = active();
+      const pending = require('./ideas').missing(records, current);
+      if (pending.length) {
+        apply(current, pending);
+        if (!key) key = await keyFor(uid, !records.length);
+        await write(pending);
+      } else ({ records, links, forms } = await read());
+    } else if (['publish', 'pause', 'resume'].includes(action)) {
       if (!row || row.expires_at || row.rev !== rev) fail(409);
       await publish(call, keyFor, action, decode(row));
     } else if (action === 'assign') {
@@ -141,7 +150,7 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
       );
       if (changed?.length !== 1) fail(409);
     } else fail(400);
-    ({ records, links } = await read());
+    if (action !== 'catalog') ({ records, links, forms } = await read());
   } else if (body) {
     const rows = body.changes;
     if (!rowsOK(rows)) fail(400);
@@ -172,9 +181,7 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     await write(rows, false, structural);
   }
   const result = { storage: 'supabase', rows: active() };
-  result.forms = (await call('machroui_forms?select=project_id,code,enabled,total')).filter((f) =>
-    result.rows.some((r) => r.id === f.project_id),
-  );
+  result.forms = forms.filter((f) => result.rows.some((r) => r.id === f.project_id));
   if (admin) {
     result.assignments = roster.map((u) => ({
       name: u.name,

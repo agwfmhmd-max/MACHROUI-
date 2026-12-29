@@ -25,7 +25,7 @@ const assets = [
 ];
 fs.mkdirSync('dist', { recursive: true });
 for (const name of assets) fs.cpSync(name, 'dist/' + name, { recursive: true });
-console.log('MACHROUI • site ready');
+require('./web')().then(()=>console.log('MACHROUI • site ready')).catch(e=>{console.error(e);process.exitCode=1;});
 async function verifyPreview() {
   const { database, pathFor } = require('./database.js');
   const { del } = require('@vercel/blob');

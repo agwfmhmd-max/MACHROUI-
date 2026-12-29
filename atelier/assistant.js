@@ -133,6 +133,10 @@
     if (previous) {
       base.name = previous.name;
       base.sample = previous.sample;
+      if(previous.idea){
+        base.idea=structuredClone(previous.idea);
+        if(previous.cover)base.cover=structuredClone(previous.cover);
+      }
     }
     const p = parse(JSON.stringify(draft), base);
     const fields = ['need', 'demand', 'access', 'barrier'];
@@ -165,6 +169,14 @@
       p.plan = d.plan;
       if (kind === 'custom')
         p.workflow = { model: d.model, unit: d.unit, start: d.start, control: d.control, finish: d.finish };
+    }
+    if(previous?.idea){
+      if(previous.workflow)p.workflow=structuredClone(previous.workflow);
+      if(previous.cover&&previous.pilot)p.pilot=structuredClone(previous.pilot);
+      if(previous.sources&&!p.sources.includes(previous.sources)){
+        const combined=previous.sources+'\n'+p.sources;
+        if(combined.length<=3000)p.sources=combined;
+      }
     }
     if (!root.ResearchModel.valid(p)) throw Error('format');
     return p;
