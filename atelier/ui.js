@@ -33,7 +33,8 @@
     catalog = { assignments: [], trash: [] },
     solarAccess = false;
   const administration = () => !member && Boolean(window.PaygAuth?.isAdmin());
-  let forms = [],
+  let references = {},
+    forms = [],
     formChanged = false;
   const activeForm = () => forms.find((f) => f.project_id === db?.sync?.[db.active]?.id);
   function presented() {
@@ -42,6 +43,7 @@
       rows = f?.rows || [];
     return {
       ...p,
+      evidence: references[db.sync[db.active]?.id],
       logoId: db.sync[db.active]?.id,
       published: !!f,
       onlineCount: rows.length,
@@ -118,10 +120,14 @@
   }, 30000);
   const remember = (data) => {
     const next = data.forms || [];
+    const nextRefs = data.evidence || {};
+    const updateRefs = JSON.stringify(references) !== JSON.stringify(nextRefs);
+    references = nextRefs;
     formChanged =
       JSON.stringify(forms.map(({ code, enabled, total }) => [code, enabled, total])) !==
         JSON.stringify(next.map(({ code, enabled, total }) => [code, enabled, total])) ||
-      forms.some((f) => f.error);
+      forms.some((f) => f.error) ||
+      updateRefs;
     if (formChanged)
       forms = next.map((f) => ({ ...f, rows: forms.find((x) => x.code === f.code)?.rows || [] }));
 
@@ -365,9 +371,24 @@
         )
           throw Error('format');
         const seconds = Math.round((Date.now() - start) / 1000);
+        const comparison = solar ? null : O.review({ ...draft, evidence: references[row.id] }, locale());
+        const savedNPV = solar ? null : M.projection(p).npv;
+        const priceCheck = !solar && draft.params.price !== p.params.price;
         row.pass = true;
         row.status =
-          'OK · ' + seconds + ' s · ' + (draft.sources.match(/https:\/\/doi.org\//g) || []).length + ' DOI';
+          t('Généré', 'تم التوليد') +
+          ' · ' +
+          seconds +
+          ' s · ' +
+          (draft.sources.match(/https:\/\/doi.org\//g) || []).length +
+          ' DOI' +
+          (comparison && draft.params.price === 0
+            ? t(' · Tarif nul', ' · سعر صفري')
+            : comparison && comparison.base < 0
+              ? t(' · VAN IA négative', ' · قيمة مقترح المساعد سالبة')
+              : priceCheck
+                ? t(' · Tarif à vérifier', ' · تحقق من السعر')
+                : '');
         row.summary = [
           date,
           saved,
@@ -376,6 +397,26 @@
           solar
             ? t('Moteur solaire conservé', 'استُبقي محرك الطاقة الشمسية')
             : JSON.stringify({ ...draft.params, ...draft.plan }),
+          ...(comparison
+            ? [
+                t(
+                  'Tarif enregistré / proposé en MRU, vérifier l’unité',
+                  'السعر المحفوظ / المقترح بالأوقية، تحقق من الوحدة',
+                ) +
+                  ' · ' +
+                  O.fmt(p.params.price) +
+                  ' / ' +
+                  O.fmt(draft.params.price),
+                t(
+                  'VAN enregistrée / proposée / proposée sous choc',
+                  'القيمة الحالية المحفوظة / المقترحة / المقترحة تحت الضغط',
+                ) +
+                  ' · ' +
+                  [savedNPV, comparison.base, comparison.stress].map((v) => O.fmt(v)).join(' / ') +
+                  ' MRU',
+                ...comparison.flags,
+              ]
+            : []),
           draft.research?.rationale,
           ...draft.questions.map((q) => q.q),
           draft.sources,
@@ -396,6 +437,113 @@
     }
     run.running = false;
     if (run === audit) updateAudit();
+  }
+  function reviewCard(p) {
+    const r = O.review(p, locale());
+    if (!r) return '';
+    const badge =
+      r.base < 0
+        ? t('VAN négative', 'قيمة حالية سالبة')
+        : r.stress < 0
+          ? t('VAN négative sous choc', 'نتيجة سالبة تحت الضغط')
+          : t('À documenter', 'بحاجة إلى توثيق');
+    const label = t('Contrôle financier et sources', 'التحقق المالي والمصادر');
+    const link = ([name, url]) =>
+      '<li dir="auto">' +
+      esc(name) +
+      ' ' +
+      (/^https:\/\//.test(url)
+        ? '<a href="' +
+          esc(url) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          t('Consulter', 'فتح المرجع') +
+          ' ↗</a>'
+        : '') +
+      '</li>';
+    return (
+      '<details class="box mr-review"><summary>' +
+      icon('clipboard-check') +
+      ' ' +
+      label +
+      ' · ' +
+      badge +
+      '</summary>' +
+      '<p>' +
+      t(
+        'Scénarios en MRU. Les sources documentent le contexte et la méthode. Prix, volumes et devis restent à confirmer.',
+        'سيناريوهات بالأوقية الجديدة. توثّق المصادر السياق والمنهج، وتحتاج الأسعار والأحجام إلى تحقق ميداني.',
+      ) +
+      '</p>' +
+      '<h4>' +
+      t('VAN de base / VAN sous choc', 'صافي القيمة الحالية الأساسي / تحت الضغط') +
+      ' · <bdi dir="ltr">' +
+      O.fmt(r.base) +
+      ' / ' +
+      O.fmt(r.stress) +
+      ' MRU</bdi></h4>' +
+      r.lines.map((l) => '<p>' + esc(l) + '</p>').join('') +
+      '<ul>' +
+      r.flags.map((l) => '<li>' + esc(l) + '</li>').join('') +
+      '</ul>' +
+      (r.action
+        ? '<h4>' + t('Vérification terrain', 'التحقق الميداني') + '</h4><p>' + esc(r.action) + '</p>'
+        : '') +
+      (r.refs.length
+        ? '<h4>' +
+          t('Repères vérifiés', 'مراجع تمت مراجعتها') +
+          ' · 29/12/2026</h4><ol>' +
+          r.refs.map(link).join('') +
+          '</ol>'
+        : '') +
+      '</details>'
+    );
+  }
+  function portfolio() {
+    if (!administration() || !db.items.length) return '';
+    const cols = [
+      t('Projet', 'المشروع'),
+      t('VAN de base', 'القيمة الحالية الأساسية'),
+      t('VAN sous choc', 'القيمة تحت الضغط'),
+      t('Lecture', 'قراءة النتيجة'),
+    ];
+    const rows = library().items.map((i) => {
+      const p = db.items[i];
+      const r = O.review(p, locale());
+      const cell = (n) => '<td><bdi dir="ltr">' + (Number.isFinite(n) ? O.fmt(n) : '—') + '</bdi></td>';
+      const status = !r
+        ? t('Indisponible', 'غير متاح')
+        : r.base < 0
+          ? t('Déficit actualisé', 'عجز بالقيمة الحالية')
+          : r.stress < 0
+            ? t('Vulnérable au choc', 'حسّاس للصدمة')
+            : t('À confirmer', 'يحتاج إلى تحقق');
+      return (
+        '<tr><th scope="row" dir="auto">' +
+        esc(displayName(p, i)) +
+        '</th>' +
+        cell(r?.base) +
+        cell(r?.stress) +
+        '<td>' +
+        status +
+        '</td></tr>'
+      );
+    });
+    return (
+      '<details class="box mr-review mr-portfolio"><summary>' +
+      t('Comparaison financière des idées', 'المقارنة المالية للأفكار') +
+      ' · ' +
+      rows.length +
+      '</summary><p>' +
+      t(
+        'VAN en MRU sur cinq ans, une version par idée. Le scénario de stress varie selon le modèle. Ouvrez le contrôle financier de chaque dossier pour voir les hypothèses. Les soldes des fonds ne sont pas des bénéfices de gestion.',
+        'صافي القيمة الحالية لخمس سنوات بالأوقية الجديدة، نسخة واحدة لكل فكرة. يختلف اختبار الضغط حسب النشاط وتظهر تفاصيله في التحقق المالي للمشروع. أرصدة صناديق التأمين لا تعادل أرباح المسير.',
+      ) +
+      '</p><div class="table-box"><table class="lab-sheet"><thead><tr>' +
+      cols.map((c) => '<th scope="col">' + c + '</th>').join('') +
+      '</tr></thead><tbody>' +
+      rows.join('') +
+      '</tbody></table></div></details>'
+    );
   }
   function manage() {
     const options = (memberId) =>
@@ -425,6 +573,7 @@
       '</p>' +
       btn('catalog', t('Ajouter les idées manquantes', 'إضافة الأفكار الناقصة'), 'layer-group') +
       '</section>' +
+      portfolio() +
       '<section class="box" id="auditPanel">' +
       auditHTML() +
       '</section>' +
@@ -571,6 +720,23 @@
     );
     return { items, current, find: (title) => groups.get(key(title))?.[0] };
   }
+  // Refresh Solar indicators on expansion, including after a delayed cloud load.
+  host.addEventListener(
+    'toggle',
+    (e) => {
+      const d = e.target;
+      if (d.open && d.classList.contains('mr-portfolio') && administration()) {
+        const node = document.createElement('div');
+        node.innerHTML = portfolio();
+        if (node.firstChild) d.replaceChildren(...node.firstChild.childNodes);
+      } else if (d.open && d.classList.contains('mr-review') && study()?.kind === 'solar') {
+        const node = document.createElement('div');
+        node.innerHTML = reviewCard(presented());
+        if (node.firstChild) d.replaceChildren(...node.firstChild.childNodes);
+      }
+    },
+    true,
+  );
   function picker() {
     if (member) return '';
     const { items, current } = library();
@@ -742,6 +908,7 @@
     tab = 'home';
     previewChapters = [];
     setSolar(false);
+    references = {};
     forms = [];
     formChanged = false;
     catalog = { assignments: [], trash: [] };
@@ -1618,7 +1785,7 @@
 `
      : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
  }
- <div id="labStatus" role="status" hidden></div><div id="labView">${views[tab](p)}</div>
+ <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${views[tab](p)}</div>
  <div class="help">${icon('lock')} ${t('Les membres ne voient que leur projet attribué. Une copie locale est conservée pour les interruptions de connexion.', 'يرى كل عضو مشروعه المسند فقط. تُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
     if (member) {
       host
@@ -1776,6 +1943,7 @@
                 'معاينة ذكية • لم تتغير الدراسة المشتركة',
               ) +
               '</h3>' +
+              reviewCard({ ...candidate, evidence: references[db.sync[db.active].id] }) +
               sectionsHTML(report(candidate));
             $('labView').replaceChildren(article);
             info(t('Aperçu non enregistré', 'معاينة غير محفوظة'));

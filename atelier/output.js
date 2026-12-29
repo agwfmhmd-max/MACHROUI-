@@ -3,6 +3,200 @@
   const M = root.ResearchModel;
   const fmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format;
   const tr = (lang) => (fr, ar) => (lang === 'ar' ? ar : fr);
+  // Illustrative stresses are computed separately. No editing or implicit saving.
+  function review(p, lang = p.lang, solarState) {
+    const t = tr(lang),
+      money = (x) => (Number.isFinite(x) ? fmt(x) + ' MRU' : '—');
+    const e = p.evidence?.title === p.title ? p.evidence : null;
+    const lines = [],
+      flags = [];
+    const warn = (fr, ar) => flags.push(t(fr, ar));
+    const line = (fr, ar, value) => lines.push(t(fr, ar) + ' · ' + value);
+    let base, stress;
+    if (p.kind === 'solar') {
+      if (solarState === undefined) solarState = root.StudyUI?.getState?.();
+      if (!solarState?.g || !solarState.sc?.central || !root.PaygEngine) return null;
+      const {
+        g,
+        sc: { central: s },
+      } = solarState;
+      const core = root.PaygEngine.runScenario(g, s);
+      const shock = root.PaygEngine.runScenario(g, {
+        ...s,
+        clients1: Math.round(s.clients1 * 0.8),
+        defaultRate: Math.min(100, s.defaultRate + 3),
+        opexMult: s.opexMult * 1.1,
+      });
+      base = core.npv;
+      stress = shock.npv;
+      line(
+        'Kits en A1 × prix comptant de référence',
+        'عدد الأنظمة في السنة الأولى × السعر النقدي',
+        fmt(s.clients1) + ' × ' + money(s.cashPrice),
+      );
+      line(
+        'Coût du kit hors pose • hypothèse',
+        'تكلفة النظام قبل التركيب المفترضة',
+        money((s.cashPrice * s.costRatio) / 100),
+      );
+      line(
+        'Contribution par contrat sur sa durée',
+        'هامش العقد خلال مدته',
+        money(core.contributionPerClient),
+      );
+      line(
+        'Besoin maximal de financement • 60 mois',
+        'ذروة الحاجة للتمويل خلال 60 شهرًا',
+        money(core.fundingNeed),
+      );
+      line(
+        'Financement du scénario / repère bancaire historique',
+        'تكلفة التمويل المفترضة / مرجع مصرفي سابق',
+        fmt(g.funding_rate) + ' % / 11,12 %',
+      );
+      warn(
+        'Le taux débiteur moyen publié par la BCM en 2025 n’est pas un devis de crédit. Contrôler l’assiette fiscale et les minima éventuels.',
+        'متوسط الإقراض لدى البنك المركزي في 2025 مرجع تاريخي فقط. تحقق من عرض التمويل ووعاء الضريبة وحدودها الدنيا.',
+      );
+      line(
+        'Test • contrats −20 %, impayés +3 points, multiplicateur de charges +10 %',
+        'اختبار تراجع العقود 20٪ وزيادة التعثر 3 نقاط ومعامل التكاليف 10٪',
+        money(stress),
+      );
+    } else {
+      const a = p.params,
+        b = M.plan(p),
+        r = M.projection(p);
+      base = r.npv;
+      line(
+        'Volume en A1 × tarif brut',
+        'حجم السنة الأولى × سعر الوحدة',
+        fmt(a.units) + ' × ' + money(a.price),
+      );
+      line(
+        'Recette nette − coût variable − distribution − sinistres, par unité',
+        'التحصيل بعد الفاقد − التكلفة المتغيرة − التوزيع − التعويض المتوقع للوحدة',
+        [a.price * (1 - b.loss / 100), a.cost, b.distribution, r.expected || 0]
+          .map((v) => fmt(v))
+          .join(' − ') +
+          ' = ' +
+          money(r.margin),
+      );
+      line(
+        'Charges fixes annuelles / investissement avec BFR',
+        'الأعباء الثابتة السنوية / الاستثمار مع رأس المال العامل',
+        money(r.fixed) + ' / ' + money(r.initial),
+      );
+      line(
+        'Seuil d’exploitation en unités / prix minimal en A1',
+        'كمية التعادل التشغيلي / أدنى سعر في السنة الأولى',
+        (r.breakEven === null ? '—' : fmt(r.breakEven)) + ' / ' + money(r.floor),
+      );
+      if (a.price === 0)
+        warn(
+          'Tarif nul. Identifier le payeur et le revenu contractuel. La gratuité du paiement ne justifie pas un abonnement gratuit.',
+          'السعر صفري. حدّد الجهة الدافعة والإيراد التعاقدي. مجانية الدفع لا تعني مجانية الاشتراك.',
+        );
+      if (r.margin <= 0)
+        warn(
+          'Marge non positive. Aucun volume supplémentaire ne couvre les frais fixes à ce tarif.',
+          'هامش الوحدة غير موجب. زيادة المبيعات بهذا السعر لن تغطي التكاليف الثابتة.',
+        );
+      else if (a.units < r.breakEven)
+        warn(
+          'Le volume de départ reste sous le seuil d’exploitation.',
+          'الحجم الأولي أقل من نقطة التعادل التشغيلي.',
+        );
+      if (!b.tax)
+        warn(
+          'Impôt modélisé à zéro. Chiffrer le régime réel applicable avant de conclure.',
+          'الضريبة صفر في النموذج. حدّد النظام الفعلي قبل اعتماد النتيجة.',
+        );
+      else
+        warn(
+          'Le calcul fiscal proportionnel ne vérifie pas les minima sur chiffre d’affaires. Vérifier le régime auprès de la DGI.',
+          'الحساب النسبي لا يفحص الحد الأدنى المرتبط برقم الأعمال. راجع النظام لدى الضرائب.',
+        );
+      if (!b.working)
+        warn(
+          'BFR nul à justifier par les délais clients, fournisseurs et le stock.',
+          'يلزم تبرير رأس المال العامل الصفري بآجال التحصيل والسداد والمخزون.',
+        );
+      if (!b.staff)
+        warn(
+          'Isoler le personnel des frais fixes. Repère de 28,846 MRU/h pour le régime de 40 h du décret 2026-064, hors charges. Éviter les doublons.',
+          'افصل الأجور عن التكاليف الثابتة دون تكرار. مرجع نظام 40 ساعة هو 28.846 أوقية للساعة قبل الأعباء بموجب المرسوم 2026-064.',
+        );
+      if (b.borrowing)
+        line(
+          'Taux d’emprunt / moyenne débitrice BCM publiée en 2025, hors devis',
+          'نسبة القرض / متوسط الإقراض المنشور سنة 2025 للمقارنة فقط',
+          fmt(b.interest) + ' % / 11,12 %',
+        );
+      if (!b.market || !b.share)
+        warn(
+          'Le volume d’activité n’est pas étayé par une taille de marché et une part mesurées.',
+          'الحجم المفترض يحتاج قياس السوق وحصة المشروع.',
+        );
+      if (p.kind === 'takaful') {
+        line(
+          'Fréquence × indemnité • charge attendue par contrat',
+          'الاحتمال × التعويض لكل عقد',
+          fmt(a.frequency) + ' % × ' + money(a.payout) + ' = ' + money(r.expected),
+        );
+        if (!a.frequency || !a.payout)
+          warn(
+            'Sinistres omis. Suspendre toute conclusion sur le fonds.',
+            'تكاليف التعويض مستبعدة. لا تعتمد نتيجة الصندوق.',
+          );
+        warn(
+          'Le solde des participants ne représente pas le bénéfice du gestionnaire. Réserve et risque de base à calibrer séparément.',
+          'رصيد المشتركين يختلف عن ربح المسير. راجع الاحتياطي وخطر عدم التطابق.',
+        );
+      }
+      if (e?.code === 'mobile')
+        line(
+          'Abonnement mensuel implicite, à distinguer de la commission',
+          'الاشتراك الشهري الضمني، يُفصل عن العمولة',
+          money(a.price / 12),
+        );
+      if (e?.code === 'buying')
+        line(
+          'Écart au panier témoin de mai à composition identique uniquement',
+          'الفرق عن سلة مايو بشرط تطابق مكوناتها',
+          money(a.price - 616.5),
+        );
+      if (p.kind !== 'takaful')
+        line(
+          'Volume moyen par jour sur 300 jours hypothétiques',
+          'المتوسط اليومي بافتراض 300 يوم تشغيل',
+          fmt(a.units / 300),
+        );
+      const inflation = Math.max(b.inflation, 7.6);
+      const params = { ...a, units: Math.round(a.units * 0.8) };
+      if (p.kind === 'takaful') params.frequency = Math.min(100, a.frequency * 1.25);
+      stress = M.projection({ ...p, params, plan: { ...b, inflation } }).npv;
+      line(
+        'Test • volume −20 %, hausse annuelle des coûts ≥ 7,6 %' +
+          (p.kind === 'takaful' ? ', fréquence × 1,25' : ''),
+        'اختبار نقص الكمية 20٪ وارتفاع التكاليف سنويًا بما لا يقل عن 7.6٪' +
+          (p.kind === 'takaful' ? ' وتضاعف الاحتمال بمعامل 1.25' : ''),
+        money(stress),
+      );
+      warn(
+        'Le repère INPC des douze mois à novembre 2026 sert au test. Il ne prévoit pas les prix des intrants sur cinq ans.',
+        'مؤشر أسعار المستهلك في الأشهر الـ12 حتى نوفمبر 2026 لا يتنبأ بأسعار المدخلات لخمس سنوات.',
+      );
+    }
+    if (base < 0)
+      warn(
+        'VAN de base négative. Revoir le modèle avant investissement.',
+        'القيمة الحالية الأساسية سالبة. راجع النموذج قبل الاستثمار.',
+      );
+    else if (stress < 0)
+      warn('La VAN devient négative en cas de choc.', 'تتحول القيمة الحالية إلى سالبة في اختبار الضغط.');
+    return { base, stress, lines, flags, action: e?.[lang], refs: e ? [...e.refs, ...e.common] : [] };
+  }
   function result(p, s, question) {
     const t = tr(p.lang);
     if (!s.n) return t('Aucune réponse exploitable', 'لا توجد إجابات صالحة');
@@ -872,15 +1066,42 @@
           ),
       p.notes,
     );
+    const reviewData = review(p);
+    const refs = reviewData?.refs || [];
+    const existing = p.sources
+      .split('\n')
+      .filter(
+        (line) =>
+          !refs.some(([, url]) => line.includes(url)) &&
+          !(refs.length && line.startsWith('Piste documentaire à vérifier, hors chiffrage')) &&
+          !(
+            p.evidence?.code === 'plastic' &&
+            /e-waste|construction waste|10[.]3181|Aucune publication thématique/i.test(line)
+          ),
+      );
     add(
       t('Sources et réserves', 'المصادر والتحفظات'),
-      p.sources,
-      ...reading(p),
+      ...refs.map(([label, href]) => label + ' · ' + href),
+      existing.filter(Boolean).length
+        ? t('Autres références du dossier à contrôler', 'مراجع إضافية من الملف للمراجعة') +
+            '\n' +
+            existing.join('\n')
+        : '',
+      ...reading(p).filter((line) => !refs.some(([, url]) => line.includes(url))),
       t(
         'Les effectifs proviennent uniquement des saisies de cette version du questionnaire.',
         'الأعداد مستمدة فقط من الإدخالات لهذه النسخة من الاستبيان.',
       ),
     );
+    if (reviewData?.refs.length) {
+      const detail = [
+        t('Revue des hypothèses • 29/12/2026', 'مراجعة الفرضيات • 29/12/2026'),
+        ...reviewData.lines,
+        ...reviewData.flags,
+        reviewData.action,
+      ];
+      if (!sc.length) list.at(-1).lines.push(...detail);
+    }
     if (sc.length) list.push(analytical(p).find((s) => s.group === 'monthly'));
     add(
       t('Annexe • Questionnaire et résultats', 'ملحق • الاستبيان والنتائج'),
@@ -934,6 +1155,7 @@
       ];
       if (names.length !== list.length) throw Error('Report structure');
       list.forEach((entry, i) => (entry.key = names[i]));
+      if (reviewData?.refs.length) list.find((s) => s.key === 'risk').review = reviewData;
     }
     return list;
   }
@@ -1781,6 +2003,15 @@
       ...parts.filter((x) => x.group === 'sensitivity'),
       'risk',
       verdict,
+      ...(byKey.risk.review
+        ? [
+            section(t('Contrôle financier • Mauritanie • 29/12/2026', 'فحص مالي • موريتانيا • 29/12/2026'), [
+              ...byKey.risk.review.lines,
+              ...byKey.risk.review.flags,
+              byKey.risk.review.action,
+            ]),
+          ]
+        : []),
       impact,
     );
     chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion', actionPlan);
@@ -2136,7 +2367,7 @@
       dossier: d,
       team: d.team,
       date: new Date().toLocaleDateString('fr-FR'),
-      logoSvg: M.emblem(M.identity(p)),
+      logoSvg: M.emblem(M.identity(p), true),
     };
     if (type === 'word') return new Blob(await root.PaygReport.build(ctx), { type: root.PaygReport.MIME });
     const result = await root.PaygPptx.build(ctx);
@@ -2146,6 +2377,7 @@
   }
   root.ResearchOutput = {
     reading,
+    review,
     academic,
     dossier,
     defense,

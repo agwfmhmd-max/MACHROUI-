@@ -378,6 +378,7 @@
     return {
       units,
       frequency,
+      expected,
       margin,
       initial,
       loan,
@@ -1092,34 +1093,129 @@
       h,
     };
   }
-  function emblem({ sector, h }) {
+  function emblem({ sector, h }, round = false) {
+    // Keep the emblem inside the circular picture frames used by the slide master.
+    // Each mark is built out of the white silhouette, accent and negative space.
+    const marks = {
+      print: [
+        '#008776',
+        '#032e38',
+        '#ffda4c',
+        'M31 33V15H61L69 23V33H63V26L58 21H37V33ZM25 37H75Q85 37 85 47V61Q85 67 78 67H73L69 53H31L27 67H22Q15 67 15 61V47Q15 37 25 37Z',
+        'M34 57H66L74 82H26Z',
+        'M37 63H63L64 67H36ZM34 72H66L67 76H33ZM62 45a3 3 0 1 0 6 0a3 3 0 1 0-6 0M72 45a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+      ],
+      buying: [
+        '#6a288d',
+        '#24133d',
+        '#6bffb2',
+        'M19 49H81L72 80H28ZM14 39Q15 29 29 29L34 33L28 39ZM86 39Q85 29 71 29L66 33L72 39ZM36 34Q50 13 64 34L58 36H42ZM43 18a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21a5 5 0 1 0 10 0a5 5 0 1 0-10 0M69 21a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+        'M11 43H30L42 30H58L70 43H89L86 51H67L55 38H45L33 51H14Z',
+        'M32 56H38L41 73H35ZM47 56H53V73H47ZM62 56H68L65 73H59Z',
+      ],
+      lockers: [
+        '#155397',
+        '#06163e',
+        '#ffc531',
+        'M21 23L42 14L81 21L63 31ZM20 27L39 31V48L20 44ZM43 32L61 35V52L43 49ZM20 48L39 52V69L20 65ZM20 69L61 77V86L20 78ZM65 35L81 25V74L65 85Z',
+        'M43 53L61 56V73L43 70Z',
+        'M30 36H35V41H30ZM47 39H52V44H47ZM30 57H35V62H30ZM47 60H52V65H47Z',
+      ],
+      kitchen: [
+        '#ae3440',
+        '#420625',
+        '#ffbe39',
+        'M28 54C6 50 12 20 32 27Q27 33 33 44C29 6 72 6 68 38Q72 34 71 27C90 25 94 52 72 55L28 72Z',
+        'M28 76Q52 62 72 60V82Q51 74 28 83Z',
+        '',
+      ],
+      parking: [
+        '#24427b',
+        '#101534',
+        '#ffd039',
+        'M19 25H25V76H75V25H81V82H19ZM30 44V35L37 22H63L70 35V44H64V41H36V44ZM30 72V65L36 55H64L70 65V72Z',
+        'M29 46H71V50H29ZM12 76H88V81H12ZM46 73V63H40L50 53L60 63H54V73Z',
+        'M37 32L40 26H60L63 32ZM35 35H41V38H35ZM59 35H65V38H59Z',
+      ],
+      power: [
+        '#00716c',
+        '#031f33',
+        '#ffcf30',
+        'M18 37H76Q83 37 83 45V66L70 79H18Q13 79 13 73V43Q13 37 18 37ZM23 33L29 23H47L53 33H46L43 29H33L30 33Z',
+        'M54 34A12 12 0 1 1 76 34ZM62 16V9H67V16ZM77 21L82 16L85 20L80 25ZM49 20L45 15L49 12L53 17ZM22 49H29V59H22ZM32 49H39V59H32ZM42 49H49V59H42Z',
+        'M70 41L54 60H63L59 74L77 53H68ZM22 65H31V69H22ZM36 65H45V69H36Z',
+      ],
+      carts: [
+        '#692689',
+        '#1a123e',
+        '#66edf4',
+        'M14 43L32 19H87L69 43ZM23 46H28V60H66V46H71V60H82L73 73H51A14 14 0 0 0 24 73H17V60H23ZM29 76a9 9 0 1 0 18 0a9 9 0 1 0-18 0M61 73H66V81H61Z',
+        'M26 38L37 24H76L65 38ZM33 53a6 6 0 1 0 12 0a6 6 0 1 0-12 0M57 57Q48 58 48 48Q58 48 57 57ZM58 55Q57 46 65 46Q65 55 58 55Z',
+        'M43 22H46L33 40H30ZM59 22H62L49 40H46ZM29 29H75V32H29ZM34 76a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+      ],
+      roofs: [
+        '#14608b',
+        '#021733',
+        '#ffcb34',
+        'M10 62L34 39L65 63H88V73H62L35 52L17 70ZM30 63H36V69H30ZM39 63H45V69H39ZM30 72H36V78H30ZM39 72H45V78H39Z',
+        'M40 38H66L88 59H67ZM58 25a9 9 0 1 0 18 0a9 9 0 1 0-18 0M25 32L38 17V25L47 31L53 23L56 27L48 37L34 28V34Z',
+        '',
+      ],
+      usage: [
+        '#047866',
+        '#002c31',
+        '#ffd232',
+        'M13 62A37 37 0 0 1 49 19V33Q24 36 27 58ZM43 61Q41 55 49 50L78 30L56 65A8 8 0 0 1 43 61ZM34 75H66V80H34Z',
+        'M52 19Q65 19 74 27L61 36L52 33ZM81 34Q89 47 87 62L73 58L72 48Z',
+        'M16 39L30 44L29 47L15 42ZM28 22L37 35L34 37L25 24Z',
+      ],
+      fishing: [
+        '#094da4',
+        '#051335',
+        '#45eada',
+        'M32 52Q52 18 87 37Q62 65 32 52ZM31 47L13 33Q23 49 17 63ZM44 34Q55 21 68 26Q56 27 44 34Z',
+        'M17 69C39 39 61 78 84 51C66 87 41 50 17 69ZM25 77C44 59 54 83 72 72C52 92 46 71 25 77Z',
+        'M65 28Q51 42 66 56L70 56Q56 42 69 28ZM70 39a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+      ],
+      climate: [
+        '#008363',
+        '#05313a',
+        '#8afa88',
+        'M29 39C11 39 15 16 33 21C40 6 60 9 65 22C82 17 88 39 71 39ZM48 78Q20 77 19 55Q44 55 48 78ZM26 85Q50 74 74 85Z',
+        'M51 78Q47 51 82 51Q78 77 51 78ZM32 42Q33 56 26 53Q21 51 32 42ZM48 42Q49 59 41 56Q35 53 48 42ZM64 42Q65 53 58 51Q54 49 64 42Z',
+        'M49 79L72 58L54 80ZM45 80L30 64L49 78Z',
+      ],
+      carbon: [
+        '#632c70',
+        '#22132c',
+        '#ffbc36',
+        'M17 32L48 14V24L26 37V63L48 76V86L17 68ZM52 14L83 32L74 37L52 24ZM83 36V68L52 86V76L74 63V41ZM36 62h5v5h-5ZM45 67h4v4h-4ZM53 63h5v5h-5ZM62 58h4v4h-4Z',
+        'M35 55Q21 34 67 29Q72 58 41 58L59 38Z',
+        '',
+      ],
+      wool: [
+        '#ad3e56',
+        '#430d2f',
+        '#ffcc5c',
+        'M20 58C5 45 19 31 30 32Q16 25 38 18C55 13 66 33 56 45C44 59 28 43 38 35C47 28 53 40 45 41Q45 37 41 40C42 48 53 44 53 36C52 20 21 27 23 47Q24 55 34 59V69Q25 68 20 58ZM39 60L54 51L64 33L84 43L59 57L39 50ZM39 68L59 77L83 63V71L59 85L39 76Z',
+        'M39 54L59 62L84 47V58L59 72L39 63Z',
+        '',
+      ],
+      shells: [
+        '#145e94',
+        '#061a49',
+        '#ffca4d',
+        'M38 62L13 43Q11 30 22 30ZM41 59L24 26Q26 15 36 19ZM44 55L39 16Q48 7 55 16L50 49ZM54 48L59 19Q70 15 72 27L62 44ZM67 42L76 30Q86 33 84 40ZM34 64L67 48L86 55V71L53 86L34 78Z',
+        'M34 64L67 48L86 55L53 71Z',
+        'M57 73L67 68V75L57 80ZM71 66L81 61V68L71 73Z',
+      ],
+    };
+    if (Object.hasOwn(marks, sector)) {
+      const [start, end, accent, light, highlight, cut] = marks[sector];
+      const key = 'badge' + (h >>> 0);
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><defs><linearGradient id="${key}" x1="0%" y1="0%" x2="${55 + (h % 44)}%" y2="100%"><stop stop-color="${start}"/><stop offset="1" stop-color="${end}"/></linearGradient></defs><circle cx="50" cy="50" r="49.5" fill="url(#${key})"/><g transform="translate(5 5) scale(.9)"><path fill="white" d="${light}"/><path fill="${accent}" d="${highlight}"/>${cut ? '<path fill="' + end + '" d="' + cut + '"/>' : ''}</g></svg>`;
+    }
     const motifs = {
-      print:
-        '<path d="M32 34V17H68V34M30 67H18V35H82V67H70M32 54H68V83H32Z"/><path stroke="ACC" d="M44 66H56M69 45H70"/>',
-      buying:
-        '<path d="M18 40H82L73 75H27ZM39 52V64M61 52V64"/><path stroke="ACC" d="M30 40 45 20M70 40 55 20"/>',
-      lockers:
-        '<path d="M23 18H77V82H23ZM50 18V82M23 50H77"/><path stroke="ACC" d="M39 33V37M61 33V37M39 64V68M61 64V68"/>',
-      kitchen:
-        '<path d="M32 68V55C6 52 15 21 35 27Q50 6 65 27C85 21 94 52 68 55V68Z"/><path stroke="ACC" d="M32 79H68M50 66V48"/>',
-      parking:
-        '<path d="M35 73V24H53C79 24 79 54 53 54H35"/><path stroke="ACC" d="M23 83H77M63 71 72 62 81 71"/>',
-      power: '<path d="M23 33H76V72H23ZM33 72V79M65 72V79"/><path stroke="ACC" d="M55 18 39 52H60L47 79"/>',
-      carts:
-        '<path d="M17 30H83L72 17H28ZM28 30V66H73V30M28 47H73"/><path stroke="ACC" d="M42 17 38 30M58 17 62 30"/><circle cx="36" cy="76" r="5"/><circle cx="65" cy="76" r="5"/>',
-      roofs:
-        '<path d="M17 57 50 37 83 57M29 58V80H71V58"/><path stroke="ACC" d="M22 23 39 34 56 17M44 17H56V29"/>',
-      usage:
-        '<path d="M22 68A32 32 0 1 1 78 68ZM50 27V35M26 42 32 46M74 42 68 46"/><path stroke="ACC" d="M50 59 65 38M38 79H62"/>',
-      fishing:
-        '<path d="M16 35 35 47Q58 20 84 48 58 76 35 49L16 62Z"/><path stroke="ACC" d="M68 46H69M29 76Q39 70 50 76T71 76"/>',
-      climate:
-        '<path d="M23 46C6 27 33 17 40 27 51 6 77 22 75 32Q88 34 82 46ZM50 81V57M48 74Q29 75 28 57 46 57 48 74Z"/><path stroke="ACC" d="M52 77Q52 57 73 58 70 77 52 77Z"/>',
-      carbon:
-        '<path d="M50 15 80 33V67L50 85 20 67V33ZM34 66Q21 43 65 30 78 64 34 66Z"/><path stroke="ACC" d="M36 64 56 43"/>',
-      wool: '<path d="M23 60Q7 38 31 33 33 11 53 22 73 15 74 37 96 52 73 66 51 76 23 60Z"/><path stroke="ACC" d="M28 74 50 81 74 74M36 50Q50 30 62 50"/>',
-      shells:
-        '<path d="M40 78 16 41Q16 26 32 26 41 12 50 22 59 12 68 26 84 26 84 41L60 78Z"/><path stroke="ACC" d="M50 26V75M32 31 46 75M68 31 54 75"/>',
       takaful:
         '<path d="M50 17 78 28V49Q78 68 50 84 22 68 22 49V28Z"/><path stroke="ACC" d="m35 48 10 11 21-22"/>',
       mobile:
@@ -1174,7 +1270,7 @@
       360;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="' +
-      (20 + (h % 26)) +
+      (round ? 48 : 20 + (h % 26)) +
       '" fill="hsl(' +
       hue +
       ',69%,26%)"/><g fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' +
