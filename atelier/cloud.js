@@ -20,7 +20,7 @@
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
       body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(50000),
+      signal: AbortSignal.timeout(endpoint === 'assistant' ? 59000 : 50000),
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));

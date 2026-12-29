@@ -38,6 +38,25 @@ function fixture(schema) {
   return schema.type === 'string' ? schema.enum?.[0] || 'exemple' : Math.max(1, schema.minimum);
 }
 async function ai() {
+  const sim = M.create('custom', 'fr', brief);
+  sim.plan = { staff: 15, marketing: 10, systems: 8 };
+  assert(O.costWarnings(sim, 'fr')[0].includes('15 MRU'));
+  assert(O.costWarnings(sim, 'ar')[0].includes('الأوقية'));
+  assert.equal(O.costWarnings({ ...sim, plan: { staff: 300000 } }).length, 0);
+  const backup = await R.expand(['contexte'], { keywords: 'plastic waste recycling' }, async (url) => {
+    if (url.includes('crossref')) throw Error('unavailable');
+    if (!url.startsWith('https://api.datacite.org/')) return Response.json({});
+    return Response.json({
+      data: ['Plastic waste collection', 'Arctic ice', 'Plastic waste collection'].map((title, i) => ({
+        id: '10.1234/data' + i,
+        attributes: { titles: [{ title }], publicationYear: 2024 },
+      })),
+    });
+  });
+  assert.deepEqual(backup, ['contexte', 'Plastic waste collection · 2024 · https://doi.org/10.1234/data0']);
+  const local = { ...sim, title: 'تدوير البلاستيك في نواكشوط' };
+  assert(JSON.stringify(O.sections(local)).includes('10.4000/books.pufr.7311'));
+  assert(!JSON.stringify(O.sections(sim)).includes('10.4000/books.pufr.7311'));
   const original = global.fetch;
   const answer = {
     objective: 'Objectif',
@@ -54,7 +73,9 @@ async function ai() {
   global.fetch = async (url, options) => {
     if (url.startsWith('https://api.crossref.org')) {
       searches++;
-      return Response.json({ message: { items: [{ DOI: '10.1234/test', title: ['Référence de test'] }] } });
+      return Response.json({
+        message: { items: [{ DOI: '10.1234/test', title: ['Recyclage des plastiques en Mauritanie'] }] },
+      });
     }
     if (url.startsWith('https://api.worldbank.org')) {
       searches++;

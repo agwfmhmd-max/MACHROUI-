@@ -151,6 +151,10 @@
       : ar
         ? 'لم تُسترجع مراجع آلية. يلزم التحقق من المصادر.'
         : 'Aucune référence récupérée. Recherche à compléter.';
+    if (draft.references.length && !draft.references.some((x) => x.includes('https://doi.org/')))
+      p.sources += ar
+        ? '\nلم يُعثر على مرجع متخصص. المؤشر الوطني للسياق العام فقط.'
+        : '\nAucune publication thématique récupérée. Indicateur national de contexte uniquement.';
     p.research = { market: d.market, impact: d.impact, rationale: d.rationale };
     if (kind !== 'solar') {
       p.strategy = {

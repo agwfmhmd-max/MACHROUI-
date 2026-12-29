@@ -649,8 +649,8 @@
   }
   const consentText = () =>
     t(
-      'Le titre ou des mots-clés servent à interroger Crossref et des indicateurs de la Banque mondiale. Seuls le sujet, les trois précisions et les références sont transmis au modèle. Évitez toute donnée personnelle. Les chiffres proposés sont des hypothèses à valider.',
-      'يُستخدم العنوان أو كلمات مفتاحية للبحث في Crossref ومؤشرات البنك الدولي. يتلقى النموذج الموضوع والتفاصيل الثلاثة والمراجع فقط. تجنب أي معلومات شخصية. الأرقام المقترحة فرضيات تحتاج للتحقق.',
+      'Le titre ou des mots-clés servent à interroger Crossref et les indicateurs de la Banque mondiale. En complément, des mots-clés thématiques en anglais permettent une recherche sur Crossref, DataCite, OpenAlex et Europe PMC. Seuls le sujet, les trois précisions et les références sont transmis au modèle. Évitez toute donnée personnelle. Les chiffres proposés sont des hypothèses à valider.',
+      'يُستخدم العنوان أو كلمات مفتاحية للبحث في Crossref ومؤشرات البنك الدولي. عند الحاجة، يجري بحث إضافي بكلمات موضوعية بالإنجليزية في Crossref وDataCite وOpenAlex وEurope PMC. يتلقى النموذج الموضوع والتفاصيل الثلاثة والمراجع فقط. تجنب أي معلومات شخصية. الأرقام المقترحة فرضيات تحتاج للتحقق.',
     );
   function assistant() {
     return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Un titre suffit. Le public, le service et la problématique sont facultatifs. Le dossier généré sera enregistré séparément.', 'يكفي عنوان الفكرة. الفئة والخدمة والإشكالية اختيارية. تحفظ المسودة في نسخة مستقلة قابلة للتعديل.')}</p>
@@ -804,7 +804,10 @@
     return (
       '<div class="projects">' +
       stats.map(([key, v]) => '<div class="kpi">' + key + '<b dir="ltr">' + esc(v) + '</b></div>').join('') +
-      '</div>'
+      '</div>' +
+      O.costWarnings(p, locale())
+        .map((x) => '<p class="warn" role="status">' + esc(x) + '</p>')
+        .join('')
     );
   }
   function planView(p) {

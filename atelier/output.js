@@ -344,6 +344,33 @@
       t('Besoin de financement couvert et documenté', 'تغطية التمويل وتوثيقه'),
     ];
   }
+  function costWarnings(p, lang = p.lang) {
+    const t = tr(lang),
+      b = M.plan(p),
+      names = planNames(lang);
+    const suspicious = ['staff', 'marketing', 'systems'].filter((k) => b[k] > 0 && b[k] <= 100);
+    const warnings = [];
+    if (suspicious.length)
+      warnings.push(
+        t(
+          'Montants annuels à vérifier en MRU, sans pourcentage ni facteur mille — ',
+          'راجع المبالغ السنوية بالأوقية الكاملة، دون النسب أو الآلاف — ',
+        ) + suspicious.map((k) => names[k] + ' (' + fmt(b[k]) + ' MRU)').join(' · '),
+      );
+    const demand = Math.round((b.market * b.share) / 100);
+    if (b.market && Math.abs(demand - p.params.units) > Math.max(1, demand * 0.1))
+      warnings.push(
+        t(
+          'Écart de volume à justifier entre le marché × adoption et les clients de première année',
+          'راجع الفرق بين عدد العملاء المتوقع من السوق ومعدل التبني وعدد عملاء السنة الأولى',
+        ) +
+          ' · ' +
+          fmt(demand) +
+          ' / ' +
+          fmt(p.params.units),
+      );
+    return warnings;
+  }
   function analytical(p, lang = p.lang) {
     const t = tr(lang),
       b = M.plan(p),
@@ -393,6 +420,7 @@
           ' · ' +
           score +
           ' / 5',
+        ...costWarnings(p, lang),
         ...live.map(
           (x, i) => (p.checks?.[i] ? t('Validé', 'مؤكد') : t('À vérifier', 'للمراجعة')) + ' — ' + x,
         ),
@@ -562,6 +590,48 @@
       'monthly',
     );
     return output;
+  }
+
+  // Suggested reading is separate from retrieved metadata, respondent data and the author's own references.
+  function reading(p) {
+    const t = tr(p.lang);
+    const suggestions = [];
+    function add(label, link) {
+      if (!p.sources.includes(link))
+        suggestions.push(
+          t('Lecture complémentaire à vérifier', 'قراءة إضافية للمراجعة') + ' · ' + label + ' · ' + link,
+        );
+    }
+    if (p.kind === 'takaful')
+      add(
+        t(
+          'Assurance indicielle et risque de base au nord du Kenya, Food Policy',
+          'التأمين المؤشري ومخاطر الأساس في شمال كينيا، Food Policy',
+        ),
+        'https://doi.org/10.1016/j.foodpol.2018.01.002',
+      );
+    if (p.kind === 'mobile')
+      add(
+        t(
+          'Banque mondiale, Global Findex 2025, Mauritanie, fréquence des paiements numériques en magasin',
+          'البنك الدولي، Global Findex 2025، موريتانيا، تواتر الدفع الرقمي في المتاجر',
+        ),
+        'https://microdata.worldbank.org/catalog/7943/variable/V91',
+      );
+    if (
+      p.kind === 'custom' &&
+      /plastiqu|plastic|بلاستيك/iu.test(p.title) &&
+      /recycl|déchet|waste|تدوير|نفايات|مخلفات/iu.test(p.title) &&
+      /nouakchott|نواكشوط/iu.test(p.title)
+    )
+      add(
+        t(
+          'La filière locale du recyclage du plastique à Nouakchott, Sociétés urbaines et déchets',
+          'قطاع إعادة تدوير البلاستيك في نواكشوط، Sociétés urbaines et déchets',
+        ),
+        'https://doi.org/10.4000/books.pufr.7311',
+      );
+    return suggestions;
   }
 
   function sections(p, solar, team = []) {
@@ -772,6 +842,7 @@
           'Aucune référence fournie. Ajouter auteur, titre, date et lien avant la soutenance.',
           'لم تضف مراجع بعد. أضف المؤلف والعنوان والتاريخ والرابط قبل المناقشة.',
         ),
+      ...reading(p),
       t(
         'Les effectifs proviennent uniquement des saisies de cette version du questionnaire.',
         'الأعداد مستمدة فقط من الإدخالات لهذه النسخة من الاستبيان.',
@@ -1450,6 +1521,7 @@
     defense,
     strategy,
     planNames,
+    costWarnings,
     analytical,
     checks,
     sections,
