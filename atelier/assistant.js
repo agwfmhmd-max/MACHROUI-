@@ -133,9 +133,9 @@
     if (previous) {
       base.name = previous.name;
       base.sample = previous.sample;
-      if(previous.idea){
-        base.idea=structuredClone(previous.idea);
-        if(previous.cover)base.cover=structuredClone(previous.cover);
+      if (previous.idea) {
+        base.idea = structuredClone(previous.idea);
+        if (previous.cover) base.cover = structuredClone(previous.cover);
       }
     }
     const p = parse(JSON.stringify(draft), base);
@@ -155,7 +155,11 @@
       : ar
         ? 'لم تُسترجع مراجع آلية. يلزم التحقق من المصادر.'
         : 'Aucune référence récupérée. Recherche à compléter.';
-    if (draft.references.length && !draft.references.some((x) => x.includes('https://doi.org/')))
+    if (
+      draft.references.length &&
+      !draft.references.some((x) => x.startsWith('Mauritanie / méthode')) &&
+      !draft.references.some((x) => x.includes('https://doi.org/'))
+    )
       p.sources += ar
         ? '\nلم يُعثر على مرجع متخصص. المؤشر الوطني للسياق العام فقط.'
         : '\nAucune publication thématique récupérée. Indicateur national de contexte uniquement.';
@@ -166,16 +170,29 @@
         ...Object.fromEntries(Object.entries(d.scores).map(([k, v]) => [k, String(v)])),
       };
       p.params = Object.fromEntries(Object.keys(p.params).map((k) => [k, d.params[k]]));
-      p.plan = d.plan;
+      // AI values are a separate scenario, never a tax determination.
+      p.plan = { ...d.plan, tax: 0 };
+      if (kind === 'takaful' && (!(p.params.frequency > 0) || !(p.params.payout > 0))) {
+        if (!previous?.params?.frequency || !previous.params.payout) throw Error('insurance');
+        p.params.frequency = previous.params.frequency;
+        p.params.payout = previous.params.payout;
+        p.notes = (
+          (ar
+            ? 'الاحتمال والتعويض من الملف الأصلي لغيابهما عن مقترح المساعد. يلزم تحقق اكتواري.'
+            : 'Fréquence et indemnité reprises du dossier initial car absentes de la proposition IA. Calibration actuarielle requise.') +
+          '\n' +
+          p.notes
+        ).slice(0, 3000);
+      }
       if (kind === 'custom')
         p.workflow = { model: d.model, unit: d.unit, start: d.start, control: d.control, finish: d.finish };
     }
-    if(previous?.idea){
-      if(previous.workflow)p.workflow=structuredClone(previous.workflow);
-      if(previous.cover&&previous.pilot)p.pilot=structuredClone(previous.pilot);
-      if(previous.sources&&!p.sources.includes(previous.sources)){
-        const combined=previous.sources+'\n'+p.sources;
-        if(combined.length<=3000)p.sources=combined;
+    if (previous?.idea) {
+      if (previous.workflow) p.workflow = structuredClone(previous.workflow);
+      if (previous.cover && previous.pilot) p.pilot = structuredClone(previous.pilot);
+      if (previous.sources && !p.sources.includes(previous.sources)) {
+        const combined = previous.sources + '\n' + p.sources;
+        if (combined.length <= 3000) p.sources = combined;
       }
     }
     if (!root.ResearchModel.valid(p)) throw Error('format');

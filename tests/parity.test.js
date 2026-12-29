@@ -138,20 +138,29 @@ async function ai() {
   assert.equal(Object.keys(p.strategy).length, 31);
   assert.equal(p.plan.term, 1);
   assert(M.valid(p));
-  const catalog=require('../server/ideas');
-  for(const {study} of catalog.missing([],[])){
-    const profile=catalog.profile(study.title);
-    assert.deepEqual(profile,catalog.profile(study.idea.arTitle));
+  const catalog = require('../server/ideas');
+  for (const { study } of catalog.missing([], [])) {
+    const profile = catalog.profile(study.title);
+    assert.deepEqual(profile, catalog.profile(study.idea.arTitle));
     assert(profile.term && profile.measure);
   }
-  const sea=catalog.missing([],[]).find(r=>r.id==='idea-fishing').study;
-  const urls=[];
-  await R.search(sea,async url=>{urls.push(decodeURIComponent(url));return Response.json({});});
-  assert(urls.some(u=>u.includes('fisheries')));
-  assert(!urls.some(u=>u.includes('livestock')));
-  const v=await ResearchAI.dossier(sea,sea);
-  assert.deepEqual(v.cover,sea.cover);
-  assert.equal(v.idea.arName,sea.idea.arName);
+  const sea = catalog.missing([], []).find((r) => r.id === 'idea-fishing').study;
+  const urls = [];
+  await R.search(sea, async (url) => {
+    urls.push(decodeURIComponent(url));
+    return Response.json({});
+  });
+  assert(urls.some((u) => u.includes('fisheries')));
+  assert(!urls.some((u) => u.includes('livestock')));
+  answer.study.params.frequency = 0;
+  answer.study.params.payout = 0;
+  const v = await ResearchAI.dossier(sea, sea);
+  assert.equal(v.params.frequency, sea.params.frequency);
+  assert.equal(v.params.payout, sea.params.payout);
+  assert.deepEqual(v.cover, sea.cover);
+  assert(v.params.frequency > 0 && v.params.payout > 0);
+  assert.equal(v.plan.tax, 0);
+  assert.equal(v.idea.arName, sea.idea.arName);
   assert(M.valid(v));
   answer.study.plan.tax = 101;
   assert(!R.validate(answer.study));
@@ -177,4 +186,42 @@ for (const model of ['service', 'production', 'delivery', 'subscription']) {
       c.items.some((x) => x.lines.some((l) => l.includes('Déposer'))),
     ),
   );
+}
+
+{
+  const facts = require('../server/evidence');
+  const group = [
+    ...Object.keys(M.presets).map((k) => M.create(k, 'fr')),
+    M.create('custom', 'fr', brief),
+    ...require('../server/ideas')
+      .missing([], [])
+      .map((r) => r.study),
+  ];
+  const refs = group.map(facts.evidence);
+  assert.equal(new Set(refs.map((r) => r.code)).size, 18);
+  for (const p of group) {
+    const sheet = facts.evidence(p);
+    assert.equal(sheet.refs.length, 2);
+    assert(
+      [...sheet.refs, ...sheet.common].every(([name, url]) => name && new URL(url).protocol === 'https:'),
+    );
+    const clean = facts.curate(p, ['Out of scope · https://doi.org/10.1234/wrong']);
+    assert.equal(clean.length, 2);
+    assert.deepEqual(facts.curate(p, clean), clean);
+  }
+  const cases = {
+    print: 'Self-service restaurant kiosks',
+    carbon: 'Activated charcoal for poison filtration',
+    mobile: 'Mobile internet in West Africa',
+    plastic: 'Construction waste recycling',
+  };
+  for (const [code, title] of Object.entries(cases)) {
+    const study = group.find((p) => facts.codeFor(p) === code);
+    assert(
+      !facts
+        .curate(study, [title + ' · https://doi.org/10.1234/test'])
+        .join('')
+        .includes('10.1234/test'),
+    );
+  }
 }

@@ -181,6 +181,11 @@ async function projects(user, auth, body, { call = rest(auth), keyFor = privateK
     await write(rows, false, structural);
   }
   const result = { storage: 'supabase', rows: active() };
+  // Only the studies already authorized above receive local reference material.
+  const { evidence } = require('./evidence');
+  result.evidence = Object.fromEntries(
+    result.rows.map((r) => [r.id, evidence(r.study)]).filter(([, v]) => v),
+  );
   result.forms = forms.filter((f) => result.rows.some((r) => r.id === f.project_id));
   if (admin) {
     result.assignments = roster.map((u) => ({
