@@ -24,6 +24,19 @@
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
+      if (response.status === 401 && result.error === 'revoked') {
+        // Another tab may have signed in while the original request was in flight.
+        const latest = (await client.auth.getSession()).data.session;
+        if (
+          retry &&
+          latest?.access_token &&
+          latest.access_token !== session.access_token &&
+          latest.user?.email?.toLowerCase() === session.user.email.toLowerCase()
+        ) {
+          return request(endpoint, data, session.user.email, false);
+        }
+        throw Object.assign(Error('revoked'), { status: 401, reason: 'revoked' });
+      }
       // Retry only a rejected identity check. The server has not processed the body at this point.
       if (retry && response.status === 401 && result.error === 'auth' && client.auth.refreshSession) {
         const email = session.user.email;
@@ -156,13 +169,15 @@
       } catch (e) {
         if (!closed)
           notify(
-            e.status === 413
-              ? 'large'
-              : e.message === 'tab'
-                ? 'tab'
-                : [401, 403].includes(e.status)
-                  ? 'auth'
-                  : 'error',
+            e.reason === 'revoked'
+              ? 'revoked'
+              : e.status === 413
+                ? 'large'
+                : e.message === 'tab'
+                  ? 'tab'
+                  : [401, 403].includes(e.status)
+                    ? 'auth'
+                    : 'error',
           );
       } finally {
         running = false;

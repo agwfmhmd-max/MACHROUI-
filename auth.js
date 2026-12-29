@@ -134,6 +134,11 @@
     lock();
   }
 
+  function expired() {
+    lock();
+    setError(AR() ? 'انتهت جلسة هذا الجهاز. سجّل الدخول مجددًا لمتابعة المزامنة. المسودات المحلية محفوظة.' : 'Session terminée sur cet appareil. Reconnectez-vous pour synchroniser les brouillons conservés sur cet appareil.');
+  }
+
   async function restore() {
     const c = getClient();
     if (!c) return;
@@ -141,7 +146,14 @@
       const { data } = await c.auth.getSession();
       const s = data && data.session;
       const u = s && s.user ? byEmail(s.user.email) : null;
-      if (u) unlock(u);
+      if (u) {
+        // A locally cached profile can outlive a revoked session. Keep offline mode on network failure.
+        const result = await c.auth.getUser();
+        if (result.error?.code === 'session_not_found') { expired(); return; }
+        if (result.error && [401, 403].includes(result.error.status)) { expired(); return; }
+        if (result.data?.user && result.data.user.id !== s.user.id) { lock(); return; }
+        unlock(u);
+      }
       else if (s) { await c.auth.signOut(); } // session valide mais compte non reconnu : on redemande la connexion
     } catch (e) {
       console.error('[auth-restore]', e);
@@ -168,5 +180,5 @@
     if (!current) setTimeout(() => { const s = $('lgUser'); if (s && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.PaygAuth = { reconnect: lock, logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };
+  window.PaygAuth = { expired: expired, reconnect: lock, logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };
 })();

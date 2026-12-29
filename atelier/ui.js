@@ -45,6 +45,13 @@
     state = 'pending';
   const C = window.MachrouiCloud;
   function status(value) {
+    if (value === 'revoked') {
+      if (!dirty && window.PaygAuth?.expired) {
+        window.PaygAuth.expired();
+        return;
+      }
+      value = 'auth';
+    }
     state = value;
     const panel = $('cloudState');
     if (!panel) return;
@@ -808,6 +815,10 @@
         if (token === job) commit(candidate, true, 'questions');
       } catch (error) {
         if (token === job) {
+          if (error.reason === 'revoked') {
+            status('revoked');
+            if (!db) return;
+          }
           const msg = local
             ? t(
                 'Modèle local non disponible. Utilisez le bouton de génération en ligne.',

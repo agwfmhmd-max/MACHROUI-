@@ -13,6 +13,7 @@ module.exports = async (req, res) => {
     const saved = await store(id, req.headers.authorization, rows);
     return res.status(200).json({ rows: saved, storage: 'supabase' });
   } catch (e) {
+    if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
     const code = [400, 401, 403, 409, 413].includes(e.code) ? e.code : 503;
     console.warn('MACHROUI database', code, e.name);
     return res.status(code).json({ error: code === 409 ? 'conflict' : 'storage' });

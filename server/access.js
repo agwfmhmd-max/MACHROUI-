@@ -14,6 +14,9 @@ async function supervisor(req) {
       res.status,
       /^[a-z_]{1,45}$/.test(error_code || '') ? error_code : 'unavailable',
     );
+    if ([401, 403].includes(res.status) && error_code === 'session_not_found') {
+      throw Object.assign(new Error('revoked'), { code: 401 });
+    }
     if (res.status === 401 || res.status === 403) return null;
     throw Object.assign(new Error('identity unavailable'), { code: 503 });
   }

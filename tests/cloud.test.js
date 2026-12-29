@@ -106,6 +106,27 @@ async function verify() {
   global.fetch = async () => Response.json({ error: 'auth' }, { status: 401 });
   await assert.rejects(C.request('studies', null, 'test@example.invalid'), { status: 401 });
   assert.equal(refreshed, 2);
+  global.fetch = async () => Response.json({ error: 'revoked' }, { status: 401 });
+  await assert.rejects(C.request('studies', null, 'test@example.invalid'), { status: 401, reason: 'revoked' });
+  assert.equal(refreshed, 2);
+  global.fetch = async () => Response.json({ error_code: 'session_not_found' }, { status: 403 });
+  for (const endpoint of ['studies', 'assistant']) {
+    let result;
+    await require('../api/' + endpoint + '.js')(
+      { method: 'POST', headers: { authorization: 'Bearer unit-test' } },
+      {
+        setHeader() {},
+        status(code) {
+          assert.equal(code, 401);
+          return this;
+        },
+        json(value) {
+          result = value;
+        },
+      },
+    );
+    assert.equal(result.error, 'revoked');
+  }
   global.fetch = old;
   for (const endpoint of ['studies', 'assistant']) {
     let status;

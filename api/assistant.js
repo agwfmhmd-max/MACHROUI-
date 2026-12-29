@@ -16,6 +16,7 @@ module.exports = async (req, res) => {
     requests.set(id, [...recent, now]);
     return res.status(200).json({ draft: await generate(brief) });
   } catch (e) {
+    if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
     const code = /^gateway-\d+$/.test(e.message)
       ? e.message
       : ['configuration', 'format'].includes(e.message)
