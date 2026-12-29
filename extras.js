@@ -5,7 +5,13 @@
   const E = window.PaygEngine, $ = (id) => document.getElementById(id);
   const AR = () => typeof currentLang !== 'undefined' && currentLang === 'ar';
   const L = (fr, ar) => (AR() ? ar : fr);
-  const nf = (x, d) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('fr-FR', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }));
+  const formats = new Map();
+  const nf = (x,d=0) => {
+    if(x==null||!isFinite(x))return '—';
+    const decimals=d||0;
+    if(!formats.has(decimals))formats.set(decimals,new Intl.NumberFormat('fr-FR',{minimumFractionDigits:decimals, maximumFractionDigits:decimals}));
+    return formats.get(decimals).format(x);
+  };
   const mru = (x) => (x == null || !isFinite(x) ? '—' : nf(Math.round(x)) + ' MRU');
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

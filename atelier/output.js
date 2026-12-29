@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const M = root.ResearchModel;
-  const fmt = (v) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(v);
+  const fmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format;
   const tr = (lang) => (fr, ar) => (lang === 'ar' ? ar : fr);
   function result(p, s, question) {
     const t = tr(p.lang);
@@ -50,7 +50,7 @@
   }
   function strategy(p, lang = p.lang) {
     const t = tr(lang),
-      ins = p.kind === 'takaful',
+      ins = p.kind === 'takaful' && !p.cover,
       pay = p.kind === 'mobile';
     const topic = (a, b, c) => (ins ? a : pay ? b : c);
     const pest = topic(
@@ -602,7 +602,7 @@
           t('Lecture complémentaire à vérifier', 'قراءة إضافية للمراجعة') + ' · ' + label + ' · ' + link,
         );
     }
-    if (p.kind === 'takaful')
+    if (p.kind === 'takaful' && !p.cover)
       add(
         t(
           'Assurance indicielle et risque de base au nord du Kenya, Food Policy',
@@ -2099,7 +2099,8 @@
   }
   async function academic(p, parts, type) {
     const d = dossier(p, parts, type === 'defense');
-    if (!root.PAYG_ASSETS)
+    await root.prepareDocuments?.();
+    if (!root.PAYG_ASSETS && !root.MachrouiInstitution)
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = 'assets.js';

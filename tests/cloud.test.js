@@ -55,6 +55,35 @@ async function verify() {
       },
     }),
   };
+  {
+    let current=C.prepare({items:[M.create('solar','fr')],active:0});
+    let server={id:'preset-solar-fr',rev:1,study:current.items[0]};
+    const requests=[];
+    global.fetch=async(url,options)=>{
+      requests.push(options.method);
+      if(options.method==='POST'){
+        const sent=JSON.parse(options.body).changes[0];
+        if(sent.rev!==server.rev)return Response.json({error:'conflict'},{status:409});
+        server={...sent,rev:sent.rev+1};
+      }
+      return Response.json({rows:[server]});
+    };
+    const sync=C.connect('test@example.invalid',()=>current,next=>{current=next;return true},()=>{});
+    await sync.refresh();
+    current.items[0].sample=175;
+    current.sync=C.change(current,0,false);
+    await sync.refresh();
+    assert.deepEqual(requests,['GET','POST']);
+    assert.equal(server.study.sample,175);
+    current.items[0].sample=185;
+    current.sync=C.change(current,0,false);
+    server={...server,rev:3,study:structuredClone(current.items[0])};
+    await sync.refresh();
+    assert.deepEqual(requests,['GET','POST','POST','GET']);
+    assert.equal(current.sync[0].rev,3);
+    assert.deepEqual(C.changes(current),[]);
+    sync.close();
+  }
   const pair = (k) => ({ indicator: 'Indicateur ' + k, question: 'Question ' + k + ' ?' });
   global.fetch = async (url, opts) => {
     assert.equal(url, '/api/assistant');
@@ -155,3 +184,12 @@ verify().catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });
+
+{
+  const fresh=C.prepare({items:[M.create('solar','ar'),M.create('takaful','ar'),M.create('mobile','ar')],active:0});
+  const cloudRows=['solar','mobile'].map(kind=>({id:'preset-'+kind+'-fr',study:M.create(kind,'fr'),rev:2}));
+  const next=C.reconcile(fresh,{rows:cloudRows,removed:['preset-takaful-fr']}).next;
+  assert.equal(next.items.length,2);
+  assert.equal(next.sync[next.active].id,'preset-solar-fr');
+  assert.equal(C.changes(next).length,0);
+}

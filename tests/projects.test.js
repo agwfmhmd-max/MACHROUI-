@@ -77,6 +77,31 @@ const run = (user, body) =>
   store.get(id).payload = null;
   assert.deepEqual((await run(owner)).removed, [id]);
   assert.equal(migrated, 1);
+  await assert.rejects(run(one, { action: 'catalog' }), { code: 403 });
+  const catalog = await run(owner, { action: 'catalog' });
+  assert.equal(catalog.rows.length, 15);
+  const added = catalog.rows.slice(1);
+  assert.ok(added.every(({ study: p }) => M.valid(p) && !p.answers.length && p.sources.includes('https://')));
+  assert.equal(new Set(added.map(({ study: p }) => M.labelsFor(p, 'ar').title)).size, 14);
+  assert.equal(new Set(added.map(({ study: p }) => M.emblem(M.identity(p)))).size, 14);
+  assert.equal(new Set(added.map(({ study: p }) => M.simulator(p).steps.join())).size, 14);
+  for (const { study: p } of added) {
+    assert.ok(Number.isFinite(M.projection(p).npv));
+    assert.equal(M.labelsFor(p, 'fr').title, p.title);
+    assert.ok(M.valid({ ...p, simulation: { ...M.simulator(p).values, stage: 1 } }));
+  }
+  const first = added[0];
+  const translated = { ...first.study, title: first.study.idea.arTitle };
+  assert.equal(require('../server/ideas').missing([], [{ study: translated }]).length, 13);
+  assert.deepEqual((await run(owner, { action: 'catalog' })).rows, catalog.rows);
+  await run(owner, { action: 'trash', id: first.id, rev: 1 });
+  assert.equal((await run(owner, { action: 'catalog' })).rows.length, 14);
+  assert.deepEqual((await run(one)).rows, []);
+  await run(owner, { action: 'assign', id: added[1].id, member: one.name });
+  assert.deepEqual((await run(one)).rows, [added[1]]);
+  console.log(
+    '14 ideas, signed-in administrator, translations, idempotence, simulation, trash and access OK',
+  );
   console.log('Encrypted project migration, member isolation, revisions, recovery and expiry OK');
 })().catch((e) => {
   console.error(e);

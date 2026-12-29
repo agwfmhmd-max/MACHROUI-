@@ -85,7 +85,7 @@
     setError(''); paint();
     try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ } // redessine les graphiques
     try { window.dispatchEvent(new CustomEvent('payg-auth', { detail: { user: current } })); } catch (e) { /* ignore */ } // droits MDA, statistiques, base de données des hypothèses
-    try { if (u.admin && window.HypDB) window.HypDB.load(); } catch (e) { /* ignore */ }
+    // The active workspace loads the applicable hypotheses after authentication.
   }
   function lock() {
     current = null;

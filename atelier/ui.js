@@ -136,6 +136,8 @@
     }
   }
   function waiting(message) {
+    previewChapters = [];
+    delete document.documentElement.dataset.studioView;
     setSolar(false);
     document.documentElement.classList.add('other-study', 'studio-detail');
     document.title = 'MACHROUI';
@@ -279,6 +281,16 @@
         .join('');
     return (
       '<section class="box"><h3>' +
+      t('Catalogue de projets', 'دليل المشاريع') +
+      '</h3><p>' +
+      t(
+        '14 sujets en français et en arabe. Seuls les sujets manquants sont ajoutés. Les dossiers existants et la corbeille sont conservés.',
+        '١٤ فكرة بالعربية والفرنسية. تُضاف الأفكار الناقصة فقط وتبقى الملفات الحالية وسلة المحذوفات محفوظة.',
+      ) +
+      '</p>' +
+      btn('catalog', t('Ajouter les idées manquantes', 'إضافة الأفكار الناقصة'), 'layer-group') +
+      '</section>' +
+      '<section class="box"><h3>' +
       t('Accès des membres', 'مشاريع الأعضاء') +
       '</h3><p>' +
       t(
@@ -352,6 +364,7 @@
       const { id, rev } = db.sync[db.active];
       body = { action: k, id, rev };
     }
+    if (k === 'catalog') body = { action: k };
     if (k === 'assign')
       body = { action: k, member: catalog.assignments[v].name, id: $('assignment' + v).value || null };
     if (k === 'trash') {
@@ -376,11 +389,17 @@
       const data = await C.request('studies', body);
       if (current !== cloud) return;
       remember(data);
+      const count = db.items.length;
       const merged = C.reconcile(db, data);
       if (k === 'recover') merged.next.active = merged.next.sync.findIndex((m) => m.id === body.id);
       if (!persist(merged.next, true)) return status('tab');
       render();
       status('ok');
+      if (k === 'catalog')
+        return info(
+          t('Projets ajoutés dans Supabase · ', 'المشاريع المضافة في Supabase · ') +
+            (db.items.length - count),
+        );
       info(t('Modification confirmée par Supabase.', 'تم تأكيد التغيير في Supabase.'));
     } catch (e) {
       if (current === cloud) {
@@ -391,11 +410,68 @@
       managing = false;
     }
   }
+  function library() {
+    const aliases = new Map();
+    const register = (id, titles) => titles.forEach((title) => aliases.set(M.normalizeTitle(title), id));
+    for (const [key, pair] of Object.entries(M.presets))
+      register(
+        key,
+        pair.flatMap((v) => [v[0], v[1]]),
+      );
+    for (const p of db.items)
+      if (p.idea) register('idea-' + p.idea.code, [p.idea.name, p.idea.arName, p.idea.title, p.idea.arTitle]);
+    const key = (title) => aliases.get(M.normalizeTitle(title)) || 'study:' + M.normalizeTitle(title);
+    const groups = new Map();
+    db.items.forEach((v, i) => {
+      const id = key(v.title);
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(i);
+    });
+    const current = study() ? groups.get(key(study().title)) : [];
+    const items = Array.from(groups.values(), (versions) =>
+      versions.includes(db.active) ? db.active : versions[0],
+    );
+    return { items, current, find: (title) => groups.get(key(title))?.[0] };
+  }
+  function picker() {
+    if (member) return '';
+    const { items, current } = library();
+    const options = (list) =>
+      list
+        .map(
+          (i) =>
+            '<option value="' +
+            i +
+            '" ' +
+            (db.active === i ? 'selected' : '') +
+            '>' +
+            esc(displayName(db.items[i], i)) +
+            '</option>',
+        )
+        .join('');
+    return (
+      '<label>' +
+      t('Projet actif', 'المشروع النشط') +
+      ' · ' +
+      items.length +
+      '<select id="labPick">' +
+      options(items) +
+      '</select></label>' +
+      (current.length > 1
+        ? '<label>' +
+          t('Version', 'النسخة') +
+          '<select id="labVersion">' +
+          options(current) +
+          '</select></label>'
+        : '')
+    );
+  }
   function displayName(p, i) {
     // Two devices may independently create studies with the same suggested name.
-    return db.items.some((other, j) => j !== i && other.name === p.name)
-      ? p.name + ' · ' + db.sync[i].id.slice(-6)
-      : p.name;
+    const name = M.labelsFor(p, locale()).name;
+    return db.items.some((other, j) => j !== i && M.labelsFor(other, locale()).name === name)
+      ? name + ' · ' + p.lang.toUpperCase() + ' · ' + db.sync[i].id.slice(-6)
+      : name;
   }
   function info(msg, bad = false) {
     const node = $('labStatus');
@@ -469,8 +545,10 @@
     try {
       if (localStorage.getItem(key) !== raw) throw Error('conflict');
       const s = member && !next.sync[0].pending ? null : JSON.stringify(next);
-      if (s === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, s);
+      if (s !== raw) {
+        if (s === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, s);
+      }
       raw = s;
       db = next;
       if (!background) dirty = false;
@@ -497,7 +575,7 @@
       info(t('Vérifiez les champs, le format et les limites.', 'تحقق من الحقول والصيغة والحدود.'), true);
       return;
     }
-    if (study()?.simulation && ['plan', 'finance', 'pilot'].includes(tab))
+    if (study()?.simulation && ['plan', 'finance', 'pricing', 'pilot'].includes(tab))
       p = { ...p, simulation: { stage: 0 } };
     const next = { ...db, items: db.items.slice() };
     if (copy) next.active = next.items.length;
@@ -511,6 +589,7 @@
     }
   }
   function login(user) {
+    delete document.documentElement.dataset.studioView;
     cloud?.close();
     cloud = null;
     state = 'pending';
@@ -522,6 +601,7 @@
     document.documentElement.classList.remove('other-study', 'studio-detail');
     dirty = false;
     tab = 'home';
+    previewChapters = [];
     setSolar(false);
     forms = [];
     formChanged = false;
@@ -739,22 +819,30 @@
         '</div>'
       );
     };
-    return `<section class="box analysis"><div class="eyebrow">${lab} · MRU</div>
-   <h3>${esc(test.heading)}</h3><p>${esc(test.market)}</p>
-   <form id="pilot"><div class="fields">${test.inputs.map(([k, label, , max]) => num(k, label, test.values[k], [0, max], ['payments', 'reach', 'capacity'].includes(k) ? 1 : 'any')).join('')}</div>
-   <div id="pilotMetrics" aria-live="polite">${pilotMetrics(test)}</div>
+    return `<section class="box analysis pilot-desk">
+   <p class="pilot-notice">${icon('flask')} ${t('Simulation pédagogique. Les hypothèses sont modifiables et doivent être validées sur le terrain.', 'محاكاة أكاديمية. الفرضيات قابلة للتعديل وتحتاج إلى التحقق الميداني.')}</p>
+   <form id="pilot"><div><div class="fields">${test.inputs.map(([k, label, , max]) => num(k, label, test.values[k], [0, max], ['payments', 'reach', 'capacity'].includes(k) ? 1 : 'any')).join('')}</div>
    <p class="help">${esc(test.method)}</p>
-   <p class="help">${t('Exemple modifiable, à valider sur le terrain. Enregistrez pour inclure ce test dans le rapport et les diapositives.', 'مثال قابل للتعديل والتحقق ميدانيًا. احفظ لإدراج المحاكاة في التقرير والعرض.')}</p>
-   <div class="actions">${save()}${btn('tab:finance', t('Coûts et hypothèses', 'التكاليف والفرضيات'), 'calculator')}</div></form></section>
+   <div class="actions">${save()}${btn('tab:pricing', t('Tarification', 'التسعير'), 'file-invoice-dollar')}${btn('tab:simulator', t('Tester le prototype', 'تجربة المحاكي'), 'play')}</div></div>
+   <aside><h4>${t('Résultats de la simulation', 'نتائج المحاكاة')}</h4><div id="pilotMetrics" aria-live="polite">${pilotMetrics(test)}</div></aside>
+   </form><p>${esc(test.market)}</p></section>
    <div class="lab-grid analysis"><div class="box"><h3>${t('Flux annuels • scénario central', 'التدفقات السنوية • السيناريو الأساسي')}</h3>${chart(central.years.map((v, i) => [t('Année ', 'السنة ') + (i + 1), v]))}<h4>${t('VAN par scénario', 'صافي القيمة حسب السيناريو')}</h4>${chart(cases.map((v, i) => [[t('Prudent', 'متحفظ'), t('Central', 'أساسي'), t('Favorable', 'متفائل')][i], v.npv]))}<p class="help">${t('Seuil d’exploitation annuel', 'عتبة التشغيل السنوية')} · ${central.breakEven ?? t('Inaccessible', 'غير ممكن')}</p></div>
    <div class="box"><h3>${t('Plan du pilote', 'خطة التجربة الميدانية')}</h3><ol class="milestones">${test.steps.map((x) => '<li>' + esc(x) + '</li>').join('')}</ol><h4>${t('Risques à contrôler', 'المخاطر التي تستدعي المراجعة')}</h4><p dir="auto">${esc(p.risk)}</p><div class="actions">${btn('tab:questions', t('Questionnaire', 'الاستبيان'), 'list-check')}${btn('tab:output', t('Rapport', 'التقرير'), 'file-lines')}</div></div></div>`;
   }
   function home(p) {
     const solar = p.kind === 'solar';
-    return `<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
+    return `${solar ? '' : dashboard(p)}<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
  <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
- ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${emblem({ ...v, logoId: db.sync[i].id }, 40)}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
+ <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${(member
+   ? []
+   : library().items
+ )
+   .map((i) => {
+     const v = db.items[i];
+     return `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${emblem({ ...v, logoId: db.sync[i].id }, 40)}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`;
+   })
+   .join('')}</div>`;
   }
   const consentText = () =>
     t(
@@ -1107,28 +1195,196 @@
  )}</p></div>${sectionsHTML(O.analytical(p, locale()).filter((s) => s.group === 'finance'))}`;
   }
   const canPresent = () => Boolean(window.PaygAuth?.isAdmin?.());
+  function chapterHTML(items) {
+    return items
+      .map(
+        (s) =>
+          '<h3>' +
+          esc(s.heading) +
+          '</h3>' +
+          s.lines.map((l) => '<p>' + esc(l) + '</p>').join('') +
+          tableHTML(s.table),
+      )
+      .join('');
+  }
+  let previewChapters = [];
   function output(p) {
     const parts = report(p);
-    const contents =
+    previewChapters =
       p.kind === 'solar'
-        ? parts
-        : O.dossier(p, parts).chapters.flatMap((c) => [
-            { heading: c.heading, lines: [], chapter: true },
-            ...c.items,
-          ]);
+        ? parts.map((item) => ({ heading: item.heading, items: [item] }))
+        : O.dossier(p, parts).chapters;
     return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
  <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
- <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}">${emblem(p)}<h2>${esc(p.title)}</h2>${contents
-   .map(
-     (s, i) =>
-       `${s.chapter ? '<h2>' + esc(s.heading) + '</h2>' : '<h3>' + esc(s.heading) + '</h3>'}${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}${tableHTML(s.table)}`,
-   )
-   .join('')}</article>`;
+ <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}">${emblem(p)}<h2>${esc(p.title)}</h2>${previewChapters.map((c, i) => '<details data-chapter="' + i + '" ' + (i ? '' : 'open') + '><summary>' + esc(c.heading) + '</summary><div>' + (i ? '' : chapterHTML(c.items)) + '</div></details>').join('')}</article>`;
   }
 
+  function moduleNavigation(p, names) {
+    const kind = p.kind,
+      sim = M.simulator(p, locale());
+    const first = p.cover
+      ? t('Risque indiciel', 'الخطر المؤشري')
+      : kind === 'takaful'
+        ? t('Risque de sécheresse', 'مخاطر الجفاف')
+        : kind === 'mobile'
+          ? t('Potentiel marchand', 'إمكانات التاجر')
+          : t('Demande et capacité', 'الطلب والطاقة');
+    const second =
+      kind === 'takaful'
+        ? t('Cotisations et indemnités', 'الاشتراكات والتعويضات')
+        : kind === 'mobile'
+          ? t('Tarification et commissions', 'التسعير والعمولات')
+          : t('Tarification et marge', 'التسعير والهامش');
+    const third = p.idea
+      ? t('Simulation • ', 'محاكاة • ') + M.labelsFor(p, locale()).name
+      : {
+          takaful: t('Simulation du règlement', 'محاكاة التعويض'),
+          mobile: t('Simulation de paiement QR', 'محاكاة الدفع عبر QR'),
+          production: t('Simulation de production', 'محاكاة الإنتاج'),
+          delivery: t('Simulation de livraison', 'محاكاة التوصيل'),
+          subscription: t('Simulation d’abonnement', 'محاكاة الاشتراك'),
+          service: t('Simulation de service', 'محاكاة الخدمة'),
+        }[sim.model] || names.simulator;
+    const groups = [
+      [1, first, 'calculator', ['home']],
+      [2, second, 'file-invoice-dollar', ['pricing']],
+      [3, third, 'microchip', ['simulator']],
+      [
+        4,
+        t('Modèle financier dynamique (VAN/TRI)', 'النموذج المالي الديناميكي (VAN/TRI)'),
+        'chart-line',
+        ['finance', 'timeline'],
+      ],
+      [
+        5,
+        t('Étude de marché (Enquête)', 'دراسة السوق والاستبيان'),
+        'square-poll-vertical',
+        ['edit', 'questions', 'sample', 'collect', 'results'],
+      ],
+      [6, t('Équipe du projet', 'فريق المشروع'), 'users', ['team']],
+      [7, t('Méthodes et sensibilité', 'المنهجية والحساسية'), 'diagram-project', ['strategy', 'sensitivity']],
+      [0, t('Hypothèses et export', 'الفرضيات والتصدير'), 'table-list', ['plan', 'output']],
+      ...(administration() ? [[0, t('Statistiques (MDA)', 'الإحصائيات (MDA)'), 'chart-pie', ['stats']]] : []),
+    ];
+    const group = groups.find((g) => g[3].includes(tab));
+    const modules = groups
+      .map(
+        ([num, label, i, tabs]) =>
+          '<button type="button" data-do="tab:' +
+          tabs[0] +
+          '" ' +
+          (tabs.includes(tab) ? 'aria-current="page" class="selected"' : '') +
+          '>' +
+          icon(i) +
+          '<span>' +
+          (num ? num + '. ' : '') +
+          esc(label) +
+          '</span></button>',
+      )
+      .join('');
+    const links =
+      group && group[3].length > 1
+        ? '<div class="module-tools">' +
+          group[3].map((k) => btn('tab:' + k, names[k], '', tab === k ? 'selected' : '')).join('') +
+          '</div>'
+        : '';
+    const head =
+      group && group[0]
+        ? '<div class="module-heading"><span>' +
+          t('Module', 'الوحدة') +
+          ' ' +
+          group[0] +
+          '</span><h3>' +
+          esc(tab === 'home' ? M.pilot(p, locale()).heading : tab === 'simulator' ? sim.heading : group[1]) +
+          '</h3></div>'
+        : '';
+    return (
+      '<nav class="module-nav" aria-label="' +
+      t('Modules du projet', 'وحدات المشروع') +
+      '">' +
+      modules +
+      '</nav>' +
+      head +
+      links
+    );
+  }
+  function priceMetrics(p) {
+    const r = M.projection(p),
+      a = p.params,
+      b = M.plan(p);
+    const money = (v) => O.fmt(v) + ' MRU';
+    const rows = [
+      [t('Recette après pertes', 'الإيراد بعد الفاقد'), money(a.price * (1 - b.loss / 100))],
+      [t('Coût et distribution', 'التكلفة والتوزيع'), money(a.cost + b.distribution)],
+      ...(p.kind === 'takaful'
+        ? [[t('Indemnité moyenne attendue', 'متوسط التعويض المتوقع'), money((a.frequency * a.payout) / 100)]]
+        : []),
+      [t('Marge unitaire', 'هامش الوحدة'), money(r.margin)],
+      [
+        t('Tarif minimal pour couvrir les charges', 'الحد الأدنى لتغطية التكاليف'),
+        r.floor == null ? '—' : money(r.floor),
+      ],
+      [
+        t('Volume au seuil', 'الكمية عند التعادل'),
+        r.breakEven == null ? t('Non atteint', 'غير متحقق') : O.fmt(r.breakEven),
+      ],
+    ];
+    return (
+      pilotMetrics({ metrics: rows }) +
+      '<p class="help">' +
+      t(
+        'Année 1 • avant amortissement, impôt et financement.',
+        'السنة الأولى قبل الاهتلاك والضريبة والتمويل.',
+      ) +
+      '</p>'
+    );
+  }
+  function pricing(p) {
+    const keys = [
+      'units',
+      'price',
+      'cost',
+      'fixed',
+      ...(p.kind === 'takaful' ? ['frequency', 'payout'] : []),
+    ];
+    const labels = O.labels(locale(), p.kind);
+    return (
+      '<form id="pricing" class="box"><h3>' +
+      t('Économie unitaire • MRU', 'اقتصاديات الوحدة • أوقية') +
+      '</h3><p>' +
+      esc(p.offer) +
+      '</p><div class="fields">' +
+      keys.map((k) => num(k, labels[k], p.params[k], M.limits[k], k === 'units' ? 1 : 'any')).join('') +
+      '</div><div id="priceMetrics" aria-live="polite">' +
+      priceMetrics(p) +
+      '</div><div class="actions">' +
+      save() +
+      btn('tab:plan', t('Pertes et distribution', 'الفاقد والتوزيع'), 'sliders') +
+      btn('tab:finance', t('Scénarios financiers', 'السيناريوهات المالية'), 'chart-line') +
+      '</div></form>'
+    );
+  }
+  const withPrices = (p, form) => ({
+    ...p,
+    params: { ...p.params, ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)])) },
+  });
+  host.addEventListener(
+    'toggle',
+    (e) => {
+      if (tab !== 'output' || !host.contains(e.target) || !e.target.matches('details[data-chapter][open]'))
+        return;
+      const node = e.target.lastElementChild;
+      if (!node.hasChildNodes())
+        node.innerHTML = chapterHTML(previewChapters[+e.target.dataset.chapter].items);
+    },
+    true,
+  );
   const views = {
+    pricing,
+    team: () => '',
+    stats: () => '',
     manage,
     simulator: simulatorView,
     strategy: strategyView,
@@ -1146,8 +1402,10 @@
     output,
   };
   function render() {
+    previewChapters = [];
     if (!db) return;
     if (!study()) {
+      delete document.documentElement.dataset.studioView;
       document.documentElement.classList.add('other-study', 'studio-detail');
       document.title = 'MACHROUI';
       $('printArea')?.replaceChildren();
@@ -1164,6 +1422,9 @@
     const p = presented(),
       solar = p.kind === 'solar';
     if (member) setSolar(solar);
+    if (tab === 'stats' && !administration()) tab = 'home';
+    if (solar && ['team', 'stats', 'pricing'].includes(tab)) tab = 'home';
+    document.documentElement.dataset.studioView = tab;
     if (solar && ['plan', 'strategy', 'timeline', 'sensitivity', 'simulator'].includes(tab)) tab = 'home';
     document.documentElement.classList.toggle('other-study', !solar);
     document.documentElement.classList.toggle('studio-detail', tab !== 'home');
@@ -1195,15 +1456,29 @@
         : {}),
       output: t('Rapport • Word & PowerPoint', 'التقرير • Word وPowerPoint'),
     };
-    host.innerHTML = `<div class="lab-bar"><label>${t('Projet actif', 'المشروع النشط')}<select id="labPick">${db.items.map((v, i) => `<option value="${i}" ${db.active === i ? 'selected' : ''}>${esc(displayName(v, i))}</option>`).join('')}</select></label>${p.kind !== 'custom' && p.lang !== locale() ? btn('localize', t('Ouvrir le modèle français', 'فتح القالب العربي'), 'language', 'localize') : ''}${btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus', 'primary')}</div>
+    const heading = M.labelsFor(p, locale());
+    const tools = solar
+      ? ''
+      : btn(
+          'tab:output',
+          t('Rapport et export', 'التقرير والتصدير'),
+          'file-lines',
+          tab === 'output' ? 'selected' : '',
+        ) + btn('tab:manage', names.manage, 'users', tab === 'manage' ? 'selected' : '');
+    host.innerHTML = `<div class="lab-bar">${picker()}${tools}${btn('tab:assistant', t('Nouvelle idée • IA', 'فكرة جديدة • المساعد الذكي'), 'wand-magic-sparkles', 'primary')}</div>
  <div id="cloudState" role="status" class="cloud-state"></div>
- <div class="lab-hero"><div style="float:inline-end;margin-inline-start:10px">${emblem(p)}</div><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
- <h2 dir="auto">${esc(p.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
+ ${
+   solar
+     ? ` <div class="lab-hero"><div style="float:inline-end;margin-inline-start:10px">${emblem(p)}</div><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
+ <h2 dir="auto">${esc(heading.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
  <nav aria-label="${t('Étude', 'الدراسة')}">${Object.entries(names)
    .map(([k, v]) =>
      btn('tab:' + k, v, k === 'assistant' ? 'wand-magic-sparkles' : '', k === tab ? 'selected' : ''),
    )
    .join('')}</nav>
+`
+     : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
+ }
  <div id="labStatus" role="status" hidden></div><div id="labView">${views[tab](p)}</div>
  <div class="help">${icon('lock')} ${t('Les membres ne voient que leur projet attribué. Une copie locale est conservée pour les interruptions de connexion.', 'يرى كل عضو مشروعه المسند فقط. تُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
     if (member) {
@@ -1228,7 +1503,7 @@
       loadBallots();
     }
     dirty = false;
-    if (tab === 'home' && solar) window.dispatchEvent(new Event('resize'));
+    if ((tab === 'home' && solar) || tab === 'stats') window.dispatchEvent(new Event('resize'));
   }
   const canLeave = () =>
     !dirty || confirm(t('Quitter sans enregistrer les changements ?', 'المغادرة دون حفظ التعديلات؟'));
@@ -1239,7 +1514,8 @@
       p = study();
     if (
       member &&
-      (['pick', 'copy', 'variant', 'import', 'localize', 'prefill'].includes(k) ||
+      (action === 'tab:stats' ||
+        ['pick', 'copy', 'variant', 'import', 'localize', 'prefill'].includes(k) ||
         ['tab:assistant', 'tab:manage'].includes(action))
     )
       return;
@@ -1333,7 +1609,8 @@
       );
     }
     if (pendingSurvey() && ['print', 'download', 'backup', 'full'].includes(k)) return cloud?.refresh();
-    if (['assign', 'trash', 'recover', 'publish', 'pause', 'resume'].includes(k)) return administer(k, v);
+    if (['catalog', 'assign', 'trash', 'recover', 'publish', 'pause', 'resume'].includes(k))
+      return administer(k, v);
     if (k === 'enrich') {
       if (!canLeave()) return;
       const token = ++job;
@@ -1412,6 +1689,7 @@
     }
     if (['tab', 'pick', 'copy', 'prefill', 'solar'].includes(k) && !canLeave()) {
       if ($('labPick')) $('labPick').value = db.active;
+      if ($('labVersion')) $('labVersion').value = db.active;
       return;
     }
     if (k === 'tab' || k === 'pick' || k === 'solar') {
@@ -1423,12 +1701,7 @@
       return;
     }
     if (k === 'modules') return document.querySelector('main nav').scrollIntoView();
-    if (k === 'localize') {
-      const idx = db.items.findIndex((v) => v.kind === p.kind && v.lang === locale());
-      if (idx >= 0) change('pick:' + idx);
-      else if (canLeave()) commit(M.create(p.kind, locale()), true, 'home');
-      return;
-    }
+
     if (k === 'prefill' && p) {
       for (const name of ['title', 'problem', 'audience', 'offer']) $('make').elements[name].value = p[name];
       dirty = true;
@@ -1456,7 +1729,12 @@
       );
     if (k === 'import') $('restore').click();
     if (k === 'print') {
-      $('printArea').innerHTML = host.querySelector('article').outerHTML;
+      const copy = host.querySelector('article').cloneNode(true);
+      copy.querySelectorAll('details').forEach((el, i) => {
+        const c = previewChapters[i];
+        el.outerHTML = (p.kind === 'solar' ? '' : '<h2>' + esc(c.heading) + '</h2>') + chapterHTML(c.items);
+      });
+      $('printArea').replaceChildren(copy);
       window.print();
     }
     if (k === 'full') document.querySelector('[data-export="' + v + '"]').click();
@@ -1470,6 +1748,12 @@
   });
   host.addEventListener('input', (e) => {
     if (e.target.form) dirty = true;
+    if (e.target.form?.id === 'pricing') {
+      const form = e.target.form;
+      $('priceMetrics').innerHTML = form.checkValidity()
+        ? priceMetrics(withPrices(study(), form))
+        : t('Vérifiez les valeurs.', 'تحقق من القيم.');
+    }
     if (e.target.form?.id === 'simulation') {
       const sim = M.simulator(study(), locale()),
         form = e.target.form;
@@ -1504,7 +1788,7 @@
   });
   host.addEventListener('change', async (e) => {
     const el = e.target;
-    if (el.id === 'labPick') change('pick:' + el.value);
+    if (el.id === 'labPick' || el.id === 'labVersion') change('pick:' + el.value);
     if (el.form?.id === 'workflow' && el.name === 'model') {
       const sim = M.simulator({ ...study(), workflow: { model: el.value } });
       const fields = el.form.elements;
@@ -1568,6 +1852,7 @@
       commit({ ...p, ...data, ...(p.research ? { research: extra } : {}), sample: +data.sample });
     }
     if (f.id === 'questions' && !activeForm()) commit({ ...p, questions: readQuestions() });
+    if (f.id === 'pricing') return commit(withPrices(p, f));
     if (f.id === 'finance')
       commit({ ...p, params: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, +v])) });
     if (f.id === 'collect') {
@@ -1583,6 +1868,17 @@
       if (member) return;
       const mode = e.submitter?.value;
       if (!data.title) return info(t('Indiquez un titre.', 'اكتب عنوانًا.'), true);
+      const existing = library().find(data.title);
+      if (
+        existing !== undefined &&
+        !(p && p.title === data.title && ['audience', 'offer', 'problem'].every((k) => data[k] === p[k]))
+      ) {
+        dirty = false;
+        change('pick:' + existing);
+        return info(
+          t('Cette idée existe déjà. Son dossier a été ouvert.', 'هذه الفكرة موجودة مسبقًا. تم فتح ملفها.'),
+        );
+      }
       if (['local', 'template'].includes(mode) && Object.values(data).some((x) => !x))
         return info(t('Complétez le sujet.', 'أكمل بيانات الفكرة.'), true);
       const same = p && ['title', 'audience', 'offer', 'problem'].every((k) => p[k] === data[k]);
@@ -1665,14 +1961,18 @@
     info(t('Préparation du fichier…', 'جارٍ إعداد الملف…'));
     try {
       const word = type === 'word';
-      if ((p.kind === 'solar' || !word) && !(word ? window.docx : window.PptxGenJS))
-        await new Promise((ok, fail) => {
-          const script = document.createElement('script');
-          script.src = word ? 'vendor/docx.iife.js' : 'vendor/pptxgen.bundle.js';
-          script.onload = ok;
-          script.onerror = fail;
-          document.head.append(script);
-        });
+      await Promise.all([
+        p.kind !== 'solar' && window.prepareDocuments?.(),
+        (p.kind === 'solar' || !word) &&
+          !(word ? window.docx : window.PptxGenJS) &&
+          (await new Promise((ok, fail) => {
+            const script = document.createElement('script');
+            script.src = word ? 'vendor/docx.iife.js' : 'vendor/pptxgen.bundle.js';
+            script.onload = ok;
+            script.onerror = fail;
+            document.head.append(script);
+          })),
+      ]);
       const blob =
         p.kind !== 'solar'
           ? await O.academic(p, parts, type)
@@ -1705,10 +2005,10 @@
   });
   window.addEventListener('online', () => cloud?.refresh());
   window.addEventListener('payg-auth', (e) => login(e.detail.user));
-  window.addEventListener('load', () => {
-    if (db && !dirty) render();
-  });
+  let lastLanguage = locale();
   new MutationObserver(() => {
+    if (locale() === lastLanguage) return;
+    lastLanguage = locale();
     if (db && !dirty) {
       job++;
       render();

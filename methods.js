@@ -13,7 +13,13 @@
   const $ = (id) => document.getElementById(id);
   const lang = () => (typeof currentLang !== 'undefined' ? currentLang : 'fr');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const nf = (x, d) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\u202f/g, '\u00a0'));
+  const formats = new Map();
+  const nf = (x,d=0) => {
+    if(x==null||!isFinite(x))return '—';
+    const decimals=d||0;
+    if(!formats.has(decimals))formats.set(decimals,new Intl.NumberFormat('fr-FR',{minimumFractionDigits:decimals, maximumFractionDigits:decimals}));
+    return formats.get(decimals).format(x);
+  };
   const mm = (x) => (x == null || !isFinite(x) ? '—' : (x >= 0 ? '+' : '−') + nf(Math.abs(x) / 1e6, 2) + ' M');
   const LS_P = 'payg_pestel_v1', LS_U = 'payg_methods_ui_v1';
   const SC_KEYS = ['prudent', 'central', 'dynamique'];

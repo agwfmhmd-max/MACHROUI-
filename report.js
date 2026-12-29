@@ -137,7 +137,7 @@
     const d = ctx.dossier, ar = d?.p.lang === 'ar';
     const a = d ? {team:ctx.team, date:ctx.date, res:{central:{}}} : analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
     const specs = d ? null : chartSpecs(a);
-    const assets = d ? { instLogo: root.PAYG_ASSETS?.instLogo, logoSvg: ctx.logoSvg } : root.PAYG_ASSETS || {};
+    const assets = d ? { instLogo: root.PAYG_ASSETS?.instLogo || root.MachrouiInstitution, logoSvg: ctx.logoSvg } : root.PAYG_ASSETS || {};
     const body = [], toc = [], media = [];
     const W_PORTRAIT = 9638, W_LAND = 14570; // largeur utile (twips) A4 portrait / paysage, marges 2 cm
     let curW = W_PORTRAIT, figN = 0, tabN = 0, bm = 0, imgSeq = 0;

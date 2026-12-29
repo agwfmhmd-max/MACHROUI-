@@ -772,6 +772,7 @@
         </div>
     </footer>
 
+    <!-- on-demand files -->
     <script src="extras.js"></script>
     <script src="hypdb.js"></script>
     <script src="wordexport.js"></script>
@@ -1730,13 +1731,10 @@
         setInterval(() => { if (!document.hidden && dbState.survey.status === 'ok') loadSurveyResults(); }, 60000);
 
         window.onload = function() {
-            if (window.StudyUI) window.StudyUI.init();
-            applyLanguage();
+            if (window.StudyUI) window.StudyUI.init(true);
             initFinancialChart();
-            recalculateFinancialModel();
+            applyLanguage();
             loadTeam();
-            loadSurveyResults();
-            if (window.HypDB) window.HypDB.load(); // hypothèses du modèle : lecture / sauvegarde en base de données
         };
     </script>
     <script src="atelier/model.js"></script>
