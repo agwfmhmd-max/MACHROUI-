@@ -1,0 +1,113 @@
+'use strict';
+const assert = require('node:assert/strict');
+const M = (global.ResearchModel = require('../atelier/model'));
+require('../atelier/output');
+require('../atelier/assistant');
+const R = require('../server/research');
+const O = global.ResearchOutput;
+const { generate } = require('../server/generate');
+const brief = {
+  title: 'Recyclage des plastiques',
+  lang: 'fr',
+  kind: 'custom',
+  offer: 'Recyclage',
+  problem: 'Déchets',
+  audience: 'Ménages',
+};
+for (const lang of ['fr', 'ar']) {
+  for (const kind of ['takaful', 'mobile', 'custom']) {
+    const p = M.create(kind, lang, brief);
+    const sim = M.simulator(p);
+    assert(M.valid({ ...p, simulation: { ...sim.values, stage: 2 } }));
+    assert(!M.valid({ ...p, simulation: { stage: 11 } }));
+    if (kind === 'mobile') assert(M.simulator({ ...p, simulation: { connected: 0 } }).blocked);
+    if (kind === 'takaful')
+      assert(M.simulator({ ...p, simulation: { reserve: 0, exposed: 100, index: 0 } }).blocked);
+    if (kind === 'custom') assert.equal(sim.model, 'production');
+    p.answers = [[1, 0, null, null, 0, 'private response']];
+    const d = O.dossier(p, O.sections(p));
+    assert.equal(d.chapters.length, 11);
+    assert.deepEqual([...new Set(d.slides.map((s) => s.step))], [1, 2, 3, 4, 5, 6, 7]);
+    assert(!/private response|PAYG|undefined|NaN/.test(JSON.stringify(d.chapters)));
+    assert.equal(d.figures[2].series[0].values.length, 61);
+  }
+}
+function fixture(schema) {
+  if (schema.type === 'object')
+    return Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, fixture(v)]));
+  return schema.type === 'string' ? schema.enum?.[0] || 'exemple' : Math.max(1, schema.minimum);
+}
+async function ai() {
+  const original = global.fetch;
+  const answer = {
+    objective: 'Objectif',
+    method: 'Méthode',
+    technical: 'Technique',
+    risk: 'Risques',
+    budget: 'Montant annuel en MRU ?',
+    feedback: 'Avis ?',
+    study: fixture(R.schema),
+  };
+  for (const k of ['need', 'demand', 'access', 'barrier']) answer[k] = { indicator: k, question: k + ' ?' };
+  process.env.AI_GATEWAY_API_KEY = 'test';
+  let searches = 0;
+  global.fetch = async (url, options) => {
+    if (url.startsWith('https://api.crossref.org')) {
+      searches++;
+      return Response.json({ message: { items: [{ DOI: '10.1234/test', title: ['Référence de test'] }] } });
+    }
+    if (url.startsWith('https://api.worldbank.org')) {
+      searches++;
+      return Response.json([
+        {},
+        [{ value: 3, date: '2020', indicator: { id: 'SP.POP.TOTL', value: 'Population' } }],
+      ]);
+    }
+    assert(!options.body.includes('private response'));
+    return Response.json({ choices: [{ message: { content: JSON.stringify(answer) } }] });
+  };
+  global.MachrouiCloud = {
+    request: async (path, payload) => {
+      assert.equal(path, 'assistant');
+      assert(!payload.answers);
+      return { draft: await generate(payload, true) };
+    },
+  };
+  const p = await ResearchAI.dossier({
+    lang: 'fr',
+    kind: 'custom',
+    title: brief.title,
+    answers: ['private response'],
+  });
+  assert.equal(searches, 2);
+  assert(p.sources.includes('doi.org/10.1234/test'));
+  assert.equal(p.questions.length, 6);
+  assert.equal(p.answers.length, 0);
+  assert.equal(Object.keys(p.strategy).length, 31);
+  assert.equal(p.plan.term, 1);
+  assert(M.valid(p));
+  answer.study.plan.tax = 101;
+  assert(!R.validate(answer.study));
+  global.fetch = original;
+  delete process.env.AI_GATEWAY_API_KEY;
+  console.log('One-field AI draft, search, simulations, six chapters and seven steps OK');
+}
+ai().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
+for (const model of ['service', 'production', 'delivery', 'subscription']) {
+  const study = M.create('custom', 'fr', brief);
+  const workflow = { model, unit: 'Bacs', start: 'Déposer', control: 'Trier', finish: 'Collecter' };
+  const edited = { ...study, workflow };
+  assert(M.valid(edited));
+  const sim = M.simulator(edited);
+  assert.equal(sim.model, model);
+  assert.deepEqual(sim.steps, ['Déposer', 'Trier', 'Collecter']);
+  assert.equal(sim.inputs[0][1], 'Bacs');
+  assert(
+    O.dossier(edited, O.sections(edited)).chapters.some((c) =>
+      c.items.some((x) => x.lines.some((l) => l.includes('Déposer'))),
+    ),
+  );
+}

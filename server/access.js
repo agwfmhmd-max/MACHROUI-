@@ -1,6 +1,6 @@
 'use strict';
 const config = require('../site-config.js');
-async function supervisor(req) {
+async function identity(req) {
   const bearer = req.headers.authorization || '';
   if (!/^Bearer [^\s]+$/.test(bearer)) return null;
   const res = await fetch(config.SUPABASE_URL + '/auth/v1/user', {
@@ -27,6 +27,8 @@ async function supervisor(req) {
     !config.AUTH_USERS.some((u) => u.email === user.email?.toLowerCase())
   )
     return null;
-  return user.id;
+  const entry = config.AUTH_USERS.find((u) => u.email === user.email.toLowerCase());
+  return { id: user.id, email: entry.email, admin: entry.admin === true };
 }
-module.exports = { supervisor };
+const supervisor = async (req) => (await identity(req))?.id || null;
+module.exports = { identity, supervisor };

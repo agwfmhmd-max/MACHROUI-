@@ -116,7 +116,27 @@
   function changes(db) {
     return db.sync.flatMap((m, i) => (m.pending ? [{ id: m.id, rev: m.rev, study: db.items[i] }] : []));
   }
-  function connect(email, read, accept, notify) {
+  function reconcile(db, result) {
+    const removed = new Set(result.removed || []);
+    const next = structuredClone(db);
+    const activeId = next.sync[next.active]?.id;
+    for (let i = next.sync.length - 1; i >= 0; i--) {
+      const meta = next.sync[i];
+      if (!removed.has(meta.id)) continue;
+      // Do not let an offline device silently resurrect a deleted template.
+      if (meta.pending) {
+        localStorage.setItem('machroui.unsynced.' + id(), JSON.stringify(next.items[i]));
+      }
+      next.sync.splice(i, 1);
+      next.items.splice(i, 1);
+    }
+    next.active = Math.max(
+      0,
+      next.sync.findIndex((m) => m.id === activeId),
+    );
+    return merge(next, result.rows);
+  }
+  function connect(email, read, accept, notify, catalog = () => {}) {
     let running = false,
       again = false,
       closed = false;
@@ -131,9 +151,10 @@
       try {
         let conflict = false;
         for (let attempt = 0; attempt < 4; attempt++) {
-          const { rows } = await request('studies', null, email);
+          const result = await request('studies', null, email);
           if (closed) return;
-          const merged = merge(read(), rows);
+          catalog(result);
+          const merged = reconcile(read(), result);
           conflict ||= merged.conflict;
           // Only seed a missing template after loading the account's existing revisions.
           for (const meta of merged.next.sync) {
@@ -154,7 +175,8 @@
                 current.sync[i].rev = ack.rev;
                 current.sync[i].pending = JSON.stringify(current.items[i]) !== JSON.stringify(sent.study);
               }
-              const result = merge(current, saved.rows);
+              catalog(saved);
+              const result = reconcile(current, saved);
               if (!accept(result.next)) throw Error('tab');
               if (changes(result.next).length) again = true;
             } catch (e) {
@@ -194,5 +216,5 @@
       },
     };
   }
-  root.MachrouiCloud = { request, prepare, merge, change, changes, connect };
+  root.MachrouiCloud = { request, prepare, merge, reconcile, change, changes, connect };
 })(globalThis);

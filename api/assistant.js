@@ -1,20 +1,33 @@
 'use strict';
-const { supervisor } = require('../server/access.js');
+const { identity } = require('../server/access.js');
 const { generate, sanitize } = require('../server/generate.js');
 const requests = new Map();
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   try {
-    const id = await supervisor(req);
+    const user = await identity(req);
+    const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
-    const brief = sanitize(req.body);
+    const full = req.body?.mode === 'study';
+    const brief = full ? require('../server/research').brief(req.body) : sanitize(req.body);
+    if (!user.admin) {
+      const query = require('../server/projects').rest(req.headers.authorization);
+      const assigned = await query('machroui_projects?select=id,kind');
+      if (
+        assigned.length !== 1 ||
+        !full ||
+        assigned[0].id !== req.body.projectId ||
+        assigned[0].kind !== brief?.kind
+      )
+        return res.status(403).json({ error: 'scope' });
+    }
     if (!brief) return res.status(400).json({ error: 'brief' });
     const now = Date.now(),
       recent = (requests.get(id) || []).filter((t) => t > now - 60000);
     if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
     requests.set(id, [...recent, now]);
-    return res.status(200).json({ draft: await generate(brief) });
+    return res.status(200).json({ draft: await generate(brief, full) });
   } catch (e) {
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
     const code = /^gateway-\d+$/.test(e.message)

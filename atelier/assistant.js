@@ -108,7 +108,65 @@
     const data = await root.MachrouiCloud.request('assistant', { lang, title, offer, problem, audience });
     return parse(JSON.stringify(data.draft), base);
   }
+  async function dossier(input, previous, projectId) {
+    const { lang, title, offer, problem, audience, kind } = input;
+    const { draft } = await root.MachrouiCloud.request('assistant', {
+      mode: 'study',
+      lang,
+      title,
+      offer,
+      problem,
+      audience,
+      kind,
+      projectId,
+    });
+    const d = draft.study,
+      ar = lang === 'ar';
+    const brief = {
+      title,
+      audience: audience || d.audience.slice(0, 120),
+      offer: offer || d.offer.slice(0, 120),
+      problem: problem || d.problem.slice(0, 240),
+    };
+    const base = root.ResearchModel.create(kind, lang, brief);
+    Object.assign(base, brief);
+    if (previous) {
+      base.name = previous.name;
+      base.sample = previous.sample;
+    }
+    const p = parse(JSON.stringify(draft), base);
+    const fields = ['need', 'demand', 'access', 'barrier'];
+    fields.forEach((k, i) => {
+      p.questions[i].threshold = d.thresholds[k];
+    });
+    p.notes = d.recommendations;
+    p.sources = draft.references.length
+      ? (ar
+          ? 'نتائج البحث للمراجعة، لم تُعتمد أدلة ميدانية'
+          : 'Pistes bibliographiques à vérifier, sans validation terrain') +
+        ' · ' +
+        new Date().toISOString().slice(0, 10) +
+        '\n' +
+        draft.references.join('\n')
+      : ar
+        ? 'لم تُسترجع مراجع آلية. يلزم التحقق من المصادر.'
+        : 'Aucune référence récupérée. Recherche à compléter.';
+    p.research = { market: d.market, impact: d.impact, rationale: d.rationale };
+    if (kind !== 'solar') {
+      p.strategy = {
+        ...d.strategy,
+        ...Object.fromEntries(Object.entries(d.scores).map(([k, v]) => [k, String(v)])),
+      };
+      p.params = Object.fromEntries(Object.keys(p.params).map((k) => [k, d.params[k]]));
+      p.plan = d.plan;
+      if (kind === 'custom')
+        p.workflow = { model: d.model, unit: d.unit, start: d.start, control: d.control, finish: d.finish };
+    }
+    if (!root.ResearchModel.valid(p)) throw Error('format');
+    return p;
+  }
   root.ResearchAI = {
+    dossier,
     online,
     generate,
     parse,

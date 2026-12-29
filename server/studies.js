@@ -124,4 +124,4 @@ function prepareStore({ request = fetch, getKey = privateKey, old = legacy } = {
     return confirmed;
   };
 }
-module.exports = { prepareStore, store: prepareStore(), apply };
+module.exports = { prepareStore, store: prepareStore(), apply, seal, open, privateKey };

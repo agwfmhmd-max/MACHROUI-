@@ -18,7 +18,8 @@
     `<label>${esc(label)}<textarea dir="auto" name="${name}" maxlength="${max}" rows="${max > 600 ? 3 : 2}" ${required ? 'required' : ''}>${esc(v)}</textarea></label>`;
   const num = (name, label, v, [min, max], step = 'any') =>
     `<label>${esc(label)}<input type="number" required name="${name}" value="${v}" step="${step}" min="${min}" max="${max}"></label>`;
-  const save = () => `<button class="primary" type="submit">${icon('check')}${t('Enregistrer', 'حفظ')}</button>`;
+  const save = () =>
+    `<button class="primary" type="submit">${icon('check')}${t('Enregistrer', 'حفظ')}</button>`;
   const locale = () => (ar() ? 'ar' : 'fr');
   let db,
     key,
@@ -27,7 +28,262 @@
     dirty = false,
     job = 0,
     exporting = false;
-  const study = () => db.items[db.active];
+  const study = () => db?.items[db.active];
+  let member = false,
+    catalog = { assignments: [], trash: [] },
+    solarAccess = false;
+  const administration = () => !member && Boolean(window.PaygAuth?.isAdmin());
+  const remember = (data) => {
+    catalog = { assignments: data.assignments || [], trash: data.trash || [] };
+  };
+  function setSolar(value) {
+    if (solarAccess === value) return;
+    solarAccess = value;
+    if (value) {
+      window.HypDB?.load();
+      window.loadSurveyResults?.();
+    }
+  }
+  function waiting(message) {
+    setSolar(false);
+    document.documentElement.classList.add('other-study', 'studio-detail');
+    document.title = 'MACHROUI';
+    $('printArea')?.replaceChildren();
+    host.innerHTML =
+      '<div class="box"><h3>' +
+      esc(message) +
+      '</h3>' +
+      btn('sync', t('Actualiser', 'تحديث'), 'arrows-rotate') +
+      '</div>';
+  }
+  function memberSession(email) {
+    let closed = false,
+      running = false,
+      again = false,
+      activeId;
+    async function refresh() {
+      if (closed) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        const data = await C.request('studies', null, email);
+        if (closed) return;
+        if (data.rows.length > 1) throw Error('scope');
+        const row = data.rows[0];
+        if (!row || row.id !== activeId) {
+          job++;
+          dirty = false;
+          db = null;
+          tab = 'home';
+          activeId = row?.id;
+          if (!row)
+            return waiting(
+              t(
+                'Aucun projet attribué par le superviseur principal.',
+                'لم يحدد المشرف الرئيسي مشروعًا لك بعد.',
+              ),
+            );
+          key = 'machroui.assigned.' + email + '.' + activeId;
+          raw = localStorage.getItem(key);
+          if (raw) {
+            const cached = JSON.parse(raw);
+            if (
+              cached.sync?.length === 1 &&
+              cached.sync[0].id === activeId &&
+              cached.sync[0].pending &&
+              M.valid(cached.items[0])
+            )
+              db = cached;
+          }
+        }
+        if (!M.valid(row.study)) throw Error('invalid');
+        const local = db?.sync[0];
+        if (local?.pending) {
+          if (JSON.stringify(study()) === JSON.stringify(row.study)) {
+            local.pending = false;
+          } else if (local.rev !== row.rev) {
+            render();
+            status('memberConflict');
+            return;
+          } else {
+            status('pending');
+            const sent = C.changes(db);
+            const saved = await C.request('studies', { changes: sent }, email);
+            if (closed) return;
+            const ack = saved.rows[0];
+            if (!ack || ack.id !== activeId || ack.rev !== row.rev + 1) throw Error('ack');
+            const next = structuredClone(db);
+            next.sync[0] = {
+              id: activeId,
+              rev: ack.rev,
+              pending: JSON.stringify(study()) !== JSON.stringify(ack.study),
+            };
+            if (!persist(next, true)) return status('tab');
+            again = next.sync[0].pending;
+            return status(again ? 'pending' : 'ok');
+          }
+        }
+        if (!dirty && (!db || local.rev !== row.rev || (local.pending === false && raw))) {
+          const next = {
+            active: 0,
+            items: [row.study],
+            sync: [{ id: activeId, rev: row.rev, pending: false }],
+          };
+          if (!persist(next, true)) return status('tab');
+          render();
+        }
+        status('ok');
+      } catch (e) {
+        if (closed) return;
+        if (e.reason === 'revoked' || e.message === 'auth' || e.status === 401)
+          return window.PaygAuth.expired();
+        if (!db || e.status === 403) {
+          db = null;
+          activeId = null;
+          waiting(t('Accès au projet à vérifier.', 'تعذر التحقق من إسناد المشروع.'));
+        } else status(e.status === 409 ? 'memberConflict' : 'error');
+      } finally {
+        running = false;
+        if (again && !closed) {
+          again = false;
+          refresh();
+        }
+      }
+    }
+    const poll = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = setInterval(poll, 30000);
+    window.addEventListener('focus', poll);
+    return {
+      refresh,
+      close() {
+        closed = true;
+        clearInterval(timer);
+        window.removeEventListener('focus', poll);
+      },
+    };
+  }
+  function manage() {
+    const options = (memberId) =>
+      '<option value="">' +
+      t('Aucun projet', 'دون مشروع') +
+      '</option>' +
+      db.items
+        .map(
+          (p, i) =>
+            '<option value="' +
+            esc(db.sync[i].id) +
+            '" ' +
+            (db.sync[i].id === memberId ? 'selected' : '') +
+            '>' +
+            esc(displayName(p, i)) +
+            '</option>',
+        )
+        .join('');
+    return (
+      '<section class="box"><h3>' +
+      t('Accès des membres', 'مشاريع الأعضاء') +
+      '</h3><p>' +
+      t(
+        'Chaque membre peut consulter et modifier le seul dossier attribué.',
+        'يمكن لكل عضو الاطلاع على المشروع المسند إليه وحده وتعديله.',
+      ) +
+      '</p>' +
+      catalog.assignments
+        .map(
+          (a, i) =>
+            '<div class="actions"><label>' +
+            esc(a.name) +
+            '<select id="assignment' +
+            i +
+            '">' +
+            options(a.id) +
+            '</select></label>' +
+            btn('assign:' + i, t('Appliquer', 'تطبيق'), 'user-check') +
+            '</div>',
+        )
+        .join('') +
+      (study()
+        ? '<hr><h4>' +
+          esc(displayName(study(), db.active)) +
+          '</h4>' +
+          btn('trash', t('Mettre à la corbeille', 'نقل إلى سلة المحذوفات'), 'trash', 'danger')
+        : '') +
+      '</section><section class="box"><h3>' +
+      t('Corbeille', 'سلة المحذوفات') +
+      ' · ' +
+      catalog.trash.length +
+      '</h3><p>' +
+      t(
+        'Récupération pendant un mois. Réattribuez les membres après restauration.',
+        'الاسترجاع متاح لمدة شهر. أعد إسناد الأعضاء بعد الاسترجاع.',
+      ) +
+      '</p>' +
+      catalog.trash
+        .map(
+          (r, i) =>
+            '<div class="actions"><b dir="auto">' +
+            esc(r.name) +
+            '</b><span>' +
+            t('Jusqu’au ', 'حتى ') +
+            esc(new Date(r.expiresAt).toLocaleString(locale())) +
+            '</span>' +
+            btn('recover:' + i, t('Restaurer', 'استرجاع'), 'rotate-left') +
+            '</div>',
+        )
+        .join('') +
+      '</section>'
+    );
+  }
+  let managing = false;
+  async function administer(k, v) {
+    if (!administration() || managing) return;
+    if (!['ok', 'conflict'].includes(state) || C.changes(db).length)
+      return info(t('Synchronisez les données avant de continuer.', 'أكمل المزامنة أولًا.'), true);
+    let body;
+    if (k === 'assign')
+      body = { action: k, member: catalog.assignments[v].name, id: $('assignment' + v).value || null };
+    if (k === 'trash') {
+      if (
+        !confirm(
+          t(
+            'Retirer ce projet à tous ses membres et le supprimer définitivement dans un mois ?',
+            'سحب المشروع من أعضائه وحذفه نهائيًا بعد شهر؟',
+          ) +
+            '\n' +
+            study().name,
+        )
+      )
+        return;
+      body = { action: k, id: db.sync[db.active].id, rev: db.sync[db.active].rev };
+    }
+    if (k === 'recover') body = { action: 'restore', id: catalog.trash[v].id, rev: catalog.trash[v].rev };
+    const current = cloud;
+    managing = true;
+    status('pending');
+    try {
+      const data = await C.request('studies', body);
+      if (current !== cloud) return;
+      remember(data);
+      const merged = C.reconcile(db, data);
+      if (k === 'recover') merged.next.active = merged.next.sync.findIndex((m) => m.id === body.id);
+      if (!persist(merged.next, true)) return status('tab');
+      render();
+      status('ok');
+      info(t('Modification confirmée par Supabase.', 'تم تأكيد التغيير في Supabase.'));
+    } catch (e) {
+      if (current === cloud) {
+        status('error');
+        info(t('Opération non confirmée. Actualisez le dossier.', 'لم تتأكد العملية. أعد المزامنة.'), true);
+      }
+    } finally {
+      managing = false;
+    }
+  }
   function displayName(p, i) {
     // Two devices may independently create studies with the same suggested name.
     return db.items.some((other, j) => j !== i && other.name === p.name)
@@ -56,13 +312,20 @@
     const panel = $('cloudState');
     if (!panel) return;
     const texts = {
+      memberConflict: t(
+        'Une autre version est en ligne. Sauvegardez votre copie JSON avant de recharger la version partagée.',
+        'توجد نسخة أحدث. نزّل نسختك بصيغة JSON قبل تحميل النسخة المشتركة.',
+      ),
       auth: t(
         'Session expirée ou accès refusé. Reconnectez-vous pour synchroniser.',
         'انتهت الجلسة أو رُفض الوصول. سجّل الدخول مجددًا للمزامنة.',
       ),
       pending: t('Synchronisation en cours…', 'جارٍ مزامنة الدراسات…'),
       ok: t('Études synchronisées avec Supabase', 'تمت مزامنة الدراسات مع Supabase'),
-      error: t('Copie locale sauvegardée. Synchronisation en attente.', 'تم حفظ نسخة محلية. المزامنة معلّقة.'),
+      error: t(
+        'Copie locale sauvegardée. Synchronisation en attente.',
+        'تم حفظ نسخة محلية. المزامنة معلّقة.',
+      ),
       conflict: t(
         'Conflit entre appareils. Les deux versions ont été conservées.',
         'تعارض بين جهازين. تم الاحتفاظ بالنسختين.',
@@ -81,6 +344,9 @@
       icon(state === 'ok' ? 'cloud' : 'arrows-rotate') +
       '<span>' +
       texts[state] +
+      (state === 'memberConflict'
+        ? btn('backup', 'JSON') + btn('latest', t('Version partagée', 'النسخة المشتركة'))
+        : '') +
       '</span>' +
       (state === 'auth' ? btn('reconnect', t('Se reconnecter', 'تسجيل الدخول مجددًا')) : '') +
       (state === 'pending' ? '' : btn('sync', t('Synchroniser', 'مزامنة')));
@@ -89,14 +355,15 @@
     const changed = JSON.stringify(db.items) !== JSON.stringify(next.items);
     if (dirty && JSON.stringify(study()) !== JSON.stringify(next.items[next.active])) return false;
     if (!persist(next, true)) return false;
-    if (changed && !dirty) render();
+    if ((changed || tab === 'manage' || !study()) && !dirty) render();
     return true;
   }
   function persist(next, background = false) {
     try {
       if (localStorage.getItem(key) !== raw) throw Error('conflict');
-      const s = JSON.stringify(next);
-      localStorage.setItem(key, s);
+      const s = member && !next.sync[0].pending ? null : JSON.stringify(next);
+      if (s === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, s);
       raw = s;
       db = next;
       if (!background) dirty = false;
@@ -118,16 +385,20 @@
     }
   }
   function commit(p, copy = false, dest = tab) {
+    if (member && copy) return;
     if (!M.valid(p)) {
       info(t('Vérifiez les champs, le format et les limites.', 'تحقق من الحقول والصيغة والحدود.'), true);
       return;
     }
+    if (study()?.simulation && ['plan', 'finance', 'pilot'].includes(tab))
+      p = { ...p, simulation: { stage: 0 } };
     const next = { ...db, items: db.items.slice() };
     if (copy) next.active = next.items.length;
     next.items[next.active] = p;
     next.sync = C.change(db, next.active, copy);
     if (persist(next)) {
       tab = dest;
+      if (cloud) state = 'pending';
       render();
       cloud?.refresh();
     }
@@ -144,7 +415,17 @@
     document.documentElement.classList.remove('other-study', 'studio-detail');
     dirty = false;
     tab = 'home';
+    setSolar(false);
+    catalog = { assignments: [], trash: [] };
     if (!user) return;
+    member = !user.admin;
+    if (member) {
+      waiting(t('Vérification du projet…', 'جارٍ التحقق من المشروع…'));
+      cloud = memberSession(user.email);
+      cloud.refresh();
+      return;
+    }
+    setSolar(true);
     key = 'iscae.atelier.v1.' + (user.email || user.name);
     try {
       raw = localStorage.getItem(key);
@@ -152,13 +433,18 @@
         raw === null
           ? { active: 0, items: Object.keys(M.presets).map((k) => M.create(k, locale())) }
           : JSON.parse(raw);
-      if (!Array.isArray(db.items) || !db.items.every(M.valid) || !Number.isInteger(db.active) || !study())
+      if (
+        !Array.isArray(db.items) ||
+        !db.items.every(M.valid) ||
+        !Number.isInteger(db.active) ||
+        (db.items.length && !study())
+      )
         throw Error('storage');
       C.prepare(db);
       render();
       if (!persist(db)) return;
       if (user.email && window.PaygAuth) {
-        cloud = C.connect(user.email, () => db, accept, status);
+        cloud = C.connect(user.email, () => db, accept, status, remember);
         cloud.refresh();
       } else status('error');
     } catch {
@@ -181,16 +467,17 @@
     return O.sections(p, p.kind === 'solar' ? solarData() : null, team);
   }
   window.ResearchStudio = {
+    solarAllowed: () => solarAccess,
     solarAppendix() {
-      if (db && study().kind === 'solar') return report(study());
+      if (study()?.kind === 'solar') return report(study());
     },
   };
-  function brief(p) {
+  function brief(p, optional = false) {
     return (
       field('title', t('Sujet de recherche', 'موضوع البحث'), p.title, 240) +
-      field('audience', t('Population et territoire', 'الفئة والمنطقة'), p.audience, 120) +
-      field('offer', t('Produit ou service étudié', 'المنتج أو الخدمة'), p.offer, 120) +
-      field('problem', t('Problématique', 'الإشكالية'), p.problem, 240)
+      field('audience', t('Population et territoire', 'الفئة والمنطقة'), p.audience, 120, !optional) +
+      field('offer', t('Produit ou service étudié', 'المنتج أو الخدمة'), p.offer, 120, !optional) +
+      field('problem', t('Problématique', 'الإشكالية'), p.problem, 240, !optional)
     );
   }
   function pilotMetrics(test) {
@@ -200,6 +487,129 @@
         .map(([k, v]) => '<div class="kpi">' + esc(k) + '<b dir="ltr">' + esc(v) + '</b></div>')
         .join('') +
       '</div>'
+    );
+  }
+  function workflowEditor(p) {
+    if (p.kind !== 'custom') return '';
+    const sim = M.simulator(p);
+    const labels = {
+      service: t('Service', 'خدمة'),
+      production: t('Production', 'إنتاج'),
+      delivery: t('Livraison', 'توصيل'),
+      subscription: t('Abonnement', 'اشتراك'),
+    };
+    return (
+      '<details class="box"><summary>' +
+      t('Adapter le prototype à l’idée', 'تخصيص المحاكي للفكرة') +
+      '</summary><form id="workflow"><div class="fields"><label>' +
+      t('Activité', 'النشاط') +
+      '<select name="model">' +
+      Object.entries(labels)
+        .map(
+          ([k, label]) =>
+            '<option value="' + k + '" ' + (sim.model === k ? 'selected' : '') + '>' + label + '</option>',
+        )
+        .join('') +
+      '</select></label>' +
+      field('unit', t('Unité suivie', 'وحدة القياس'), sim.inputs[0][1], 800) +
+      ['start', 'control', 'finish']
+        .map((k, i) =>
+          field(
+            k,
+            [t('Lancement', 'البدء'), t('Contrôle', 'التحقق'), t('Clôture', 'الإتمام')][i],
+            sim.steps[i],
+            800,
+          ),
+        )
+        .join('') +
+      '</div>' +
+      save() +
+      '</form></details>'
+    );
+  }
+  function simulatorView(p) {
+    const sim = M.simulator(p, locale());
+    const variant = {
+      takaful: 'shield-halved',
+      mobile: 'qrcode',
+      service: 'handshake',
+      subscription: 'repeat',
+      production: 'industry',
+      delivery: 'truck-fast',
+    }[sim.model];
+    const panel =
+      '<div class="sim-panel' +
+      (sim.blocked && sim.stage >= 2 ? ' blocked' : '') +
+      '"><div>' +
+      icon(variant) +
+      '<strong>' +
+      esc(sim.heading) +
+      '</strong><b dir="ltr">' +
+      sim.stage +
+      ' / ' +
+      sim.steps.length +
+      '</b></div><progress max="' +
+      sim.steps.length +
+      '" value="' +
+      sim.stage +
+      '"></progress><span dir="auto">' +
+      esc(sim.stage ? sim.ledger[sim.stage - 1] : p.offer) +
+      '</span></div>';
+    const steps = sim.steps
+      .map(
+        (label, i) =>
+          '<li class="' +
+          (i < sim.stage ? 'done' : '') +
+          '"><b>' +
+          esc(label) +
+          '</b><span>' +
+          esc(
+            i < sim.stage
+              ? sim.ledger[i]
+              : i >= sim.maxStage && sim.stage >= 2
+                ? t('Bloqué', 'موقوف')
+                : t('En attente', 'في الانتظار'),
+          ) +
+          '</span></li>',
+      )
+      .join('');
+    return (
+      '<div class="lab-grid"><form id="simulation" class="box"><div class="eyebrow">' +
+      t('Prototype • simulation uniquement', 'نموذج تجريبي • محاكاة فقط') +
+      '</div>' +
+      panel +
+      '<div class="fields">' +
+      sim.inputs
+        .map(([k, l, , max]) =>
+          num(k, l, sim.values[k], [0, max], ['quantity', 'capacity', 'connected'].includes(k) ? 1 : 'any'),
+        )
+        .join('') +
+      '</div><ol class="operations">' +
+      steps +
+      '</ol><p role="status">' +
+      (sim.stage >= 2 ? esc(sim.outcome) : '') +
+      '</p><div class="actions">' +
+      '<button class="primary" type="submit"' +
+      (sim.stage < sim.maxStage ? '' : ' hidden') +
+      '>' +
+      esc(sim.steps[sim.stage] || sim.steps[0]) +
+      '</button>' +
+      btn('resetSim', t('Recommencer', 'بدء محاكاة جديدة'), 'rotate-left') +
+      '</div></form><div class="box"><h3>' +
+      t('Évaluation et tarification', 'التقييم والتسعير') +
+      '</h3>' +
+      sim.summary.map((line) => '<h4>' + esc(line) + '</h4>').join('') +
+      '<p>' +
+      esc(sim.method) +
+      '</p><p class="help">' +
+      t(
+        'Exercice indépendant des prévisions. Aucun transfert réel. Modifier un paramètre relance le parcours.',
+        'تمرين مستقل عن التوقعات ولا ينفذ أي تحويل حقيقي. تغيير قيمة يعيد تشغيل التجربة.',
+      ) +
+      '</p>' +
+      btn('tab:plan', t('Hypothèses', 'الفرضيات'), 'calculator') +
+      '</div></div>' +
+      workflowEditor(p)
     );
   }
   function dashboard(p) {
@@ -232,16 +642,21 @@
   }
   function home(p) {
     const solar = p.kind === 'solar';
-    return `<div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
- <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator', 'primary')}</div></div>
+    return `<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
+ <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
  <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
  ${solar ? '' : dashboard(p)}<h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${db.items.map((v, i) => `<button type="button" data-do="pick:${i}" aria-pressed="${i === db.active}">${icon({ solar: 'solar-panel', takaful: 'shield-halved', mobile: 'mobile-screen', custom: 'book-open' }[v.kind])}<span dir="auto">${esc(displayName(v, i))}</span>${i === db.active ? icon('circle-check') : ''}</button>`).join('')}</div>`;
   }
+  const consentText = () =>
+    t(
+      'Le titre ou des mots-clés servent à interroger Crossref et des indicateurs de la Banque mondiale. Seuls le sujet, les trois précisions et les références sont transmis au modèle. Évitez toute donnée personnelle. Les chiffres proposés sont des hypothèses à valider.',
+      'يُستخدم العنوان أو كلمات مفتاحية للبحث في Crossref ومؤشرات البنك الدولي. يتلقى النموذج الموضوع والتفاصيل الثلاثة والمراجع فقط. تجنب أي معلومات شخصية. الأرقام المقترحة فرضيات تحتاج للتحقق.',
+    );
   function assistant() {
-    return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Décrivez votre idée. Les propositions sont enregistrées séparément et restent modifiables.', 'صف فكرتك. تُحفظ المقترحات في دراسة مستقلة قابلة للتعديل.')}</p>
- <div class="fields">${brief({})}</div>
- <div class="actions">${btn('prefill', t('Reprendre le sujet actif', 'استخدام الموضوع الحالي'), 'copy')}<button type="submit" class="primary">${icon('wand-magic-sparkles')}${t('Générer avec l’IA', 'توليد بالذكاء الاصطناعي')}</button><button type="submit" value="template">${t('Créer sans IA', 'إنشاء دون ذكاء اصطناعي')}</button></div>
- <p class="help">${t('L’assistant en ligne utilise uniquement les quatre champs ci-dessus, sans les réponses. N’y saisissez pas de données personnelles. Vérifiez le brouillon et les seuils avant la collecte.', 'يرسل المساعد إلى خدمة الذكاء الاصطناعي الحقول الأربعة أعلاه فقط دون إجابات الاستبيان. لا تكتب بيانات شخصية. راجع المسودة والعتبات قبل الجمع.')}</p>
+    return `<form id="make" class="box"><h3>${t('Préparer une nouvelle étude', 'إعداد دراسة جديدة')}</h3><p>${t('Un titre suffit. Le public, le service et la problématique sont facultatifs. Le dossier généré sera enregistré séparément.', 'يكفي عنوان الفكرة. الفئة والخدمة والإشكالية اختيارية. تحفظ المسودة في نسخة مستقلة قابلة للتعديل.')}</p>
+ <div class="fields">${brief({}, true)}</div>
+ <div class="actions">${study() ? btn('prefill', t('Reprendre le sujet actif', 'استخدام الموضوع الحالي'), 'copy') : ''}<button type="submit" class="primary">${icon('wand-magic-sparkles')}${t('Rechercher et préparer le dossier complet', 'بحث وإعداد الدراسة كاملة')}</button><button type="submit" value="template">${t('Créer sans IA', 'إنشاء دون ذكاء اصطناعي')}</button></div>
+ <p class="help">${consentText()}</p>
  <details class="help"><summary>${t('Modèle local facultatif', 'نموذج محلي اختياري')}</summary><p>${t('WebGPU requis. Premier téléchargement d’environ 1 Go.', 'يتطلب WebGPU وتنزيل نحو 1 غيغابايت أول مرة.')}</p><button type="submit" value="local">${t('Générer sur cet appareil', 'التوليد على الجهاز')}</button></details></form>`;
   }
   function edit(p) {
@@ -250,10 +665,10 @@
       method: t('Méthode et échantillonnage', 'المنهجية والعينة'),
       technical: t('Faisabilité technique et opérations', 'الجدوى التقنية والتشغيلية'),
       risk: t('Risques et mesures', 'المخاطر والتدابير'),
-      sources: t('Références vérifiées', 'المراجع المتحقق منها'),
+      sources: t('Sources et références à contrôler', 'المصادر والمراجع المطلوب تدقيقها'),
       notes: t('Interprétation et recommandations', 'التفسير والتوصيات'),
     };
-    return `<form id="edit" class="box"><h3>${t('Dossier de recherche', 'ملف البحث')}</h3><p>${t('Pour changer de sujet, créez une autre étude afin de préserver les réponses.', 'لتغيير الموضوع أنشئ دراسة أخرى للحفاظ على الإجابات.')}</p><div class="fields">${brief(p)}${Object.entries(
+    return `<form id="edit" class="box"><h3>${t('Dossier de recherche', 'ملف البحث')}</h3><p>${t('Pour changer de sujet, créez une autre étude afin de préserver les réponses.', 'لتغيير الموضوع أنشئ دراسة أخرى للحفاظ على الإجابات.')}</p><div class="fields">${brief(p)}${p.research ? field('market', t('Marché et concurrence', 'السوق والمنافسة'), p.research.market, 800) + field('impact', t('Impact et mesure', 'الأثر وقياسه'), p.research.impact, 800) + field('rationale', t('Justification des hypothèses', 'مبررات الفرضيات'), p.research.rationale, 800) : ''}${Object.entries(
       names,
     )
       .map(([k, l]) => field(k, l, p[k], 3000, !['sources', 'notes'].includes(k)))
@@ -319,7 +734,9 @@
           (row) =>
             '<tr>' +
             row
-              .map((v, i) => (i ? '<td dir="ltr">' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>'))
+              .map((v, i) =>
+                i ? '<td dir="ltr">' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>',
+              )
               .join('') +
             '</tr>',
         )
@@ -421,7 +838,9 @@
             heading +
             '</h4><div class="fields">' +
             keys
-              .map((k) => num(k, labels[k], b[k], M.planLimits[k], ['market', 'term'].includes(k) ? 1 : 'any'))
+              .map((k) =>
+                num(k, labels[k], b[k], M.planLimits[k], ['market', 'term'].includes(k) ? 1 : 'any'),
+              )
               .join('') +
             '</div>',
         )
@@ -563,19 +982,29 @@
   }
   const canPresent = () => Boolean(window.PaygAuth?.isAdmin?.());
   function output(p) {
+    const parts = report(p);
+    const contents =
+      p.kind === 'solar'
+        ? parts
+        : O.dossier(p, parts).chapters.flatMap((c) => [
+            { heading: c.heading, lines: [], chapter: true },
+            ...c.items,
+          ]);
     return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
  <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
- <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}"><h2>${esc(p.title)}</h2>${report(p)
+ <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}"><h2>${esc(p.title)}</h2>${contents
    .map(
      (s, i) =>
-       `<h3>${i + 1}. ${esc(s.heading)}</h3>${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}${tableHTML(s.table)}`,
+       `${s.chapter ? '<h2>' + esc(s.heading) + '</h2>' : '<h3>' + esc(s.heading) + '</h3>'}${s.lines.map((l) => '<p>' + esc(l) + '</p>').join('')}${tableHTML(s.table)}`,
    )
    .join('')}</article>`;
   }
 
   const views = {
+    manage,
+    simulator: simulatorView,
     strategy: strategyView,
     plan: planView,
     sensitivity: sensitivityView,
@@ -591,20 +1020,44 @@
   };
   function render() {
     if (!db) return;
+    if (!study()) {
+      document.documentElement.classList.add('other-study', 'studio-detail');
+      document.title = 'MACHROUI';
+      $('printArea')?.replaceChildren();
+      host.innerHTML =
+        '<div class="lab-bar">' +
+        btn('tab:assistant', t('Nouvelle idée', 'فكرة جديدة'), 'plus') +
+        btn('tab:manage', t('Administration', 'الإدارة'), 'users') +
+        '</div><div id="cloudState"></div><div id="labStatus"></div><div id="labView">' +
+        (tab === 'assistant' ? assistant() : manage()) +
+        '</div>';
+      status(state);
+      return;
+    }
     const p = study(),
       solar = p.kind === 'solar';
+    if (member) setSolar(solar);
+    if (solar && ['plan', 'strategy', 'timeline', 'sensitivity', 'simulator'].includes(tab)) tab = 'home';
     document.documentElement.classList.toggle('other-study', !solar);
     document.documentElement.classList.toggle('studio-detail', tab !== 'home');
     $('printArea')?.replaceChildren();
     document.title = p.name + ' • MACHROUI | مَشروعي';
     const names = {
       home: t('Accueil', 'الرئيسية'),
-      assistant: t('Assistant IA', 'مساعد ذكي'),
+      ...(!member
+        ? { assistant: t('Assistant IA', 'مساعد ذكي'), manage: t('Administration', 'الإدارة') }
+        : {}),
       edit: t('Étude', 'الدراسة'),
       questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
       collect: t('Collecte', 'الجمع'),
       results: t('Résultats', 'النتائج'),
-      ...(!solar ? { strategy: t('PESTEL & SWOT', 'PESTEL وSWOT'), plan: t('Hypothèses', 'الفرضيات') } : {}),
+      ...(!solar
+        ? {
+            simulator: t('Simulateur • prototype', 'محاكي المشروع'),
+            strategy: t('PESTEL & SWOT', 'PESTEL وSWOT'),
+            plan: t('Hypothèses', 'الفرضيات'),
+          }
+        : {}),
       finance: solar ? t('Finances', 'المالية') : t('Finances • VAN & TRI', 'المالية • VAN وTRI'),
       ...(!solar
         ? {
@@ -624,7 +1077,18 @@
    )
    .join('')}</nav>
  <div id="labStatus" role="status" hidden></div><div id="labView">${views[tab](p)}</div>
- <div class="help">${icon('lock')} ${t('Dossiers privés par superviseur. Une copie locale est conservée pour les interruptions de connexion.', 'الدراسات خاصة بكل مشرف، وتُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
+ <div class="help">${icon('lock')} ${t('Les membres ne voient que leur projet attribué. Une copie locale est conservée pour les interruptions de connexion.', 'يرى كل عضو مشروعه المسند فقط. تُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
+    if (member) {
+      host
+        .querySelectorAll(
+          '.lab-bar,.library-title + .projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
+        )
+        .forEach((n) => n.remove());
+      host.querySelector(':scope > .help').textContent = t(
+        'Projet partagé • modifications synchronisées avec l’équipe.',
+        'مشروع مشترك، تتم مزامنة التعديلات مع الفريق.',
+      );
+    }
     status(state);
     dirty = false;
     if (tab === 'home' && solar) window.dispatchEvent(new Event('resize'));
@@ -632,9 +1096,73 @@
   const canLeave = () =>
     !dirty || confirm(t('Quitter sans enregistrer les changements ?', 'المغادرة دون حفظ التعديلات؟'));
   function change(action) {
-    if (!db) return;
+    if (action === 'sync') return cloud?.refresh();
+    if (!db || managing) return;
     const [k, v] = action.split(':'),
       p = study();
+    if (
+      member &&
+      (['pick', 'copy', 'variant', 'import', 'localize', 'prefill'].includes(k) ||
+        ['tab:assistant', 'tab:manage'].includes(action))
+    )
+      return;
+    if (
+      k === 'latest' &&
+      member &&
+      state === 'memberConflict' &&
+      confirm(t('Recharger la version en ligne ?', 'تحميل النسخة المشتركة؟'))
+    ) {
+      localStorage.setItem(key + '.conflict.' + crypto.randomUUID(), raw);
+      localStorage.removeItem(key);
+      login(window.PaygAuth.user());
+      return;
+    }
+    if (['assign', 'trash', 'recover'].includes(k)) return administer(k, v);
+    if (k === 'enrich') {
+      if (!canLeave()) return;
+      const token = ++job;
+      const button = host.querySelector('[data-do=enrich]');
+      if (button) button.disabled = true;
+      info(t('Recherche et simulation des hypothèses…', 'جارٍ البحث وإعداد الفرضيات والمحاكاة…'));
+      ResearchAI.dossier(p, p, db.sync[db.active].id)
+        .then((candidate) => {
+          if (job !== token) return;
+          if (member) {
+            const article = document.createElement('article');
+            article.className = 'box';
+            article.dir = candidate.lang === 'ar' ? 'rtl' : 'ltr';
+            article.innerHTML =
+              '<h3>' +
+              t(
+                'Aperçu IA • aucune modification de l’étude partagée',
+                'معاينة ذكية • لم تتغير الدراسة المشتركة',
+              ) +
+              '</h3>' +
+              sectionsHTML(report(candidate));
+            $('labView').replaceChildren(article);
+            info(t('Aperçu non enregistré', 'معاينة غير محفوظة'));
+          } else {
+            candidate.name = p.name.slice(0, 206) + ' · IA ' + (db.items.length + 1);
+            commit(candidate, true, 'edit');
+          }
+        })
+        .catch((e) => {
+          if (job !== token) return;
+          if (e.status === 401) return status('revoked');
+          info(
+            t(
+              'Dossier IA indisponible. Votre projet est conservé. Réessayez ou ouvrez Assistant IA.',
+              'تعذر توليد الدراسة. مشروعك محفوظ. أعد المحاولة أو افتح المساعد.',
+            ),
+            true,
+          );
+        })
+        .finally(() => {
+          if (button) button.disabled = false;
+        });
+      return;
+    }
+    if (k === 'resetSim') return commit({ ...p, simulation: { stage: 0 } });
     if (k === 'variant') {
       const form = $('plan');
       if (!form.reportValidity()) return;
@@ -653,7 +1181,9 @@
     if (k === 'cashcsv') {
       const lines = O.analytical(p).find((s) => s.group === 'monthly').table;
       const csv = lines
-        .map((row) => row.map((v) => '"' + String(v).replaceAll('"', '""').replaceAll(' ', '') + '"').join(';'))
+        .map((row) =>
+          row.map((v) => '"' + String(v).replaceAll('"', '""').replaceAll(' ', '') + '"').join(';'),
+        )
         .join('\r\n');
       return O.download(
         new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }),
@@ -683,7 +1213,7 @@
       else if (canLeave()) commit(M.create(p.kind, locale()), true, 'home');
       return;
     }
-    if (k === 'prefill') {
+    if (k === 'prefill' && p) {
       for (const name of ['title', 'problem', 'audience', 'offer']) $('make').elements[name].value = p[name];
       dirty = true;
     }
@@ -720,6 +1250,16 @@
   });
   host.addEventListener('input', (e) => {
     if (e.target.form) dirty = true;
+    if (e.target.form?.id === 'simulation') {
+      const sim = M.simulator(study(), locale()),
+        form = e.target.form;
+      const changed = sim.inputs.some(([k]) => Number(form.elements[k].value) !== sim.values[k]);
+      const next = form.querySelector('[type=submit]');
+      if (next) {
+        next.hidden = !changed && sim.stage >= sim.maxStage;
+        next.textContent = changed ? sim.steps[0] : sim.steps[sim.stage] || sim.steps[0];
+      }
+    }
     if (e.target.form?.id === 'plan' && e.target.form.checkValidity())
       $('planPreview').innerHTML = metricsHTML(planFrom(e.target.form, study()));
     if (e.target.form?.id === 'sensitivity' && e.target.form.checkValidity())
@@ -732,7 +1272,10 @@
       $('pilotMetrics').innerHTML = form.checkValidity()
         ? pilotMetrics(
             M.pilot(
-              { ...study(), pilot: Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)])) },
+              {
+                ...study(),
+                pilot: Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)])),
+              },
               locale(),
             ),
           )
@@ -742,6 +1285,12 @@
   host.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.id === 'labPick') change('pick:' + el.value);
+    if (el.form?.id === 'workflow' && el.name === 'model') {
+      const sim = M.simulator({ ...study(), workflow: { model: el.value } });
+      const fields = el.form.elements;
+      fields.unit.value = sim.inputs[0][1];
+      ['start', 'control', 'finish'].forEach((k, i) => (fields[k].value = sim.steps[i]));
+    }
     if (el.name.startsWith('type')) {
       const [label, threshold] = [...el.closest('.qopts').children].slice(1);
       label.hidden = threshold.hidden = el.value !== 'binary';
@@ -768,6 +1317,15 @@
       p = study(),
       data = Object.fromEntries(new FormData(f));
     for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'workflow' && p.kind === 'custom')
+      return commit({ ...p, workflow: data, simulation: { stage: 0 } });
+    if (f.id === 'simulation') {
+      const values = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
+      const prev = M.simulator(p),
+        stage = Object.keys(values).some((k) => values[k] !== prev.values[k]) ? 1 : prev.stage + 1;
+      if (stage > prev.maxStage) return;
+      return commit({ ...p, simulation: { ...values, stage } });
+    }
     if (f.id === 'strategy') return commit({ ...p, strategy: data });
     if (f.id === 'plan') return commit(planFrom(f, p));
     if (f.id === 'sensitivity') return commit({ ...p, plan: { ...M.plan(p), shock: Number(data.shock) } });
@@ -775,7 +1333,15 @@
       commit({ ...p, pilot: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])) });
       $('pilot')?.scrollIntoView();
     }
-    if (f.id === 'edit') commit({ ...p, ...data, sample: +data.sample });
+    if (f.id === 'edit') {
+      const extra = {};
+      if (p.research)
+        for (const k in p.research) {
+          extra[k] = data[k];
+          delete data[k];
+        }
+      commit({ ...p, ...data, ...(p.research ? { research: extra } : {}), sample: +data.sample });
+    }
     if (f.id === 'questions') commit({ ...p, questions: readQuestions() });
     if (f.id === 'finance')
       commit({ ...p, params: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, +v])) });
@@ -789,9 +1355,13 @@
       commit({ ...p, answers: [...p.answers, row] }, false, 'results');
     }
     if (f.id === 'make') {
-      if (Object.values(data).some((x) => !x)) return info(t('Complétez le sujet.', 'أكمل بيانات الفكرة.'), true);
-      const same = ['title', 'audience', 'offer', 'problem'].every((k) => p[k] === data[k]);
-      const base = same && p.kind !== 'custom' ? M.create(p.kind, p.lang) : M.create('custom', locale(), data);
+      if (member) return;
+      const mode = e.submitter?.value;
+      if (!data.title) return info(t('Indiquez un titre.', 'اكتب عنوانًا.'), true);
+      if (['local', 'template'].includes(mode) && Object.values(data).some((x) => !x))
+        return info(t('Complétez le sujet.', 'أكمل بيانات الفكرة.'), true);
+      const same = p && ['title', 'audience', 'offer', 'problem'].every((k) => p[k] === data[k]);
+      const base = same ? M.create(p.kind, p.lang, data) : M.create('custom', locale(), data);
       if (same) {
         Object.assign(base, data);
         base.name = p.name.slice(0, 215) + ' · v' + (db.items.length + 1);
@@ -808,11 +1378,15 @@
       const local = e.submitter?.value === 'local';
       info(t('Préparation de l’étude et des questions…', 'جارٍ إعداد الدراسة والأسئلة…'));
       try {
-        const candidate = await (local ? ResearchAI.generate : ResearchAI.online)(base, (n) => {
-          if (token === job)
-            info(n < 100 ? t('Chargement', 'تنزيل') + ' · ' + n + ' %' : t('Rédaction…', 'جارٍ الإعداد…'));
-        });
-        if (token === job) commit(candidate, true, 'questions');
+        const candidate = await (local
+          ? ResearchAI.generate(base, (n) => {
+              if (token === job)
+                info(
+                  n < 100 ? t('Chargement', 'تنزيل') + ' · ' + n + ' %' : t('Rédaction…', 'جارٍ الإعداد…'),
+                );
+            })
+          : ResearchAI.dossier({ ...data, kind: base.kind, lang: base.lang }, same ? base : null));
+        if (token === job) commit(candidate, true, local ? 'questions' : 'edit');
       } catch (error) {
         if (token === job) {
           if (error.reason === 'revoked') {
@@ -830,7 +1404,10 @@
                   'انتهت الجلسة. سجّل الدخول مجددًا للتوليد.',
                 )
               : error.status === 429
-                ? t('Limite temporaire. Réessayez dans une minute.', 'بلغت الحد المؤقت. أعد المحاولة بعد دقيقة.')
+                ? t(
+                    'Limite temporaire. Réessayez dans une minute.',
+                    'بلغت الحد المؤقت. أعد المحاولة بعد دقيقة.',
+                  )
                 : error.status === 400
                   ? t('Vérifiez les quatre champs du projet.', 'تحقق من حقول المشروع الأربعة.')
                   : error.reason === 'format' || error.message === 'format'
@@ -863,7 +1440,7 @@
     info(t('Préparation du fichier…', 'جارٍ إعداد الملف…'));
     try {
       const word = type === 'word';
-      if (!(word ? window.docx : window.PptxGenJS))
+      if ((p.kind === 'solar' || !word) && !(word ? window.docx : window.PptxGenJS))
         await new Promise((ok, fail) => {
           const script = document.createElement('script');
           script.src = word ? 'vendor/docx.iife.js' : 'vendor/pptxgen.bundle.js';
@@ -871,7 +1448,12 @@
           script.onerror = fail;
           document.head.append(script);
         });
-      const blob = type === 'defense' ? await O.slides(p, O.defense(p, parts)) : await O[type](p, parts);
+      const blob =
+        p.kind !== 'solar'
+          ? await O.academic(p, parts, type)
+          : type === 'defense'
+            ? await O.slides(p, O.defense(p, parts))
+            : await O[type](p, parts);
       if (token === job) {
         O.download(
           blob,

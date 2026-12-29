@@ -66,14 +66,16 @@
   /* Construit la présentation et retourne { bytes: Uint8Array, count } (sans la télécharger) */
   async function build(ctx) {
     await loadLib();
-    const a = R.analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
+    const d = ctx.dossier, ar = d?.p.lang === 'ar';
+    const a = d ? {team:ctx.team,date:ctx.date,res:{}} : R.analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
     const cen = res.central, pru = res.prudent, dyn = res.dynamique, SC = R.SC;
-    const assets = root.PAYG_ASSETS || {};
+    const assets = d ? { instLogo:root.PAYG_ASSETS?.instLogo, logoSvg:ctx.logoSvg } : root.PAYG_ASSETS || {};
     const isLight = ctx.theme ? ctx.theme === 'light' : !!(assets.isLight ? assets.isLight() : (typeof document !== 'undefined' && document.documentElement.classList.contains('light')));
     const T = makeTheme(isLight);
     const pres = new root.PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';
     pres.title = 'Étude de faisabilité — Solar PAYG Mauritanie'; pres.author = 'Solar PAYG Mauritanie'; pres.company = 'Solar PAYG Mauritanie';
+    if(d){pres.title=d.p.title;pres.author=pres.company='MACHROUI • ISCAE';}
     let logo = null;
     let logoBig = null;
     try { if (assets.logoSvg) { // deux tailles : petite (en-tête des diapositives, fichier léger) et grande (couverture / fin)
@@ -84,6 +86,8 @@
     // Capture du prototype dans le thème actif (sombre / clair) ; repli sur la version sombre si la claire est absente
     const shotUri = (k) => (assets.shot ? assets.shot(k, isLight) : (assets.shots && assets.shots[k]) || null);
     const STEPS = { 1: 'Étape 1/7 · Problème en Mauritanie', 2: 'Étape 2/7 · Enquête → preuve du besoin', 3: 'Étape 3/7 · Étude de marché → demande', 4: 'Étape 4/7 · Prototype → démonstration', 5: 'Étape 5/7 · Hypothèses financières', 6: 'Étape 6/7 · Faisabilité → rentabilité et risques', 7: 'Étape 7/7 · Conclusion → décision' };
+    const arabicPlan=['الإشكالية في موريتانيا','الاستبيان','دراسة السوق','النموذج التجريبي','الفرضيات المالية','الجدوى والمخاطر','الخلاصة'];
+    if(ar)arabicPlan.forEach((label,i)=>{STEPS[i+1]=label+' · '+(i+1)+'/7';});
     const nTxt = has ? num(a.n) + ' répondant' + (a.n > 1 ? 's' : '') : null;
     const L = noEmoji;
     let count = 0;
@@ -127,7 +131,7 @@
         s.addText('ISCAE', { x: W - 2.45, y: 1.14, w: 1.4, h: 0.22, fontFace: FONT, fontSize: 9, bold: true, color: T.muted, align: 'center', charSpacing: 2, margin: 0, isTextBox: true, objectName: '!!inst3' });
       }
       s.addShape(pres.ShapeType.line, { x: 0.5, y: H - 0.5, w: W - 1, h: 0, line: { color: T.line, width: 0.75 }, objectName: 'Filet de pied' });
-      s.addText('© 2027 Solar PAYG Mauritanie — ISCAE · Banque et Assurance — MDA — Tous droits réservés   |   Département Management, Economie et Droit', { x: 0.5, y: H - 0.45, w: 10.5, h: 0.3, fontFace: FONT, fontSize: 10, color: T.muted, margin: 0, isTextBox: true, objectName: 'Pied de page' });
+      s.addText(d ? '© 2027 MACHROUI — ISCAE · Banque et Assurance — MDA' : '© 2027 Solar PAYG Mauritanie — ISCAE · Banque et Assurance — MDA — Tous droits réservés   |   Département Management, Economie et Droit', { x: 0.5, y: H - 0.45, w: 10.5, h: 0.3, fontFace: FONT, fontSize: 10, color: T.muted, margin: 0, isTextBox: true, objectName: 'Pied de page' });
       s.addText(String(count), { x: W - 1.1, y: H - 0.45, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: T.ac(K.green), align: 'right', margin: 0, isTextBox: true, objectName: 'Numéro' });
       s._chrome = false;
       if (notes) s.addNotes(notes);
@@ -213,32 +217,70 @@
         s.addText('ISCAE', { x: W - 2.5, y: 0.36, w: 1.95, h: 0.88, fontFace: FONT, fontSize: 30, bold: true, color: '0F172A', charSpacing: 2, margin: 0, valign: 'middle', isTextBox: true });
         s._g = null;
       }
-      s.addText('SOUTENANCE — ÉTUDE DE FAISABILITÉ', { x: 3.5, y: 0.8, w: 6.1, h: 0.4, fontFace: FONT, fontSize: 16, bold: true, color: T.kicker, charSpacing: 3, margin: 0, isTextBox: true, objectName: 'FX2~float' });
-      s.addText('Financement PAYG de l’énergie solaire en Mauritanie', { x: 3.5, y: 1.5, w: 9.3, h: 1.5, fontFace: FONT, fontSize: 36, bold: true, color: T.head, margin: 0, valign: 'top', isTextBox: true, fit: 'shrink', objectName: 'FX3~float' });
+      s.addText(ar ? 'مناقشة مشروع التخرج' : 'SOUTENANCE — ÉTUDE DE FAISABILITÉ', { x: 3.5, y: 0.8, w: 6.1, h: 0.4, fontFace: FONT, fontSize: 16, bold: true, color: T.kicker, charSpacing: 3, margin: 0, isTextBox: true, objectName: 'FX2~float' });
+      s.addText(d ? d.p.title : 'Financement PAYG de l’énergie solaire en Mauritanie', { x: 3.5, y: 1.5, w: 9.3, h: 1.5, fontFace: FONT, fontSize: d ? (d.p.title.length>120?20:26) : 36, bold: true, rtlMode:!!ar, color: T.head, margin: 0, valign: 'top', isTextBox: true, fit: 'shrink', objectName: 'FX3~float' });
       s.addShape(pres.ShapeType.rect, { x: 3.5, y: 3.05, w: 2.2, h: 0.05, fill: { color: T.ringA }, line: { color: T.ringA, width: 0 }, objectName: 'FX4~wipe' });
-      s.addText('Scoring de crédit · Micro-assurance · Paiement mobile · Verrouillage à distance (IoT)', { x: 3.5, y: 3.3, w: 9.3, h: 0.5, fontFace: FONT, fontSize: 16, color: T.sub, margin: 0, isTextBox: true, objectName: 'FX5~float' });
-      s.addText('Solar PAYG Mauritanie 2027', { x: 3.5, y: 4.1, w: 9.3, h: 0.5, fontFace: FONT, fontSize: 22, bold: true, color: T.head, margin: 0, isTextBox: true, objectName: 'FX6~float' });
+      s.addText(d ? d.p.offer : 'Scoring de crédit · Micro-assurance · Paiement mobile · Verrouillage à distance (IoT)', { x: 3.5, y: 3.3, w: 9.3, h: 0.5, fontFace: FONT, fontSize: d?13:16, fit:'shrink', color: T.sub, margin: 0, isTextBox: true, objectName: 'FX5~float' });
+      s.addText(d ? 'MACHROUI  •  ISCAE 2027' : 'Solar PAYG Mauritanie 2027', { x: 3.5, y: 4.1, w: 9.3, h: 0.5, fontFace: FONT, fontSize: 22, bold: true, color: T.head, margin: 0, isTextBox: true, objectName: 'FX6~float' });
       const team = (a.team && a.team.length ? a.team : []).join('  ·  ');
       if (team) s.addText(team, { x: 3.5, y: 4.6, w: 9.3, h: 0.65, fontFace: FONT, fontSize: 15, color: T.gold, margin: 0, isTextBox: true, objectName: 'FX7~float' });
       s.addText('Spécialité : Banque et Assurance', { x: 3.5, y: 5.35, w: 9.3, h: 0.4, fontFace: FONT, fontSize: 17, bold: true, color: T.ac(K.green), margin: 0, valign: 'middle', isTextBox: true, objectName: 'FX9~float' });
       s.addText('Département Management, Economie et Droit', { x: 0.7, y: 6.15, w: 8, h: 0.4, fontFace: FONT, fontSize: 16, bold: true, color: T.head, margin: 0, isTextBox: true, objectName: 'FX8~float' });
-      s.addText('© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés  ·  Généré le ' + (a.date || ''), { x: 0.7, y: 6.65, w: 11.5, h: 0.3, fontFace: FONT, fontSize: 11, color: T.muted, margin: 0, isTextBox: true, objectName: 'FX9~fade' });
-      s.addNotes('Présenter le projet en une phrase : une entreprise qui finance des kits solaires et se fait rembourser par petits paiements mobiles. Annoncer le fil de la soutenance : problème, enquête, marché, prototype, finance, faisabilité, conclusion.');
+      s.addText(d ? '© 2027 MACHROUI — MDA · '+a.date : '© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés  ·  Généré le ' + (a.date || ''), { x: 0.7, y: 6.65, w: 11.5, h: 0.3, fontFace: FONT, fontSize: 11, color: T.muted, margin: 0, isTextBox: true, objectName: 'FX9~fade' });
+      s.addNotes(d ? d.p.objective : 'Présenter le projet en une phrase : une entreprise qui finance des kits solaires et se fait rembourser par petits paiements mobiles. Annoncer le fil de la soutenance : problème, enquête, marché, prototype, finance, faisabilité, conclusion.');
     }
 
     /* =========================== PLAN DE LA SOUTENANCE =========================== */
     {
-      const s = slide('Plan de la soutenance', null, 'Annoncer les sept étapes du fil conducteur : chaque diapositive porte le numéro de l’étape à laquelle elle appartient.');
+      const s = slide(ar ? 'خطة المناقشة' : 'Plan de la soutenance', null, ar ? arabicPlan.join(' · ') : 'Annoncer les sept étapes du fil conducteur : chaque diapositive porte le numéro de l’étape à laquelle elle appartient.');
       const cols = [K.orangeDark, K.orangeDark, K.blue, K.green, K.blueDark, K.greenDark, K.orange];
       const sub = ['Contexte et problématique', 'Preuve du besoin', 'Estimation de la demande', 'Démonstration de la solution', 'Coûts et revenus', 'Rentabilité et risques', 'Décision et prochaines étapes'];
-      D.STORY.forEach((st, i) => {
+      const story = ar ? arabicPlan.map((name,i)=>[name,'',['السياق والحاجة','منهج جمع البيانات','الطلب والمنافسة','آلية التشغيل','الإيرادات والتكاليف','الربحية والحساسية','القرار والخطوات المقبلة'][i]]) : D.STORY;
+      story.forEach((st, i) => {
         const row = i < 4 ? 0 : 1, col = i < 4 ? i : i - 4, n = row === 0 ? 4 : 3, w = row === 0 ? 2.95 : 3.95, gap = row === 0 ? 0.17 : 0.24;
         const x = 0.5 + col * (w + gap), y = 1.75 + row * 2.4;
         card(s, x, y, w, 2.15, (i + 1) + '. ' + (st[0] + ' ' + st[1]).trim(), st[2] ? st[2].charAt(0).toUpperCase() + st[2].slice(1) + '.' : sub[i] + '.', cols[i], { hs: row === 0 ? 14 : 16, bs: 14 });
       });
-      txt(s, 'Chaque étape s’appuie sur la précédente : le besoin (enquête) justifie le marché, le marché justifie le prototype, le prototype fonde les hypothèses financières, et celles-ci conduisent à la décision.', { x: 0.5, y: 6.5, w: 12.3, h: 0.5, fontSize: 12, italic: true, color: T.muted });
+      txt(s, ar ? 'من سؤال البحث إلى قرار الجدوى باختبار الطلب والتشغيل والفرضيات المالية.' : 'Chaque étape s’appuie sur la précédente : le besoin (enquête) justifie le marché, le marché justifie le prototype, le prototype fonde les hypothèses financières, et celles-ci conduisent à la décision.', { x: 0.5, y: 6.5, w: 12.3, h: 0.5, fontSize: 12, italic: true, color: T.muted });
     }
 
+    if (d) {
+      for (const item of d.slides) {
+        const {heading, step, chart, lines, table} = item;
+        if (chart) {
+          const s=slide(chart.title,step,chart.title);
+          chartBar(s,chart.categories,chart.series,{x:.65,y:1.8,w:12,h:4.85},{line:chart.line,values:!chart.line});
+          continue;
+        }
+        root.ResearchOutput.chunks(lines).forEach((block,page)=>{
+          const s=slide(heading+(page?' · '+(page+1):''),step,block.join('\n'));
+          const weights=block.map(line=>Math.max(2,line.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/75)),0)));
+          let y=1.58;
+          block.forEach((line,i)=>{
+            const h=5.26*weights[i]/weights.reduce((a,b)=>a+b,0);
+            const accent=[T.ringA,T.ac(K.green),T.gold,T.ac(K.blue)][i];
+            grp(s,()=>{
+              s.addShape(pres.ShapeType.roundRect,{x:.52,y,w:12.28,h:h-.09,fill:{color:T.card},line:{color:T.line,width:.75},rectRadius:.08});
+              s.addShape(pres.ShapeType.rect,{x:ar?12.71:.52,y:y+.08,w:.08,h:h-.25,fill:{color:accent},line:{transparency:100}});
+              txt(s,line,{x:.84,y:y+.03,w:11.62,h:h-.17,align:ar?'right':'left',rtlMode:ar,valign:'middle',fit:'shrink',fontSize:line.length>160?15:18});
+            });
+            y+=h;
+          });
+        });
+        if(table){
+          for(let i=1;i<table.length;i+=7){
+            const rows=[table[0],...table.slice(i,i+7)],cols=table[0].length;
+            const s=slide(heading+(table.length>8?' · '+Math.ceil(i/7):''),step,heading);
+            const first=cols===2?6.6:3.42;
+            s.addTable(rows.map((row,n)=>row.map((value,j)=>n?td(value,{align:j||ar?'right':'left',bold:!j,fill:{color:n%2?T.card:T.cardAlt}}):th(String(value)))),
+              tableOpts({x:.62,y:1.76,w:12.05,colW:[first,...Array(cols-1).fill((12.05-first)/(cols-1))],rowH:.58,fontSize:cols>4?11:13,autoPage:false,rtlMode:ar}));
+          }
+        }
+      }
+      const end=slide(ar?'شكرًا لحسن الإصغاء':'Merci pour votre attention',7,d.p.problem);
+      txt(end,ar?'أسئلتكم وملاحظاتكم':'Questions et discussion',{x:.8,y:2.55,w:11.7,h:1,fontSize:36,bold:true,align:'center',color:T.head});
+      txt(end,d.p.title,{x:1,y:3.9,w:11.3,h:1.55,fontSize:21,align:'center',fit:'shrink',color:T.gold});
+    } else {
     /* =========================== 2. CONTEXTE =========================== */
     {
       const s = slide('Contexte', 1, 'Insister sur le contraste : fort besoin d’énergie, fort ensoleillement, paiement mobile déjà répandu, mais peu de financement adapté.');
@@ -496,6 +538,7 @@
       s.addNotes('Remercier le jury et inviter aux questions. Garder le prototype ouvert pour une démonstration si demandé.');
     }
 
+    }
     const raw = await pres.write({ outputType: 'uint8array' });
     let bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
     // Transitions + animations (module pptx-fx.js) ; en cas de problème, la présentation reste valide mais sans animation
