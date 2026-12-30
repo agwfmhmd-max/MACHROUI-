@@ -4,105 +4,89 @@ on:
     branches: [qa/pwa-913e343]
 permissions: {}
 jobs:
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 10
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
     steps:
-      - name: Safari home screen installation in an empty iPhone simulator
+      - name: Start an empty Pixel emulator with the Android SDK
         run: |
           set -eu
-          export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
-          id=$(xcrun simctl create PwaCheck com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-5)
-          xcrun simctl boot "$id"
-          trap 'xcrun simctl shutdown "$id" || true' EXIT
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          command -v xcodegen || brew install xcodegen
-          mkdir App Test
-          cat > project.yml <<'YML'
-          name: Install
-          settings:
-            GENERATE_INFOPLIST_FILE: YES
-            SWIFT_VERSION: 5.0
-            IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-          targets:
-            OpenApp:
-              type: application
-              platform: iOS
-              sources: [App]
-              settings:
-                PRODUCT_BUNDLE_IDENTIFIER: example.machroui.qa
-                INFOPLIST_KEY_UILaunchScreen_Generation: YES
-                INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-              scheme:
-                testTargets: [InstallTests]
-            InstallTests:
-              type: bundle.ui-testing
-              platform: iOS
-              sources: [Test]
-              settings:
-                PRODUCT_BUNDLE_IDENTIFIER: example.machroui.uitests
-                TEST_TARGET_NAME: OpenApp
-              dependencies:
-                - target: OpenApp
-          YML
-          cat > App/Open.swift <<'SWIFT'
-          import SwiftUI
-          @main struct OpenApp: App {
-            var body: some Scene { WindowGroup {
-              Link("Test website", destination: URL(string:"https://machroui.vercel.app/")!)
-            }}
-          }
-          SWIFT
-          cat > Test/Install.swift <<'SWIFT'
-          import XCTest
-          final class InstallTests: XCTestCase {
-            func testInstall() {
-              let a = XCUIApplication()
-              a.launch()
-              a.descendants(matching:.any)["Test website"].firstMatch.tap()
-              let b = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
-              XCTAssertTrue(b.wait(for:.runningForeground, timeout:20))
-              sleep(5)
-              if b.buttons["Continue"].exists { b.buttons["Continue"].tap() }
-              let install = b.buttons["Installer"].firstMatch
-              guard install.waitForExistence(timeout:32) else {
-                print("#test Safari", b.buttons.allElementsBoundByIndex.map{$0.label}); XCTFail("Page unavailable"); return
-              }
-              print("#test Safari loaded production installation control")
-              install.tap()
-              if b.buttons["Fermer"].waitForExistence(timeout:6) { b.buttons["Fermer"].tap() }
-              b.buttons["Share"].firstMatch.tap()
-              sleep(2)
-              let add = b.descendants(matching:.any)["Add to Home Screen"].firstMatch
-              for _ in 0..<4 {
-                if add.exists && add.isHittable { break }
-                b.swipeUp()
-              }
-              guard add.exists && add.isHittable else {
-                print("#test Share",b.buttons.allElementsBoundByIndex.map{$0.label}); XCTFail("Add command unavailable"); return
-              }
-              add.tap()
-              let submit=b.buttons["Add"].firstMatch
-              XCTAssertTrue(submit.waitForExistence(timeout:8))
-              submit.tap()
-              sleep(4)
-              XCUIDevice.shared.press(.home)
-              let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
-              let icon=spring.icons.matching(NSPredicate(format:"label CONTAINS[c] 'MACHROUI'")).firstMatch
-              for _ in 0..<4 {
-                if icon.exists && icon.isHittable {break}
-                spring.swipeLeft()
-              }
-              guard icon.exists && icon.isHittable else {XCTFail("No installed icon");return}
-              print("#test iOS home screen icon",icon.label)
-              icon.tap()
-              sleep(5)
-              let app=XCUIApplication(bundleIdentifier:"com.apple.webapp")
-              print("#test Standalone",app.state.rawValue,app.webViews.count)
-              XCTAssertTrue(app.wait(for:.runningForeground,timeout:10))
-              XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:15))
-            }
-          }
-          SWIFT
-          xcodegen generate
-          xcodebuild -quiet -scheme OpenApp -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO -resultBundlePath result.xcresult test 2>&1 | tee ios.log || { tail -25 ios.log; exit 1; }
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          test -rw /dev/kvm || sudo setfacl -m u:"$USER":rw /dev/kvm
+          image="system-images;android-33;google_apis_playstore;x86_64"
+          sdkmanager "$image" </dev/null | tail -c 350
+          echo no | avdmanager create avd -n mrphone -k "$image" -d pixel_5
+          ini=$(find "$HOME" -iname mrphone.ini -print -quit)
+          test -n "$ini"
+          export ANDROID_AVD_HOME="$(dirname "$ini")"
+          emulator -list-avds
+          emulator -avd mrphone -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3000 > /tmp/bootlog 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          sleep 4
+          kill -0 $! || { tail -14 /tmp/bootlog; exit 1; }
+          timeout 150 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 2; done' || { tail -12 /tmp/bootlog; exit 1; }
+          adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 1200000
+          adb shell pm list packages | grep -i chrome
+          adb shell am start -a android.intent.action.VIEW -d https://machroui.vercel.app/ -p com.android.chrome
+          python3 -u <<'PY'
+          import subprocess as sp, time,re,xml.etree.ElementTree as XML
+          def adb(*a):return sp.check_output(['adb','shell',*map(str,a)],timeout=20,text=True)
+          def read():
+            adb('uiautomator','dump','/sdcard/mr.xml')
+            return [(n.get('text') or n.get('content-desc') or '',n.get('bounds'),n.get('resource-id','').split('/')[-1]) for n in XML.fromstring(adb('cat','/sdcard/mr.xml')).iter('node')]
+          def tap(node):
+            a,b,c,d=map(int,re.findall(r'\d+',node[1]))
+            print('#test tap',node[0][:55])
+            adb('input','tap',(a+c)//2,(b+d)//2)
+          def labels(ns):
+            print('#test',[(x[0][:38] or x[2]) for x in ns if x[0] or x[2]][:20])
+          stage=0
+          for i in range(22):
+            time.sleep(2)
+            ns=read()
+            labels(ns)
+            pick=lambda pat:next((x for x in ns if re.fullmatch(pat,x[0],re.I)),None)
+            skip=pick("Use without an account|Don't sign in|No thanks|Not now|Skip|Continue without an account|Got it|Don’t allow|Don't allow")
+            if skip:tap(skip);continue
+            if stage==0:
+              install=pick('Installer|تثبيت')
+              if install:
+                time.sleep(5)
+                tap(install)
+                stage=1
+            elif stage==1:
+              install=pick('Install|Installer maintenant|Install app')
+              if install:
+                tap(install)
+                stage=2
+              elif pick('Fermer'):
+                tap(pick('Fermer'))
+                time.sleep(1)
+                menu=next(n for n in read() if n[2]=='menu_button' or n[0]=='More options')
+                tap(menu)
+                stage=3
+            elif stage==3:
+              opt=pick('Install app|Add to Home screen|Install MACHROUI')
+              if opt:tap(opt);stage=1
+              else:adb('input','swipe',820,1710,820,680,450)
+            elif stage==2:
+              ok=pick('Install|Add automatically|Add to Home screen')
+              if ok:tap(ok)
+              pkgs=adb('pm','list','packages')
+              apps=[k.split(':')[1] for k in pkgs.splitlines() if 'webapk.' in k]
+              if apps:
+                print('#test WebAPK registered',apps)
+                adb('monkey','-p',apps[0],'-c','android.intent.category.LAUNCHER','1')
+                time.sleep(6)
+                ui=read()
+                labels(ui)
+                assert any(re.search('MACHROUI|مشروعي|Connexion|Mot de passe|Membre',n[0],re.I) for n in ui)
+                assert not any(n[2]=='url_bar' for n in ui)
+                print('#test Android app installed and launched')
+                break
+          else: raise RuntimeError("Native Android installation could not be verified")
+          PY
