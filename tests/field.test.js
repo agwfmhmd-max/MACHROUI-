@@ -45,11 +45,11 @@ async function run() {
       }
       if (path === 'rpc/machroui_field_public')
         return state.enabled ? { code: state.code, edition: state.edition, spec: version } : null;
-      if (path === 'rpc/machroui_field_send') {
+      if (path === 'rpc/machroui_field_submit') {
         assert.equal(args.signature, proof);
         assert(!JSON.stringify(args.sealed).includes('confidential'));
         record = { nonce: args.token, box: args.sealed };
-        return true;
+        return 'ok';
       }
       assert.fail(path);
     };
@@ -88,6 +88,43 @@ async function run() {
     await assert.rejects(field(call, true, id, {}, body, keys), { code: 409 });
   }
   assert.equal(slugs.size, 18);
+  const { publicTeam, documentSettings } = require('../server/field');
+  const people = await publicTeam(async () => [
+    { id: 'p', active: true, name_ar: 'عضو', image_url: 'https://example.invalid/image', email: 'private' },
+    { id: 'hidden', active: false, name_ar: 'other' },
+  ]);
+  assert.equal(people.length, 1);
+  assert(!people[0].image_url && !('email' in people[0]));
+  const settings = {
+    size: 12,
+    line: 1.5,
+    align: 'both',
+    mentor: 'Dr A',
+    word: 'a',
+    ppt: 'b',
+    pages: true,
+    slides: false,
+  };
+  assert.deepEqual(documentSettings(settings), settings);
+  assert.throws(() => documentSettings({ ...settings, align: 'invalid' }));
+  assert.throws(() => documentSettings({ ...settings, size: -1 }));
+  const links = new Set();
+  for (const title of [
+    'Cabinet médical',
+    'Transport de colis',
+    'مركز استشارات',
+    'Plateforme de formation',
+    'Atelier de production',
+  ]) {
+    const p = M.create('custom', 'fr', { title, problem: 'Obstacle', offer: 'Offre', audience: 'Public' });
+    const { slug, spec } = template(p);
+    assert(!slug.includes('undefined') && /^[a-z0-9-]+$/.test(slug));
+    links.add(slug);
+    assert.equal(validate(spec).questions.length, 21);
+    assert.deepEqual(validate({ ...spec, teamIds: ['a', 'b'] }).teamIds, ['a', 'b']);
+    assert(M.simulator(p).steps.length >= 3);
+  }
+  assert.equal(links.size, 5);
   console.log('18 bilingual surveys, 378 questions, encrypted submissions, editions and assignments OK');
 }
 run().catch((e) => {

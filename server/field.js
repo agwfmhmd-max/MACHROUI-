@@ -34,6 +34,15 @@ function validate(spec) {
     h: Number.isInteger(spec.h) ? spec.h >>> 0 : 0,
     logo: /^[a-z]{2,16}$/.test(spec.logo) ? spec.logo : 'project',
   };
+  // An absent selection follows the existing public research team. No account identifiers.
+  if (spec.teamIds != null) {
+    check(
+      Array.isArray(spec.teamIds) &&
+        spec.teamIds.length <= 150 &&
+        spec.teamIds.every((id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id)),
+    );
+    out.teamIds = [...new Set(spec.teamIds)];
+  }
   check(Buffer.byteLength(JSON.stringify(out)) < 160000);
   return out;
 }
@@ -62,7 +71,7 @@ const proof = (id, v, k) =>
   createHmac('sha256', k)
     .update(scope(id, v, 'send'))
     .digest('hex');
-async function respond(call, slug, body, keyFor = privateKey) {
+async function respond(call, slug, body, keyFor = privateKey, browser) {
   check(validSlug(slug));
   const f = await call('rpc/machroui_field_public', 'POST', { handle: slug });
   check(f, 404);
@@ -98,6 +107,8 @@ async function respond(call, slug, body, keyFor = privateKey) {
       : 'star';
     return {
       ...spec,
+      once: f.once === true,
+      email: f.email === true,
       edition: f.edition,
       icon: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(M.emblem({ sector, h: spec.h })),
     };
@@ -113,19 +124,52 @@ async function respond(call, slug, body, keyFor = privateKey) {
   );
   const values = spec.questions.map((q, i) => answer(q, answers[i]));
   check(values.some((v) => v !== null));
+  const email = f.email && typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (f.email) check(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 422);
+  if (f.once && !f.email) check(!!browser, 428);
+  if (body.once !== undefined) check(body.once === !!f.once && body.emailRequired === !!f.email, 409);
   const k = await keyFor('field-' + f.code, false);
   const sealed = seal(values, k, scope(f.code, f.edition, token));
-  check(
-    await call('rpc/machroui_field_send', 'POST', {
-      handle: slug,
-      version_no: f.edition,
-      token,
-      signature: proof(f.code, f.edition, k),
-      sealed,
-    }),
-    409,
-  );
+  const person = f.once
+    ? createHmac('sha256', k)
+        .update(JSON.stringify([f.code, email ? 'email' : 'browser', email || browser]))
+        .digest('hex')
+    : null;
+  const result = await call('rpc/machroui_field_submit', 'POST', {
+    handle: slug,
+    version_no: f.edition,
+    token,
+    signature: proof(f.code, f.edition, k),
+    sealed,
+    contact_box: email ? seal(email, k, scope(f.code, f.edition, token) + '|email') : null,
+    person,
+  });
+  check(result !== 'duplicate', 429);
+  check(result === 'ok', 409);
   return { ok: true };
+}
+function documentSettings(o) {
+  check(o && [null, 'both', 'left', 'right', 'center'].includes(o.align));
+  for (const [n, min, max] of [
+    [o.size, 8, 24],
+    [o.line, 1, 3],
+  ])
+    check(n === null || (Number.isFinite(n) && n >= min && n <= max));
+  const line = (x, max) => {
+    check(typeof x === 'string' && x.length <= max && !/[\u0000-\u001f]/.test(x));
+    return x.trim();
+  };
+  check(typeof o.pages === 'boolean' && typeof o.slides === 'boolean');
+  return {
+    size: o.size,
+    line: o.line,
+    align: o.align,
+    mentor: line(o.mentor, 120),
+    word: o.word === null ? null : line(o.word, 180),
+    ppt: o.ppt === null ? null : line(o.ppt, 150),
+    pages: o.pages,
+    slides: o.slides,
+  };
 }
 async function field(call, admin, id, query, body, keyFor = privateKey) {
   check(typeof id === 'string' && /^[a-zA-Z0-9-]{5,80}$/.test(id));
@@ -135,6 +179,30 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   ]);
   check(project[0]?.id === id, 403);
   const f = fields[0];
+  if (query.documents === '1') {
+    const path = 'machroui_reports?pid=eq.' + id;
+    if (body) check(admin, 403);
+    const [saved] = await call(path + '&select=options');
+    if (!body) return { options: saved ? documentSettings(saved.options) : {} };
+    const options = documentSettings(body.options);
+    const [record] = saved
+      ? await call(path, 'PATCH', { options })
+      : await call('machroui_reports', 'POST', { pid: id, options });
+    check(record, 403);
+    return { options };
+  }
+  if (body?.settings !== undefined) {
+    check(admin, 403);
+    check(f && body.prior === f.edition, 409);
+    const { once, email } = body.settings || {};
+    check(typeof once === 'boolean' && typeof email === 'boolean');
+    const [saved] = await call('machroui_fields?pid=eq.' + id + '&edition=eq.' + f.edition, 'PATCH', {
+      single_reply: once,
+      email_required: email,
+    });
+    check(saved, 409);
+    return { ok: true };
+  }
   if (body !== null) {
     check(body.prior === (f?.edition || 0), 409);
     const visible = body.enabled ?? null;
@@ -164,15 +232,36 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     const offset = Number(query.offset);
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 1e6);
     const rows = await call(
-      'machroui_returns' + path + '&select=nonce,box&seq=gt.' + offset + '&order=seq&limit=80',
+      'machroui_returns' + path + '&select=nonce,box,seq&seq=gt.' + offset + '&order=seq&limit=80',
     );
     const k = await keyFor('field-' + f.code, false);
-    return { answers: rows.map((r) => unseal(r.box, k, scope(f.code, v, r.nonce))) };
+    const answers = rows.map((r) => unseal(r.box, k, scope(f.code, v, r.nonce)));
+    if (!admin || query.info !== '1') return { answers };
+    const info = await call(
+      'machroui_return_info' +
+        path +
+        '&select=seq,submitted_at,contact&seq=gt.' +
+        offset +
+        '&order=seq&limit=80',
+    );
+    const bySeq = new Map(info.map((i) => [i.seq, i]));
+    return {
+      answers,
+      details: rows.map((r) => {
+        const m = bySeq.get(r.seq);
+        return {
+          seq: r.seq,
+          time: m?.submitted_at || null,
+          email: m?.contact ? unseal(m.contact, k, scope(f.code, v, r.nonce) + '|email') : null,
+        };
+      }),
+    };
   }
   const [e] = await call('machroui_editions' + path + '&select=spec,replies,created_at');
   check(e, 409);
   return {
     edition: f.edition,
+    ...(admin ? { settings: { once: !!f.single_reply, email: !!f.email_required } } : {}),
     version: v,
     slug: f.slug,
     enabled: f.enabled,
@@ -181,4 +270,35 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     spec: validate(e.spec),
   };
 }
-module.exports = { field, respond, validate, answer };
+async function publicTeam(call) {
+  const rows = await call(
+    'team_members?select=id,name_fr,name_ar,role_fr,role_ar,image_url,active&active=eq.true&order=sort_order.asc,id.asc',
+  );
+  const cleanText = (x) => (typeof x === 'string' ? x.trim().slice(0, 240) : '');
+  const origin = new URL(require('../site-config').SUPABASE_URL).origin;
+  return rows
+    .filter((m) => m.active === true && (cleanText(m.name_fr) || cleanText(m.name_ar)))
+    .map((m) => {
+      let photo = '';
+      if (m.image_url)
+        try {
+          const url = new URL(m.image_url);
+          if (
+            url.origin === origin &&
+            !url.username &&
+            !url.password &&
+            url.pathname.startsWith('/storage/v1/object/public/')
+          )
+            photo = url.href;
+        } catch {}
+      return {
+        id: String(m.id),
+        name_fr: cleanText(m.name_fr),
+        name_ar: cleanText(m.name_ar),
+        role_fr: cleanText(m.role_fr),
+        role_ar: cleanText(m.role_ar),
+        image_url: photo,
+      };
+    });
+}
+module.exports = { field, respond, validate, answer, documentSettings, publicTeam };

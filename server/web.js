@@ -84,6 +84,27 @@ async function build() {
       charset: 'utf8',
     }).outputFiles[0].contents,
   );
+  const portal = asset(
+    'field-portal',
+    'js',
+    require('esbuild').buildSync({
+      entryPoints: ['atelier/portal.js'],
+      bundle: true,
+      write: false,
+      minify: true,
+      target: 'es2021',
+      charset: 'utf8',
+    }).outputFiles[0].contents,
+  );
+  const publicHtml = read('atelier/enquete.html').replace(
+    '</head>',
+    '<meta name="mr-portal" content="/' +
+      portal +
+      '"><meta name="mr-sdk" content="/' +
+      supabase +
+      '"></head>',
+  );
+  fs.writeFileSync(out + 'atelier/enquete.html', publicHtml);
   const logo = read('assets.js').match(
     /window\.PAYG_ASSETS\.instLogo = ("data:image\/[a-z]+;base64,[^"]+");/,
   );
@@ -111,7 +132,8 @@ async function build() {
         asset(
           'atelier',
           'css',
-          read('atelier/style.css').replaceAll('url(weave.svg)', 'url(/atelier/weave.svg)'),
+          read('atelier/style.css').replaceAll('url(weave.svg)', 'url(/atelier/weave.svg)') +
+            read('atelier/graphs.css'),
         ) +
         '"',
     )

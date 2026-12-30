@@ -164,14 +164,36 @@
       'التحقق من مقاومة الرطوبة والحريق',
     ],
   };
-  root.mrTopic = (p) =>
-    topics[ResearchModel.identity(p).sector] || [
-      'projet-' + p.logoId?.slice(-8).toLowerCase(),
-      p.problem,
-      p.problem,
-      p.workflow?.unit || 'une prestation',
-      p.workflow?.unit || 'خدمة واحدة',
-      'Disposer d’un essai accompagné',
-      'تجربة بإشراف الفريق',
+  root.mrTopic = (p) => {
+    const { sector, h } = ResearchModel.identity(p);
+    if (topics[sector] && (sector !== 'cycle' || /plastiqu|plastic|بلاستيك/iu.test(p.title + ' ' + p.offer)))
+      return topics[sector];
+    const title = p.name || p.title;
+    const name = title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 52)
+      .replace(/^-+|-+$/g, '');
+    const slug = (name || 'projet') + '-' + h.toString(36);
+    const limit = (s, n) =>
+      s?.length > n
+        ? Array.from(s)
+            .slice(0, n - 1)
+            .join('') + '…'
+        : s;
+    const obstacle = limit(p.problem?.trim() || p.title, 410);
+    const unit = limit(p.workflow?.unit, 190),
+      check = limit(p.workflow?.control, 385);
+    return [
+      slug,
+      obstacle,
+      obstacle,
+      unit || 'une prestation',
+      unit || 'خدمة واحدة',
+      check || 'Vérifier le délai et la capacité du service',
+      check || 'التحقق من مدة التنفيذ والطاقة الاستيعابية',
     ];
+  };
 })(globalThis);

@@ -406,22 +406,24 @@
   }
   async function exportDoc(kind, sheets) {
     if (docBusy) return; docBusy = true;
+    let documents;
     const btn = document.querySelector('[data-export="' + kind + '"]'), lbl = btn ? btn.querySelector('span') : null, old = lbl ? lbl.textContent : '';
     if (lbl) lbl.textContent = lang() === 'ar' ? 'جارٍ الإنشاء…' : 'Génération…';
     try {
+      documents=await window.ResearchStudio?.docOptions?.()||{};
       await Promise.all([ensureAssets(),window.prepareDocuments(true)]);
       if (kind === 'docx') {
         if (!window.PaygReport || !window.PaygDocs) throw new Error('report');
-        const parts = await window.PaygReport.build(docContext());
+        const parts = await window.PaygReport.build({...docContext(),documents});
         download('rapport_etude_faisabilite_payg_' + stamp() + '.docx', new Blob(parts, { type: window.PaygReport.MIME }));
       } else {
         if (!window.PaygPptx) throw new Error('pptx');
-        await window.PaygPptx.write(docContext(), 'soutenance_etude_faisabilite_payg_' + stamp() + '.pptx');
+        await window.PaygPptx.write({...docContext(),documents}, 'soutenance_etude_faisabilite_payg_' + stamp() + '.pptx');
       }
     } catch (err) {
       console.error('[export-' + kind + ']', err);
-      if (kind === 'docx' && window.PaygWord) { // secours : version simple (tableaux uniquement)
-        download('rapport_etude_faisabilite_payg_' + stamp() + '.docx', new Blob(window.PaygWord.build(sheets, { lang: lang(), title: t().printTitle, modelDate: E.MODEL_DATE }), { type: window.PaygWord.MIME }));
+      if (kind === 'docx' && documents && window.PaygWord) { // secours : version simple (tableaux uniquement)
+        download('rapport_etude_faisabilite_payg_' + stamp() + '.docx', new Blob(window.PaygWord.build(sheets, { documents,lang: lang(), title: t().printTitle, modelDate: E.MODEL_DATE }), { type: window.PaygWord.MIME }));
         alert(lang() === 'ar' ? 'تعذر إنشاء التقرير الكامل؛ تم تصدير نسخة مبسطة (جداول فقط).' : 'Le rapport complet n’a pas pu être généré ; une version simplifiée (tableaux) a été exportée.');
       } else alert(kind === 'pptx' && /load|network|pptx/i.test(String(err && err.message)) ? (lang() === 'ar' ? 'PowerPoint غير متاح بدون اتصال بالإنترنت.' : 'PowerPoint indisponible hors connexion.') : (lang() === 'ar' ? 'تعذر إنشاء الملف.' : 'Impossible de générer le fichier.'));
     } finally { if (lbl) lbl.textContent = old; docBusy = false; }

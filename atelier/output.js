@@ -187,15 +187,14 @@
           'النمو يتجاوز الطاقة المسجلة. حُدّت الكميات المتوقعة إلى أن توثّق توسعة القدرة.',
         );
       }
-      if (e?.market) {
+      if (e?.market || (p.kind === 'custom' && !e)) {
         // Solve against exactly the same cash flow including taxes, BFR and salvage.
         // Factors use recorded capacity. No automatic price increase to mask losses.
         const net = (price, cost = a.cost) =>
           r.annual.reduce((acc, y, i) => {
-            const delta = y.count * (
-              (price - a.price) * (1 - b.loss / 100) +
-              (a.cost - cost) * (1 + b.inflation / 100) ** i
-            );
+            const delta =
+              y.count *
+              ((price - a.price) * (1 - b.loss / 100) + (a.cost - cost) * (1 + b.inflation / 100) ** i);
             const taxes = (Math.max(0, y.ebit + delta) * b.tax) / 100;
             return acc + (y.cash + delta + y.tax - taxes) / (1 + a.discount / 100) ** (i + 1);
           }, -r.initial);
@@ -221,7 +220,7 @@
             'الفارق اللازم للوحدة بثبات الفرضيات',
             money(minimum - a.price),
           );
-        if (e.market.input) {
+        if (!e || e.market.input) {
           // Distribution is held constant. The varied input is the first-year direct unit cost.
           const atCost = (v) => net(a.price, v);
           if (atCost(0) < 0) {
@@ -230,7 +229,8 @@
               'حتى مع تصفير التكلفة المباشرة تبقى القيمة الحالية سالبة. راجع الحجم والتوزيع والمصاريف الثابتة والاستثمار.',
             );
           } else if (atCost(1e9) < 0) {
-            let lo = 0, hi = 1e9;
+            let lo = 0,
+              hi = 1e9;
             for (let j = 0; j < 55; ++j) {
               const mid = (lo + hi) / 2;
               if (atCost(mid) >= 0) lo = mid;
@@ -243,8 +243,8 @@
               money(a.cost) + ' / ' + money(costCeiling),
             );
           }
-          if (e.code === 'carts') {
-            const fleet = Math.ceil(Math.max(...r.annual.map(y => y.count)) / 300);
+          if (e?.code === 'carts') {
+            const fleet = Math.ceil(Math.max(...r.annual.map((y) => y.count)) / 300);
             line(
               'Test à 300 jours loués par chariot et par an • parc à la pointe / VITA seule / INFINITY seule',
               'اختبار 300 يوم تأجير سنويًا للعربة • العدد المطلوب في سنة الذروة / فيتا فقط / إنفينيتي فقط',
@@ -252,7 +252,7 @@
             );
           }
         }
-        if (Number.isFinite(e.market.comparison)) {
+        if (Number.isFinite(e?.market?.comparison)) {
           const ref = e.market.comparison;
           benchmark = net(ref);
           line(
@@ -261,8 +261,8 @@
             money(ref) + ' / ' + money(benchmark),
           );
         }
-        if (['power', 'carts', 'parking', 'kitchen'].includes(e.code)) {
-          const days = ['power', 'carts'].includes(e.code),
+        if (['power', 'carts', 'parking', 'kitchen'].includes(e?.code)) {
+          const days = ['power', 'carts'].includes(e?.code),
             slots = Math.ceil(Math.max(...r.annual.map((y) => y.count)) / (days ? 365 : 8760));
           if (slots) {
             line(
@@ -271,7 +271,7 @@
               slots + ' / ' + money(a.investment / slots),
             );
             if (days) {
-              const component = slots * (e.code === 'carts' ? 13500 : 29500);
+              const component = slots * (e?.code === 'carts' ? 13500 : 29500);
               line(
                 'Test • une station de référence par unité / reste du budget total',
                 'اختبار محطة مرجعية لكل وحدة / المتبقي من إجمالي الاستثمار',
@@ -280,19 +280,19 @@
             }
           }
         }
-        if (e.code === 'usage')
+        if (e?.code === 'usage')
           line(
             'Gasoil maximal si le coût variable entier était du carburant',
             'أقصى استهلاك إن خُصصت التكلفة المتغيرة كلها للوقود',
             fmt(a.cost / 56.35) + ' L/h',
           );
-        if (e.code === 'shells')
+        if (e?.code === 'shells')
           line(
             'Ciment maximal par pavé au prix de détail, avant autres intrants',
             'أقصى إسمنت للبلاطة بسعر التجزئة قبل باقي المدخلات',
             fmt(a.cost / 6.2) + ' kg',
           );
-        if (e.code === 'kitchen')
+        if (e?.code === 'kitchen')
           line(
             'Heures de travail au SMIG couvertes par les charges fixes totales, avant loyer et autres frais',
             'ساعات العمل الممكنة بالحد الأدنى من كامل التكاليف الثابتة قبل الإيجار وغيره',
@@ -323,7 +323,9 @@
     else if (stress < 0)
       warn('La VAN devient négative en cas de choc.', 'تتحول القيمة الحالية إلى سالبة في اختبار الضغط.');
     if (e?.market?.input)
-      lines.unshift(t('Repère de coût à confirmer', 'مرجع للتكلفة يحتاج تأكيدًا') + ' · ' + e.market.input[lang]);
+      lines.unshift(
+        t('Repère de coût à confirmer', 'مرجع للتكلفة يحتاج تأكيدًا') + ' · ' + e.market.input[lang],
+      );
     if (e?.market)
       lines.unshift(
         t('Repère local • contrôle du 30/12/2026', 'مرجع محلي • مراجعة 30/12/2026') + ' · ' + e.market[lang],
@@ -1332,14 +1334,15 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
   async function word(p, parts) {
+    const opts = p.documents || {};
     const D = root.docx,
       rtl = p.lang === 'ar',
       t = tr(p.lang);
     const para = (text, style = {}) =>
       new D.Paragraph({
         bidirectional: rtl,
-        alignment: rtl ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT,
-        spacing: { after: 180, line: 340 },
+        alignment: opts.align || (rtl ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT),
+        spacing: { after: 180, line: opts.line ? Math.round(opts.line * 240) : 340 },
         children: text.split('\n').map(
           (s, i) =>
             new D.TextRun({
@@ -1347,7 +1350,7 @@
               break: i ? 1 : 0,
               rightToLeft: rtl,
               font: 'Arial',
-              size: 23,
+              size: opts.size ? Math.round(opts.size * 2) : 23,
               color: '24384B',
               ...style.run,
             }),
@@ -1364,6 +1367,7 @@
         run: { bold: true, color: '007766' },
       }),
       heading(p.title, 1),
+      ...(opts.mentor ? [para(t('Encadrement · ', 'إشراف · ') + opts.mentor)] : []),
       para(new Date().toLocaleDateString('fr-FR')),
       heading(t('Sommaire', 'الفهرس'), 2),
       ...parts.map((s, i) => para(i + 1 + '    ' + s.heading)),
@@ -1425,10 +1429,10 @@
                   children: [
                     new D.TextRun({
                       children: [
-                        'MACHROUI    /    ISCAE 2027      •      ',
-                        D.PageNumber.CURRENT,
-                        ' / ',
-                        D.PageNumber.TOTAL_PAGES,
+                        opts.word ?? 'MACHROUI    /    ISCAE 2027',
+                        ...(opts.pages === false
+                          ? []
+                          : ['   ', D.PageNumber.CURRENT, ' / ', D.PageNumber.TOTAL_PAGES]),
                       ],
                       color: '597283',
                     }),
@@ -1517,7 +1521,12 @@
           y += h;
         });
       }
-      text(String(++num).padStart(2, '0'), 11.88, 6.92, 0.65, 0.29, 12, cover ? mint : '007665', true);
+      if (cover && p.documents?.mentor)
+        text(t('Encadrement · ', 'إشراف · ') + p.documents.mentor, 0.76, 6.5, 11.3, 0.34, 14, mint);
+      if (p.documents?.ppt) text(p.documents.ppt, 0.76, 6.92, 10.7, 0.29, 11, cover ? mint : '007665');
+      num++;
+      if (p.documents?.slides !== false)
+        text(String(num).padStart(2, '0'), 11.88, 6.92, 0.65, 0.29, 12, cover ? mint : '007665', true);
       s.addNotes([h, ...lines].join('\n'));
     }
     function gridSlide(heading, rows) {
@@ -2508,6 +2517,7 @@
 
     const ctx = {
       dossier: d,
+      documents: p.documents,
       team: d.team,
       date: new Date().toLocaleDateString('fr-FR'),
       logoSvg: M.emblem(M.identity(p), true),

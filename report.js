@@ -134,6 +134,7 @@
    *  CONSTRUCTION DU DOCUMENT
    * ===================================================================== */
   async function build(ctx) {
+    const style=ctx.documents||{};
     const d = ctx.dossier, ar = d?.p.lang === 'ar';
     const a = d ? {team:ctx.team, date:ctx.date, res:{central:{}}} : analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
     const specs = d ? null : chartSpecs(a);
@@ -152,9 +153,15 @@
     }
 
     /* --- blocs --- */
-    const P = (t, o) => body.push(para(runs(t, Object.assign({ size: 21 }, (o && o.run) || {})), Object.assign({ align: 'both', spacing: [0, 120], line: 276 }, o || {})));
-    const bullets = (arr) => arr.forEach((t) => body.push(para(runs(t, { size: 21 }), { num: 1, align: 'left', spacing: [0, 60], line: 264 })));
-    const numbered = (arr) => arr.forEach((t, i) => body.push(para(runs((i + 1) + '.  ' + t, { size: 21 }), { align: 'left', ind: [454, 0, 340], spacing: [0, 60], line: 264 })));
+    const prose=(text,runStyle,opts)=>{
+      if(style.size!=null)runStyle.size=Math.round(style.size*2);
+      if(style.line!=null)opts.line=Math.round(style.line*240);
+      if(style.align)opts.align=ar&&style.align==='left'?'mr-left':style.align;
+      body.push(para(runs(text,runStyle),opts));
+    };
+    const P=(t,o)=>prose(t,{size:21,...o?.run},{align:'both',spacing:[0,120],line:276,...o});
+    const bullets = (arr) => arr.forEach((t) => prose(t,{size:21},{num:1,align:'left',spacing:[0,60],line:264}));
+    const numbered = (arr) => arr.forEach((t, i) => prose((i+1)+'.  '+t,{size:21},{align:'left',ind:[454,0,340],spacing:[0,60],line:264}));
     const note = (t, color) => body.push(para(runs(t, { size: 19, color: '334155' }), { shade: color || 'F1F5F9', border: '16803A', ind: [140, 120], spacing: [60, 160], line: 264, align: 'both', keepLines: true }));
     const warn = (t) => note('**À noter.** ' + t, 'FEF3C7');
     const fil = (i, t) => body.push(para(run('Fil conducteur — étape' + (/\D/.test(String(i)) ? 's ' : ' ') + i + '/7 : ', { size: 18, bold: true, color: '16803A' }) + run(t, { size: 18, italic: true, color: '475569' }), { spacing: [0, 160], border: 'F59E0B', ind: [140, 0], align: 'left' }));
@@ -242,7 +249,7 @@
     const team = (a.team && a.team.length ? a.team : []);
     (team.length ? team : ['']).forEach((n) => body.push(para(run('-  ', { size: 24, bold: true }) + run(n, { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] })));
     body.push(cv((ar ? 'إشراف' : 'Encadré par :'), { size: 22, italic: true, color: '475569' }, [420, 80], 'left').replace('<w:pPr>', '<w:pPr><w:ind w:left="1100"/>'));
-    body.push(para(run((ar ? 'الدكتور  ' : 'Dr.  '), { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] }));
+    body.push(para(run(style.mentor || (ar ? 'الدكتور  ' : 'Dr.  '), { size: 24, color: '0F172A' }), { ind: [2600, 0], spacing: [0, 60] }));
     body.push(para(run(' ', { size: 24 }), { ind: [2600, 0], spacing: [0, 160] }));
     { const d = new Date(), y = d.getFullYear(), st = d.getMonth() >= 8 ? y : y - 1;
       body.push(cv((ar ? 'السنة الجامعية  ' : 'Année Universitaire : ') + st + '–' + (st + 1), { size: 22, bold: true, italic: true, color: '0F172A' }, [700, 0])); }
@@ -769,7 +776,7 @@
     /* ---------- Assemblage du paquet .docx ---------- */
     const finalSect = '<w:sectPr><w:headerReference w:type="default" r:id="rIdHdr"/><w:footerReference w:type="default" r:id="rIdFtr"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1134" w:bottom="1134" w:left="1134" w:header="560" w:footer="480" w:gutter="0"/></w:sectPr>';
     const pages = body.join('');
-    const content = ar ? pages.replaceAll('<w:pPr>','<w:pPr><w:bidi/>').replaceAll('<w:jc w:val="left"/>','<w:jc w:val="right"/>') : pages;
+    const content = ar ? pages.replaceAll('<w:pPr>','<w:pPr><w:bidi/>').replaceAll('<w:jc w:val="left"/>','<w:jc w:val="right"/>').replaceAll('<w:jc w:val="mr-left"/>','<w:jc w:val="left"/>') : pages;
     const documentXml = XML + '<w:document ' + NS + '><w:body>' + content + (d ? finalSect.replace('w:w="11906" w:h="16838"','w:w="16838" w:h="11906" w:orient="landscape"') : finalSect) + '</w:body></w:document>';
     const stylesXml = XML + '<w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr>' + FONT + '<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="fr-FR" w:eastAsia="fr-FR" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
@@ -787,7 +794,8 @@
     const ftr = (inner) => XML + '<w:ftr ' + NS + '>' + inner + '</w:ftr>';
     const hdrXml = hdr(para(run('ISCAE  |  Solar PAYG Mauritanie — Étude de faisabilité', { size: 16, color: '64748B' }), { align: 'left', border: null, spacing: [0, 0] }).replace('<w:pPr>', '<w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="D4AF37"/></w:pBdr>'));
     const fld = (ins) => '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ' + ins + ' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + run('1', { size: 16, color: '64748B' }) + '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
-    const ftrXml = ftr(para(run('© 2027 Solar PAYG Mauritanie — ISCAE — Banque et Assurance — Tous droits réservés  |  ' + DEPT + '  |  Page ', { size: 16, color: '64748B' }) + fld('PAGE'), { align: 'center' }));
+    const footerText=style.word??('© 2027 Solar PAYG Mauritanie — ISCAE — Banque et Assurance — Tous droits réservés  |  '+DEPT);
+    const ftrXml=ftr(para(run(footerText+(style.pages===false?'':(footerText?'  |  ':'')+(ar?'صفحة ':'Page ')),{size:16,color:'64748B'})+(style.pages===false?'':fld('PAGE')),{align:'center'}));
     const emptyHdr = hdr('<w:p/>'), emptyFtr = ftr('<w:p/>');
     const mediaCT = [...new Set(media.map((m) => m.name.split('.').pop()))].map((e) => '<Default Extension="' + e + '" ContentType="' + (e === 'png' ? 'image/png' : 'image/jpeg') + '"/>').join('');
     const files = [
@@ -800,7 +808,7 @@
       { name: 'docProps/app.xml', data: XML + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Solar PAYG Mauritanie</Application></Properties>' }
     ].concat(media.map((m) => ({ name: 'word/media/' + m.name, data: m.bytes })));
     if (d) for (const file of files) {
-      if (typeof file.data==='string' && /^(docProps|word\/(header|footer))/.test(file.name))
+      if (!(style.word!=null&&file.name==='word/footer1.xml') && typeof file.data==='string' && /^(docProps|word\/(header|footer))/.test(file.name))
         file.data=file.data.replaceAll('Solar PAYG Mauritanie','MACHROUI').replace('Étude de faisabilité — MACHROUI</dc:title>',esc(d.p.title)+'</dc:title>');
     }
     return D.zip(files);

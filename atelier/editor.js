@@ -6,6 +6,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
     slug,
     version,
     rows = [],
+    metadata = [],
     editing = false,
     saving = false,
     timer;
@@ -32,7 +33,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
     const saved = !!f.edition;
     return `<div class="eyebrow">ISCAE · ${t('Enquête de terrain', 'الاستبيان الميداني')}</div><h3>${label(spec.name)}</h3>
  <div class="field-summary"><b>${spec.questions.length} ${t('questions', 'سؤالًا')}</b><span>${t('Version', 'النسخة')} ${version || 1}</span><span>${f.enabled ? t('Collecte ouverte', 'الاستبيان منشور') : t('Non diffusé', 'غير منشور')}</span></div>
- <strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress><p>${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b></p>
+ ${p.sample ? `<strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress>` : `<strong class="big">${f.total}</strong>`}<p>${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b></p>
  ${f.enabled ? `<input dir="ltr" readonly id="fieldURL" aria-label="URL" value="${esc(link())}"><div class="actions">${button('copy', t('Copier le lien', 'نسخ الرابط'))}<a href="${esc(link())}" target="_blank" rel="noopener noreferrer">${t('Ouvrir l’enquête', 'فتح الاستبيان')} ↗</a></div>` : ''}
  <div class="actions">${current() ? button('edit', t('Modifier les questions', 'تعديل الأسئلة'), 'primary') : ''}
  ${saved ? button('results', t('Voir les résultats', 'عرض النتائج')) : ''}
@@ -40,13 +41,65 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
  ${!saved ? button('save', t('Enregistrer le modèle', 'حفظ النموذج')) : ''}</div>
  ${!admin ? t('La diffusion est contrôlée par le superviseur principal.', 'يتحكم المشرف الرئيسي في النشر.') : ''}
  ${saved ? `<div class="actions">${version > 1 ? button('prev', t('Version précédente', 'النسخة السابقة')) : ''}${!current() ? button('next', t('Version suivante', 'النسخة التالية')) + button('reload', t('Version actuelle', 'النسخة الحالية')) : ''}</div>` : ''}
+ ${
+   admin && current()
+     ? `<details class="mr-settings"><summary>${t('Accès et adresse e-mail', 'عدد المشاركات والبريد الإلكتروني')}</summary>
+<label><input type="checkbox" style="width:auto" data-once ${f.settings?.once ? 'checked' : ''}> ${t('Une seule réponse', 'السماح برد واحد فقط')}</label>
+<label><input type="checkbox" style="width:auto" data-mail ${f.settings?.email ? 'checked' : ''}> ${t('Exiger une adresse e-mail', 'طلب البريد الإلكتروني عند الإرسال')}</label>
+<p>${t('Par adresse déclarée si elle est demandée, sinon par navigateur. Sans limite si la première case est décochée. Le changement vaut pour les prochains envois.', 'عند اختيار رد واحد يُطبق الحد على البريد المدخل إن كان مطلوبًا، وإلا على المتصفح. ألغِ الخيار الأول لتعدد الردود. يسري التعديل على الإرسالات التالية.')}</p>
+${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
+     : ''
+ }
  <div class="field-message" role="status"></div>`;
+  }
+  function graph(label, count, total) {
+    const pct = total ? Math.round((count * 1000) / total) / 10 : 0;
+    return `<div class="mr-graph"><div><span>${esc(label)}</span><bdi>${count} · ${pct}%</bdi></div><div class="mr-track" role="img" aria-label="${esc(label)} ${pct}%"><i style="width:${pct}%"></i></div></div>`;
+  }
+  function activity() {
+    if (!admin || !metadata.length) return '';
+    const counts = new Map();
+    for (const entry of metadata)
+      if (entry.time) {
+        const day = entry.time.slice(0, 10);
+        counts.set(day, (counts.get(day) || 0) + 1);
+      }
+    return `<details class="mr-settings mr-log"><summary>${t('Statistiques de participation et coordonnées', 'إحصائيات المشاركة ومعلومات المجيبين')} · UTC</summary>
+    ${[...counts].map(([day, n]) => graph(day, n, metadata.length)).join('')}
+    ${metadata
+      .map(
+        (
+          m,
+          i,
+        ) => `<details><summary><bdi>#${m.seq} · ${m.time ? new Date(m.time).toISOString().slice(0, 19).replace('T', ' ') : t('Heure non enregistrée', 'التوقيت غير مسجل')}</bdi> ${esc(m.email || '')}</summary>
+    ${spec.questions
+      .map((q, j) => {
+        const a = rows[i]?.[j];
+        return (
+          '<p><b>' +
+          label(q) +
+          '</b><br>' +
+          (a == null
+            ? '—'
+            : q.options.length
+              ? [a]
+                  .flat()
+                  .map((k) => label(q.options[k]))
+                  .join(' · ')
+              : esc(a)) +
+          '</p>'
+        );
+      })
+      .join('')}</details>`,
+      )
+      .join('')}</details>`;
   }
   function resultView() {
     if (!f.replies)
       return '<p>' + t('Aucune réponse pour cette version.', 'لا توجد ردود على هذه النسخة.') + '</p>';
     return (
       button('csv', t('Exporter en CSV', 'تصدير CSV')) +
+      activity() +
       spec.questions
         .map((q, i) => {
           const valid = rows.map((row) => row[i]).filter((v) => v != null);
@@ -56,18 +109,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
             body = q.options
               .map((o, j) => {
                 const count = valid.filter((v) => (Array.isArray(v) ? v.includes(j) : v === j)).length;
-                const pct = n ? Math.round((count * 1000) / n) / 10 : 0;
-                return (
-                  '<p>' +
-                  label(o) +
-                  ' · ' +
-                  count +
-                  ' (' +
-                  pct +
-                  '%)</p><progress max="100" value="' +
-                  pct +
-                  '"></progress>'
-                );
+                return graph(o[lang], count, n);
               })
               .join('');
           else if (n && q.type === 'number') {
@@ -81,8 +123,26 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
               t('Médiane', 'الوسيط') +
               ' ' +
               med;
+            const width = (valid[n - 1] - valid[0]) / 5;
+            const buckets = Array(width > 0 ? 5 : 1).fill(0);
+            for (const val of valid) buckets[width ? Math.min(4, Math.floor((val - valid[0]) / width)) : 0]++;
+            const fmt = new Intl.NumberFormat(lang, { maximumFractionDigits: 3 });
+            body += buckets
+              .map((c, k) =>
+                graph(
+                  width
+                    ? fmt.format(valid[0] + width * k) +
+                        (k === 4 ? ' – ' : ' – < ') +
+                        fmt.format(valid[0] + width * (k + 1))
+                    : fmt.format(valid[0]),
+                  c,
+                  n,
+                ),
+              )
+              .join('');
           } else if (n)
             body =
+              graph(t('Participation', 'نسبة الإجابة'), n, rows.length) +
               '<details><summary>' +
               t('Lire les réponses', 'قراءة الردود') +
               '</summary>' +
@@ -129,28 +189,37 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
   function show() {
     box.innerHTML =
       header() +
-      (mode === 'results' && f.edition
-        ? resultView()
-        : '<details><summary>' +
-          t('Aperçu des questions', 'معاينة الأسئلة') +
-          '</summary>' +
-          spec.questions.map((q, i) => '<p>' + (i + 1) + '. ' + label(q) + '</p>').join('') +
-          '</details>');
+      '<details><summary>' +
+      t('Aperçu des questions', 'معاينة الأسئلة') +
+      '</summary>' +
+      spec.questions.map((q, i) => '<p>' + (i + 1) + '. ' + label(q) + '</p>').join('') +
+      '</details>' +
+      (mode === 'results' && f.edition ? resultView() : '');
   }
   async function load(v, background = false) {
     clearTimeout(timer);
     if (!background) box.innerHTML = '<p>' + t('Chargement…', 'جارٍ التحميل…') + '</p>';
     try {
       const data = await request(url + (v ? '&edition=' + v : ''));
-      if (!box.isConnected || editing || saving) return;
-      if (!background || data.total !== f.total || data.edition !== f.edition || data.enabled !== f.enabled) {
+      if (!box.isConnected || editing || saving || (background && query('.mr-settings[open]'))) return;
+      if (
+        !background ||
+        data.total !== f.total ||
+        data.edition !== f.edition ||
+        data.enabled !== f.enabled ||
+        JSON.stringify(data.settings) !== JSON.stringify(f.settings)
+      ) {
         const next = data.spec ? data : template(p);
-        const list = [];
+        const list = [],
+          log = [];
         if (mode === 'results')
           while (list.length < (data.replies || 0)) {
-            const page = await request(url + '&edition=' + data.version + '&offset=' + list.length);
+            const page = await request(
+              url + '&edition=' + data.version + '&offset=' + list.length + (admin ? '&info=1' : ''),
+            );
             if (!box.isConnected || editing || saving) return;
             if (!page.answers?.length) throw Error('missing answers');
+            if (admin && page.details) log.push(...page.details.slice(0, data.replies - list.length));
             list.push(...page.answers.slice(0, data.replies - list.length));
           }
         f = data;
@@ -159,6 +228,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
         slug = next.slug;
         version = f.version || 0;
         rows = list;
+        metadata = log;
         show();
       }
     } catch {
@@ -198,6 +268,61 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
     number: t('Nombre', 'رقم'),
     text: t('Texte', 'نص'),
   };
+  let directory;
+  async function teamControls() {
+    const target = query('[data-team-list]');
+    if (!target) return;
+    try {
+      directory ??= request('field?team=active').then((r) => r.members);
+      const list = await directory;
+      if (!target.isConnected) return;
+      target.innerHTML =
+        '<p>' +
+        t(
+          'Par défaut, les membres actifs de l’équipe publique apparaissent en bas de chaque page. La sélection ne change pas les droits d’accès.',
+          'يظهر الأعضاء النشطون في قائمة الفريق العامة أسفل كل صفحة تلقائيًا. اختيار الأسماء لا يغيّر صلاحيات الدخول.',
+        ) +
+        '</p>' +
+        '<label><input type="checkbox" style="width:auto" data-team-all ' +
+        (!spec.teamIds ? 'checked' : '') +
+        '> ' +
+        t(
+          'Toute l’équipe active, y compris les futurs membres',
+          'كل الفريق النشط، بما في ذلك الأعضاء الجدد',
+        ) +
+        '</label>' +
+        list
+          .map(
+            (m) =>
+              '<label><input type="checkbox" style="width:auto" data-person="' +
+              esc(m.id) +
+              '" ' +
+              (!spec.teamIds || spec.teamIds.includes(m.id) ? 'checked' : '') +
+              '> ' +
+              esc(t(m.name_fr, m.name_ar) || m.name_fr || m.name_ar) +
+              '</label>',
+          )
+          .join('');
+      target.onchange = (event) => {
+        const all = query('[data-team-all]'),
+          checks = Array.from(target.querySelectorAll('[data-person]'));
+        if (event.target === all) {
+          if (all.checked) {
+            delete spec.teamIds;
+            checks.forEach((c) => (c.checked = true));
+            return;
+          }
+        } else all.checked = false;
+        spec.teamIds = checks.filter((c) => c.checked).map((c) => c.dataset.person);
+      };
+    } catch {
+      directory = null;
+      target.textContent = t(
+        'Équipe indisponible. La sélection enregistrée est conservée.',
+        'تعذر تحميل الفريق. سيبقى الاختيار المحفوظ كما هو.',
+      );
+    }
+  }
   function editor(focus) {
     clearTimeout(timer);
     editing = true;
@@ -206,6 +331,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
  <div class="field-message" role="alert"></div>
  ${!f.edition ? '<label>' + t('Adresse du projet', 'اسم المشروع في الرابط') + '<input dir="ltr" required maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{1,79}" data-key="slug" value="' + esc(slug) + '"></label>' : ''}
  <details><summary>${t('Titre et introduction', 'العنوان والمقدمة')}</summary>${['name', 'title', 'intro'].map((k, i) => '<h4>' + [t('Nom', 'الاسم'), t('Titre', 'العنوان'), t('Offre', 'العرض')][i] + '</h4><div class="lab-grid">' + pairInputs(spec[k], k, [240, 500, 900][i]) + '</div>').join('')}</details>
+ <details data-team-panel><summary>${t('Équipe dans le pied de page', 'أعضاء الفريق في التذييل')}</summary><div data-team-list></div></details>
  ${spec.questions
    .map((q, i) => {
      const path = 'questions.' + i;
@@ -225,6 +351,9 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
    })
    .join('')}
  <div class="actions field-save">${spec.questions.length < 60 ? button('add', t('Ajouter une question', 'إضافة سؤال')) : ''}${button('save', t('Enregistrer', 'حفظ'), 'primary')}${button('cancel', t('Annuler', 'إلغاء'))}</div>`;
+    query('[data-team-panel]').ontoggle = (e) => {
+      if (e.target.open) teamControls();
+    };
     if (focus != null) query('#fq' + focus)?.scrollIntoView({ block: 'center' });
   }
   box.addEventListener('input', (e) => {
@@ -260,6 +389,17 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
         return;
       }
     }
+    if (
+      publish &&
+      !f.enabled &&
+      query('[data-once]') &&
+      (query('[data-once]').checked !== !!f.settings?.once ||
+        query('[data-mail]').checked !== !!f.settings?.email)
+    ) {
+      query('.mr-settings').open = true;
+      message(t('Appliquez les réglages avant de publier.', 'اضغط «تطبيق» لحفظ الإعدادات قبل النشر.'));
+      return;
+    }
     const update = !publish || !f.edition;
     if (update && f.edition && JSON.stringify(spec) === JSON.stringify(original)) {
       editing = false;
@@ -273,8 +413,8 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
           ? f.enabled
             ? t('Suspendre la collecte ?', 'إيقاف استقبال الردود؟')
             : t(
-                'Publier le titre, la présentation et les questions sur le lien public ?',
-                'نشر العنوان والتقديم والأسئلة عبر الرابط العام؟',
+                'Publier le titre, la présentation, les questions et l’équipe sélectionnée sur le lien public ?',
+                'نشر العنوان والتقديم والأسئلة والفريق المحدد عبر الرابط العام؟',
               )
           : t('Appliquer cette version sur le lien public ?', 'اعتماد هذه النسخة على الرابط العام؟'),
       )
@@ -323,6 +463,36 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
       i = +index,
       qs = spec?.questions;
     if (k === 'reload') return load();
+    if (k === 'settings' && admin && current()) {
+      if (
+        !f.edition &&
+        !confirm(
+          t(
+            'Enregistrer le modèle sans publier et appliquer les réglages ?',
+            'حفظ النموذج دون نشر وتطبيق الإعدادات؟',
+          ),
+        )
+      )
+        return;
+      const settings = { once: query('[data-once]').checked, email: query('[data-mail]').checked };
+      saving = true;
+      box.inert = true;
+      clearTimeout(timer);
+      try {
+        // Create a closed draft first. A failed policy write can never open collection.
+        if (!f.edition) await request(url, { prior: 0, spec, slug, enabled: false });
+        await request(url, { prior: f.edition || 1, settings });
+        saving = false;
+        await load();
+        message(t('Paramètres enregistrés', 'حُفظت الإعدادات'));
+      } catch {
+        message(t('Échec. Actualisez la page.', 'تعذر الحفظ، حدّث الصفحة.'));
+      } finally {
+        saving = false;
+        box.inert = false;
+      }
+      return;
+    }
     if (k === 'prev' || k === 'next') return load(version + (k === 'prev' ? -1 : 1));
     if (k === 'results') {
       mode = 'results';

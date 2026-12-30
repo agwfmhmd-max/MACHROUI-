@@ -88,6 +88,7 @@
     const textW = PW - 2 * M;
     let b = '';
     b += para(run(o.title, { bold: true, size: 36, color: '0F172A', rtl: ar }), { style: 'Title', bidi: ar, spacing: [0, 80], border: true });
+    if(o.documents.mentor)b+=para(run((ar?'إشراف · ':'Encadrement · ')+o.documents.mentor,{size:22,bold:true}),{bidi:ar});
     b += para(run(o.subtitle, { size: 20, color: '475569', rtl: ar }), { bidi: ar, spacing: [60, 40] });
     b += para(run(o.department, { size: 20, bold: true, color: '047857' }), { spacing: [0, 40] });
     b += para(run(o.note, { size: 18, italic: true, color: '64748B', rtl: ar }), { bidi: ar, spacing: [0, 200] });
@@ -116,7 +117,7 @@
   }
   function footerXml(o) {
     return XML + '<w:ftr ' + NS + '>' +
-      para(run(o.footerText, { size: 16, color: '64748B' }) + run('   |   Page ', { size: 16, color: '64748B' }) + field('PAGE') + run(' / ', { size: 16, color: '64748B' }) + field('NUMPAGES'), { align: 'center' }) + '</w:ftr>';
+      para(run(o.documents.word??o.footerText, { size: 16, color: '64748B' }) + (o.documents.pages===false?'':run('   |   Page ', { size: 16, color: '64748B' }) + field('PAGE') + run(' / ', { size: 16, color: '64748B' }) + field('NUMPAGES')), { align: 'center' }) + '</w:ftr>';
   }
 
   /* ---------- ZIP minimal (méthode « stored », CRC32) ---------- */
@@ -152,6 +153,7 @@
     const ar = opts.lang === 'ar';
     const title = opts.title || (ar ? 'دراسة جدوى شركة تمويل الطاقة الشمسية PAYG في موريتانيا' : 'Étude de faisabilité — financement PAYG de l’énergie solaire en Mauritanie');
     const o = {
+      documents:opts.documents||{},
       lang: opts.lang,
       title: title,
       subtitle: 'Solar PAYG Mauritanie 2027' + (opts.modelDate ? ' — ' + opts.modelDate : ''),

@@ -65,6 +65,7 @@
 
   /* Construit la présentation et retourne { bytes: Uint8Array, count } (sans la télécharger) */
   async function build(ctx) {
+    const settings=ctx.documents||{};
     await loadLib();
     const d = ctx.dossier, ar = d?.p.lang === 'ar';
     const a = d ? {team:ctx.team,date:ctx.date,res:{}} : R.analyze(ctx), E = a.E, g = a.g, sc = a.sc, res = a.res, ind = a.ind, has = a.has;
@@ -131,8 +132,8 @@
         s.addText('ISCAE', { x: W - 2.45, y: 1.14, w: 1.4, h: 0.22, fontFace: FONT, fontSize: 9, bold: true, color: T.muted, align: 'center', charSpacing: 2, margin: 0, isTextBox: true, objectName: '!!inst3' });
       }
       s.addShape(pres.ShapeType.line, { x: 0.5, y: H - 0.5, w: W - 1, h: 0, line: { color: T.line, width: 0.75 }, objectName: 'Filet de pied' });
-      s.addText(d ? '© 2027 MACHROUI — ISCAE · Banque et Assurance — MDA' : '© 2027 Solar PAYG Mauritanie — ISCAE · Banque et Assurance — MDA — Tous droits réservés   |   Département Management, Economie et Droit', { x: 0.5, y: H - 0.45, w: 10.5, h: 0.3, fontFace: FONT, fontSize: 10, color: T.muted, margin: 0, isTextBox: true, objectName: 'Pied de page' });
-      s.addText(String(count), { x: W - 1.1, y: H - 0.45, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: T.ac(K.green), align: 'right', margin: 0, isTextBox: true, objectName: 'Numéro' });
+      s.addText(settings.ppt??(d ? '© 2027 MACHROUI — ISCAE · Banque et Assurance — MDA' : '© 2027 Solar PAYG Mauritanie — ISCAE · Banque et Assurance — MDA — Tous droits réservés   |   Département Management, Economie et Droit'), { fit:"shrink", x: 0.5, y: H - 0.45, w: 10.5, h: 0.3, fontFace: FONT, fontSize: 10, color: T.muted, margin: 0, isTextBox: true, objectName: 'Pied de page' });
+      if(settings.slides!==false)s.addText(String(count), { x: W - 1.1, y: H - 0.45, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: T.ac(K.green), align: 'right', margin: 0, isTextBox: true, objectName: 'Numéro' });
       s._chrome = false;
       if (notes) s.addNotes(notes);
       TRANS[count - 1] = 'morph';
@@ -224,9 +225,10 @@
       s.addText(d ? 'MACHROUI  •  ISCAE 2027' : 'Solar PAYG Mauritanie 2027', { x: 3.5, y: 4.1, w: 9.3, h: 0.5, fontFace: FONT, fontSize: 22, bold: true, color: T.head, margin: 0, isTextBox: true, objectName: 'FX6~float' });
       const team = (a.team && a.team.length ? a.team : []).join('  ·  ');
       if (team) s.addText(team, { x: 3.5, y: 4.6, w: 9.3, h: 0.65, fontFace: FONT, fontSize: 15, color: T.gold, margin: 0, isTextBox: true, objectName: 'FX7~float' });
+      if(settings.mentor)s.addText((d?.p.lang==='ar'?'إشراف · ':'Encadrement · ')+settings.mentor,{x:3.5,y:5.79,w:9.3,h:.32,fontFace:FONT,fontSize:14,fit:'shrink',color:T.head,margin:0,isTextBox:true,objectName:'Encadrement'});
       s.addText('Spécialité : Banque et Assurance', { x: 3.5, y: 5.35, w: 9.3, h: 0.4, fontFace: FONT, fontSize: 17, bold: true, color: T.ac(K.green), margin: 0, valign: 'middle', isTextBox: true, objectName: 'FX9~float' });
       s.addText('Département Management, Economie et Droit', { x: 0.7, y: 6.15, w: 8, h: 0.4, fontFace: FONT, fontSize: 16, bold: true, color: T.head, margin: 0, isTextBox: true, objectName: 'FX8~float' });
-      s.addText(d ? '© 2027 MACHROUI — MDA · '+a.date : '© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés  ·  Généré le ' + (a.date || ''), { x: 0.7, y: 6.65, w: 11.5, h: 0.3, fontFace: FONT, fontSize: 11, color: T.muted, margin: 0, isTextBox: true, objectName: 'FX9~fade' });
+      s.addText(settings.ppt??(d ? '© 2027 MACHROUI — MDA · '+a.date : '© 2027 Solar PAYG Mauritanie — MDA — Tous droits réservés  ·  Généré le ' + (a.date || '')), { fit:"shrink", x: 0.7, y: 6.65, w: 11.5, h: 0.3, fontFace: FONT, fontSize: 11, color: T.muted, margin: 0, isTextBox: true, objectName: 'FX9~fade' });
       s.addNotes(d ? d.p.objective : 'Présenter le projet en une phrase : une entreprise qui finance des kits solaires et se fait rembourser par petits paiements mobiles. Annoncer le fil de la soutenance : problème, enquête, marché, prototype, finance, faisabilité, conclusion.');
     }
 
@@ -536,7 +538,7 @@
       s.addText('Questions et discussion', { x: 1, y: 5.2, w: W - 2, h: 0.5, fontFace: FONT, fontSize: 22, color: T.sub, align: 'center', margin: 0, isTextBox: true, objectName: 'FX4~float' });
       const team = (a.team && a.team.length ? a.team : []).join('  ·  ');
       if (team) s.addText(team, { x: 1, y: 5.7, w: W - 2, h: 0.4, fontFace: FONT, fontSize: 15, color: T.gold, align: 'center', margin: 0, isTextBox: true, objectName: 'FX5~float' });
-      s.addText('Solar PAYG Mauritanie 2027  ·  Département Management, Economie et Droit', { x: 1, y: 6.7, w: W - 2, h: 0.3, fontFace: FONT, fontSize: 12, color: T.muted, align: 'center', margin: 0, isTextBox: true, objectName: 'FX6~fade' });
+      s.addText(settings.ppt??('Solar PAYG Mauritanie 2027  ·  Département Management, Economie et Droit'), { fit:"shrink", x: 1, y: 6.7, w: W - 2, h: 0.3, fontFace: FONT, fontSize: 12, color: T.muted, align: 'center', margin: 0, isTextBox: true, objectName: 'FX6~fade' });
       s.addNotes('Remercier le jury et inviter aux questions. Garder le prototype ouvert pour une démonstration si demandé.');
     }
 

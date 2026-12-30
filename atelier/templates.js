@@ -130,7 +130,7 @@ function template(p) {
   return {
     slug,
     spec: {
-      name: pair(fr.name, ar.name),
+      name: pair(fr.name.slice(0,240), ar.name.slice(0,240)),
       title: pair(fr.title.slice(0, 500), ar.title.slice(0, 500)),
       intro: pair(fr.offer.slice(0, 900), ar.offer.slice(0, 900)),
       logo: brand.sector,

@@ -527,9 +527,14 @@
     if (run === audit) updateAudit();
   }
   function costLab(p) {
-    if (!p.evidence?.market?.input) return '';
+    const guide =
+      p.evidence?.market?.input?.[locale()] ||
+      t(
+        'Comparez les montants de vos devis au scénario actuel.',
+        'قارن مبالغ عروض الموردين بفرضيات المشروع الحالية.',
+      );
     return `<section class="box" id="costLab"><h3>${t('Tester un devis en MRU', 'اختبار عرض سعر بالأوقية الجديدة')}</h3>
-    <p>${esc(p.evidence.market.input[locale()])}</p>
+    <p>${esc(guide)}</p>
     <div class="fields">${num('price', t('Prix unitaire', 'سعر البيع للوحدة'), p.params.price, [0, 1e9])}${num('cost', t('Coût direct par unité', 'التكلفة المباشرة للوحدة'), p.params.cost, [0, 1e9])}${num('distribution', t('Distribution par unité', 'التوزيع للوحدة'), M.plan(p).distribution, [0, 1e9])}${num('investment', t('Investissement total', 'الاستثمار الكلي'), p.params.investment, [0, 1e12])}</div>
     <output aria-live="polite"></output><p class="help">${t('Comparaison temporaire à volume inchangé. Les hypothèses du dossier restent intactes.', 'مقارنة مؤقتة بثبات حجم النشاط. تبقى فرضيات المشروع محفوظة دون تغيير.')}</p></section>`;
   }
@@ -1106,7 +1111,73 @@
         : [];
     return O.sections(p, p.kind === 'solar' ? solarData() : null, team);
   }
+  const docEndpoint = (id) => 'field?documents=1&id=' + encodeURIComponent(id);
+  const docCache = new Map();
+  async function docOptions(id = presented().logoId) {
+    if (!id) return {};
+    const key = (window.PaygAuth.user()?.email || '') + '|' + id;
+    try {
+      const data = await C.request(docEndpoint(id));
+      docCache.set(key, data.options || {});
+    } catch (e) {
+      if ([401, 403].includes(e.status)) throw e;
+      if (!docCache.has(key) && navigator.onLine) throw e;
+    }
+    return docCache.get(key) || {};
+  }
+  async function mountDocuments(p) {
+    const box = $('documentSetup');
+    if (!box || !administration()) return;
+    try {
+      const d = await docOptions(p.logoId);
+      if (!box.isConnected || !administration()) return;
+      const option = (v, str, old) =>
+        '<option value="' + v + '" ' + (v === old ? 'selected' : '') + '>' + str + '</option>';
+      const foot = (
+        k,
+        key,
+        text,
+        max,
+      ) => `<label>${text}<select name="${k}Mode">${[option('default', t('Texte d’origine', 'النص الأصلي'), d[k] == null ? 'default' : ''), option('custom', t('Texte personnalisé', 'نص مخصص'), d[k] ? 'custom' : ''), option('none', t('Sans texte', 'دون نص'), d[k] === '' ? 'none' : '')].join('')}</select>
+        <input name="${k}" dir="auto" maxlength="${max}" value="${esc(d[k] || '')}"></label>
+        <label><input type="checkbox" style="width:auto" name="${key}" ${d[key] === false ? '' : 'checked'}> ${t('Numérotation', 'إظهار الترقيم')} · ${k === 'word' ? 'Word' : 'PowerPoint'}</label>`;
+      box.innerHTML = `<details><summary>${t('Mise en page et encadrement • Word et PowerPoint', 'تنسيق التقارير والإشراف • Word وPowerPoint')}</summary>
+        <form id="documentForm"><p>${t('Réglages de ce projet. Les titres et les tableaux gardent leur hiérarchie. La pagination peut varier.', 'إعدادات هذا المشروع. تحتفظ العناوين والجداول بتنسيقها، وقد يتغير عدد الصفحات.')}</p>
+        <label>${t('Encadrement', 'اسم المشرف على البحث')}<input name="mentor" dir="auto" maxlength="120" value="${esc(d.mentor)}"></label>
+        <div class="fields"><label>${t('Taille du texte Word (pt)', 'حجم نص Word بالنقاط')}<input name="size" type="number" step="0.5" min="8" max="24" placeholder="Auto" value="${d.size ?? ''}"></label>
+        <label>${t('Interligne', 'تباعد الأسطر')}<input name="line" type="number" step="0.05" min="1" max="3" placeholder="Auto" value="${d.line ?? ''}"></label>
+        <label>${t('Alignement', 'المحاذاة')}<select name="align">${[
+          ['', 'Auto'],
+          ['both', t('Justifié', 'ضبط من الجانبين')],
+          ['right', t('À droite', 'يمين')],
+          ['left', t('À gauche', 'يسار')],
+          ['center', t('Centré', 'وسط')],
+        ]
+          .map(([v, l]) => option(v, l, d.align))
+          .join('')}</select></label></div>
+        ${foot('word', 'pages', t('Pied de page Word', 'تذييل Word'), 180)}
+        ${foot('ppt', 'slides', t('Pied de page PowerPoint', 'تذييل PowerPoint'), 150)}
+        ${save()} <output role="status"></output></form></details>`;
+      for (const k of ['word', 'ppt']) {
+        const form = box.querySelector('form'),
+          mode = form.elements[k + 'Mode'],
+          input = form.elements[k];
+        const sync = () => {
+          input.hidden = mode.value !== 'custom';
+          input.required = !input.hidden;
+        };
+        mode.onchange = sync;
+        sync();
+      }
+    } catch {
+      box.textContent = t(
+        'Paramètres indisponibles. Actualisez la page.',
+        'تعذر جلب الإعدادات. حدّث الصفحة.',
+      );
+    }
+  }
   window.ResearchStudio = {
+    docOptions,
     solarAllowed: () => solarAccess,
     solarAppendix() {
       if (study()?.kind === 'solar') return report(presented());
@@ -1169,7 +1240,7 @@
   }
   function film(p) {
     return `<div id="film" class="model-stage"><canvas width="960" height="540" aria-label="${esc(M.labelsFor(p, locale()).name)}"></canvas>
-    <div class="model-tools"><div class="eyebrow">${t('Film explicatif 3D', 'عرض توضيحي ثلاثي الأبعاد')}</div><strong data-chapter-name></strong><p data-caption dir="auto"></p>
+    <div class="model-tools"><div class="eyebrow">${t('Explication 3D', 'شرح ثلاثي الأبعاد')}</div><strong data-chapter-name></strong><p data-caption dir="auto"></p>
     <div class="actions">${[1, 2, 3, 4].map((n) => '<button type="button" data-jump="' + n + '">0' + n + '</button>').join('')}<time dir="ltr"></time></div>
     <input type="range" min="0" max="24" step="0.1" value="0" dir="ltr" aria-label="${t('Lecture', 'زمن العرض')}"><button class="primary" type="button" data-play></button>
     <div class="actions">${p.kind === 'solar' ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel') : btn('tab:simulator', t('Modifier le scénario', 'تغيير السيناريو'), 'sliders')}</div></div></div>`;
@@ -1685,7 +1756,7 @@
       p.kind === 'solar'
         ? parts.map((item) => ({ heading: item.heading, items: [item] }))
         : O.dossier(p, parts).chapters;
-    return `<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
+    return `${administration() ? '<div class="box" id="documentSetup"></div>' : ''}<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
  <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
@@ -1721,7 +1792,7 @@
     const groups = [
       [1, first, 'calculator', ['home']],
       [2, second, 'file-invoice-dollar', ['pricing']],
-      [3, third, 'microchip', ['simulator', 'film']],
+      [3, third, 'microchip', ['simulator']],
       [
         4,
         t('Modèle financier dynamique (VAN/TRI)', 'النموذج المالي الديناميكي (VAN/TRI)'),
@@ -1776,6 +1847,7 @@
       t('Modules du projet', 'وحدات المشروع') +
       '">' +
       modules +
+      btn('tab:film', names.film, 'circle-play', tab === 'film' ? 'selected' : '') +
       '</nav>' +
       head +
       links
@@ -1969,6 +2041,7 @@
     paintAI();
     loadField(p);
     mountCosts(p);
+    if (tab === 'output') mountDocuments(p);
     status(state);
     if (tab === 'film') window.MachrouiScene.story($('film'), p, ar());
     if (tab === 'simulator')
@@ -2340,6 +2413,35 @@
       p = study(),
       data = Object.fromEntries(new FormData(f));
     for (const k in data) data[k] = data[k].trim();
+    if (f.id === 'documentForm') {
+      if (!administration()) return;
+      const footer = (k) =>
+        data[k + 'Mode'] === 'default' ? null : data[k + 'Mode'] === 'none' ? '' : data[k];
+      const options = {
+        size: data.size ? +data.size : null,
+        line: data.line ? +data.line : null,
+        align: data.align || null,
+        mentor: data.mentor,
+        word: footer('word'),
+        ppt: footer('ppt'),
+        pages: !!data.pages,
+        slides: !!data.slides,
+      };
+      const out = f.querySelector('output');
+      const id = presented().logoId;
+      f.inert = true;
+      try {
+        const result = await C.request(docEndpoint(id), { options });
+        docCache.set(window.PaygAuth.user().email + '|' + id, result.options);
+        dirty = false;
+        out.textContent = t('Paramètres enregistrés', 'تم حفظ الإعدادات');
+      } catch {
+        out.textContent = t('Enregistrement impossible', 'تعذر حفظ الإعدادات');
+      } finally {
+        f.inert = false;
+      }
+      return;
+    }
     if (f.id === 'workflow' && p.kind === 'custom')
       return commit({ ...p, workflow: data, simulation: { stage: 0 } });
     if (f.id === 'simulation') {
@@ -2480,6 +2582,7 @@
     info(t('Préparation du fichier…', 'جارٍ إعداد الملف…'));
     try {
       const word = type === 'word';
+      p = { ...p, documents: await docOptions(p.logoId) };
       await Promise.all([
         p.kind !== 'solar' && window.prepareDocuments?.(),
         (p.kind === 'solar' || !word) &&

@@ -82,7 +82,7 @@
       const keep = sel.value;
       sel.innerHTML = '';
       const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('pick'); sel.appendChild(o0);
-      users().filter(u=>!u.admin).forEach((u) => { const o = document.createElement('option'); o.value = u.name; o.textContent = u.name; sel.appendChild(o); });
+      users().filter(u=>!u.admin).forEach((u) => { const o = document.createElement('option'); o.value = u.name; o.textContent = u.name==='Encadrement'?'ENCADREMENT':u.name; sel.appendChild(o); });
       sel.value = keep && byName(keep) ? keep : '';
     }
     const eye = $('lgEye'), pw = $('lgPwd');

@@ -44,3 +44,13 @@ Administration permet au superviseur principal d’afficher ou de masquer l’as
 La session reste en mémoire jusqu’à la fermeture ou au rechargement. Les brouillons ne servent jamais de preuve de connexion. Hors connexion, seule la page d’accès est disponible après réouverture. Utiliser le site compilé avec les fonctions Vercel. Les films interactifs de 24 secondes sont dessinés localement à la demande. L’essai de devis dans Tarification ne modifie pas les hypothèses.
 
 Les tests JavaScript sont inclus dans npm test. Le fichier tests/field.sql se joue exclusivement dans la base de test avec les identités fictives utilisées par tests/access.sql.
+
+## Enquêtes, accès et documents
+
+Après enquetes.sql, appliquer database/field_controls.sql une seule fois. Les anciennes éditions restent lisibles. Le lien conserve les réponses et la version si seuls les réglages de collecte changent. Le superviseur principal ouvre Échantillon, déplie « Accès et adresse e-mail » et applique le réglage avant diffusion. Le mode initial accepte plusieurs envois sans adresse. La limitation utilise l’adresse déclarée normalisée, sans validation de la boîte, ou un cookie propre au navigateur si aucune adresse n’est demandée. Elle ne reconnaît pas les participants après suppression du cookie ou changement de navigateur. Elle commence à l’activation, avec une clé propre au projet. Les réponses antérieures à la migration n’ont pas d’horodatage individuel.
+
+Le logo ISCAE ouvre l’accès des membres affectés. Cinq pressions rapides sur le logo du projet ouvrent celui du superviseur principal. Les deux accès utilisent les comptes existants, une session en mémoire et les autorisations du projet. Le pied de page reprend les membres actifs du répertoire public. Dans l’éditeur de l’enquête, la sélection de l’équipe s’applique à la version publiée sans modifier les droits des comptes.
+
+Le bouton Explication 3D est commun aux projets existants et futurs. Le scénario des idées personnalisées reprend le problème, l’offre, les étapes de simulation et le résultat chiffré. Ajuster le flux de travail dans le simulateur si nécessaire. Le test de devis accepte des montants sans imposer un prix de marché.
+
+Le superviseur règle la mise en page dans Rapport et soutenance, projet par projet. La taille, l’interligne et l’alignement concernent les paragraphes de contenu. Les titres, graphiques et tableaux conservent leur mise en forme. Le nom d’encadrement et les pieds de page sont repris par les exports de l’équipe. Une grande taille ou un interligne élevé peut modifier la pagination.

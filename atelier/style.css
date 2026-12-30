@@ -1004,7 +1004,7 @@ html.light #atelier .project-title h2 {color:#945508}
   line-height:1.5;
   min-height:47px;
 }
-#atelier .module-nav:has(button:nth-child(9)) button:nth-child(n+5){grid-column:span 4}
+#atelier .module-nav:has(button:nth-child(10)) button:nth-child(n+5){grid-column:span 4}
 #atelier .module-nav i{font-size:15px;color:var(--green)}
 #atelier .module-nav button:nth-child(1) i,#atelier .module-nav button:nth-child(8) i{color:#e5a12d}
 #atelier .module-nav button:nth-child(3) i,#atelier .module-nav button:nth-child(5) i{color:#3595ed}
@@ -1116,3 +1116,6 @@ html.light #atelier .project-title h2 {color:#945508}
 #atelier #film [data-jump]{padding:5px 9px}
 #atelier .model-stage [data-live]{font-size:13px;color:#bfe5fc}
 #atelier .model-stage .mr-risk{color:#ffcc81}
+
+#atelier .module-nav button[data-do="tab:film"]{grid-column:1/-1!important;color:var(--green);background:color-mix(in srgb,var(--green) 9%,transparent);border-color:var(--green)}
+#atelier #film [data-caption]{white-space:pre-line;overflow-wrap:anywhere;max-height:13rem;overflow:auto}

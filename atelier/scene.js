@@ -311,7 +311,55 @@
       box(3.35, 0, 0.1, 0.22, 0.22, 3.22, navy);
       panel(2.21, 0.24, 2.34, 2.52);
       if (code !== 'field') disk(-2, 2, 0.26, 0.67, 0.05 + Math.min(v.reserve / 500000, 1) * 1.2, gold);
-    } else if (code === 'mobile' || sim.model === 'subscription') {
+    } else if (sim.model === 'subscription' && !['print', 'buying'].includes(code)) {
+      // Subscriptions move from registration to activation, usage and billing.
+      for (let i = 0; i < 3; i++) {
+        const x = -4.48 + i * 3.14;
+        const live = stage > i;
+        box(x, -1.4, 0.11, 2.6, 0.44, 3.6, navy);
+        box(x + 0.14, -0.95, 0.4, 2.32, 0.05, 3.05, white);
+        box(x + 0.24, -0.85, 2.84, 2.12, 0.05, 0.49, live ? jade : steel);
+        for (let j = 0; j < 3; j++)
+          box(
+            x + 0.32 + j * 0.65,
+            -0.8,
+            0.64,
+            0.45,
+            0.08,
+            0.24 + (live ? factor : 0) * (0.6 + j * 0.6),
+            live ? water : ice,
+          );
+        disk(x + 1.3, 1.2, 0.1, 0.61, 0.18, live ? jade : steel);
+      }
+      disk(-3.2 + 6.28 * phase, 1.22, 0.36 + fx * 0.68, 0.4, 0.15, gold);
+    } else if (['care', 'book', 'bank', 'star'].includes(code) && sim.model === 'service') {
+      const accent = { care: jade, book: water, bank: gold, star: grape }[code];
+      box(-3.8, -2.35, 0.12, 7.6, 0.5, 3.85, navy);
+      panel(-1.4, -1.78, 2.15, 3.96);
+      box(-3.52, -1.76, 1.69, 1.82, 0.18, 1.82, white);
+      if (code === 'care') {
+        box(-2.83, -1.53, 1.94, 0.43, 0.12, 1.31, accent);
+        box(-3.28, -1.52, 2.39, 1.33, 0.13, 0.43, accent);
+      } else {
+        for (let j = 0; j < 4; j++)
+          box(-3.3 + j * 0.36, -1.5, 1.93, 0.26, 0.1, code === 'book' ? 1.3 : 0.36 + 0.3 * j, accent);
+      }
+      box(-3.58, -0.91, 0.16, 7.16, 1.04, 1.18, accent);
+      box(-3.75, -1, 1.34, 7.5, 1.32, 0.14, white);
+      for (let i = 0; i < 3; i++) {
+        const x = -2.46 + 2.44 * i;
+        disk(x, 1.51, 0.12, 0.77, 0.16, i < stage ? jade : steel);
+        if (code === 'bank') {
+          for (let j = 0; j < 2 + Math.floor(6 * phase); j++) disk(x, -0.31, 1.5 + j * 0.11, 0.34, 0.1, gold);
+        } else if (code === 'book') {
+          for (let j = 0; j < 3; j++)
+            box(x - 0.45, -0.62, 1.49 + j * 0.16, 0.91, 0.68, 0.15, [ice, grape, gold][j]);
+        } else box(x - 0.42, -0.63, 1.5, 0.8, 0.59, 0.1, i < stage ? jade : ice);
+      }
+      const x = -2.46 + 4.92 * phase;
+      box(x - 0.47, 1.02, 0.3 + fx * 0.42, 0.94, 0.87, 0.13, white);
+      disk(x, 1.46, 0.46 + fx * 0.42, 0.23, 0.07, status);
+    } else if (code === 'mobile') {
       for (const x of [-3.36, 1.15]) {
         box(x, -0.36, 0.1, 2.36, 0.53, 4.56, navy);
         box(x + 0.13, 0.19, 0.53, 2.09, 0.05, 3.78, white);
@@ -322,7 +370,7 @@
         box(x + 0.32, 0.27, 0.86, 1.76, 0.03, 0.58, status);
       }
       disk(-1 + 2 * (sim.blocked ? 0 : Math.min(phase, 1)), 0.45, 2.4, 0.33, 0.35, status);
-    } else if (code === 'buying' || sim.model === 'delivery') {
+    } else if (code === 'buying' || code === 'route' || sim.model === 'delivery') {
       for (let i = 0; i < 3; i++)
         for (let j = 0; j < 2; j++)
           crate(-4 + i * 1.35, -1.83, 0.1 + j * 0.84, i === 0 ? plant : i === 1 ? gold : sand);
@@ -459,14 +507,16 @@
       scenario,
     ];
     const sentences = [
-      topic[ar ? 2 : 1],
+      p.kind === 'custom' && !p.idea && p.problem ? p.problem : topic[ar ? 2 : 1],
       subject.offer,
       solar
         ? t(
             'Le client règle une échéance par téléphone. La confirmation débloque le contrôleur du kit.',
             'يسدّد العميل قسطًا بالهاتف. عند تأكيد الدفع يفعّل المتحكم النظام الشمسي.',
           )
-        : t('Critère à tester : ', 'معيار التجربة هو ') + topic[ar ? 6 : 5] + '.',
+        : p.kind === 'custom' && !p.idea
+          ? sim.steps.join(' · ')
+          : t('Critère à tester : ', 'معيار التجربة هو ') + topic[ar ? 6 : 5] + '.',
       solar
         ? t(
             'Le logement est éclairé. Sans confirmation, le contrat reste en attente.',
