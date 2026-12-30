@@ -46,7 +46,7 @@ jobs:
           def labels(ns):
             print('#test',[(x[0][:38] or x[2]) for x in ns if x[0] or x[2]][:55])
           stage=0
-          for i in range(24):
+          for i in range(15):
             time.sleep(2)
             try: ns=read()
             except Exception:continue
@@ -60,23 +60,23 @@ jobs:
                 tap(menu);stage=1;continue
               if skip:tap(skip)
             elif stage==1:
-              install=pick("Install|Install app|Add to home screen|Add app to home screen")
+              install=pick("Install|Install app.*|Add to home screen.*|Add app to home screen.*|Install this site.*")
               if install:tap(install);stage=2
-              elif pick("Tools|More"):tap(pick("Tools|More"))
+              elif pick("Tools|More|More Collapsed"):tap(pick("Tools|More|More Collapsed"))
               else:adb('input','swipe',800,1700,800,700,400)
             elif stage==2:
-              ok=pick("Add automatically|Add to home screen|Install|Add")
+              ok=pick("Add automatically|Add to home screen.*|Install|Add|Install app")
               if ok:tap(ok);continue
               adb('input','keyevent',3);stage=3
             elif stage==3:
-              icon=pick(".*MACHROUI.*")
+              icon=pick(".*MACHROUI.*|.*شروعي.*")
               if icon:tap(icon);stage=4;time.sleep(6)
               else:adb('input','swipe',900,1150,160,1150,420)
             elif stage==4:
               if any('Membre' in x[0] or 'Mot de passe' in x[0] or 'Connexion' in x[0] for x in ns):
                 current=adb('dumpsys','activity','activities')
                 print('#test top',[line for line in current.splitlines() if 'topResumedActivity' in line][:1])
-                assert any('WebApp' in line or 'WebApk' in line for line in current.splitlines() if 'ResumedActivity' in line)
+                assert any('WebApp' in line or 'WebApk' in line for line in current.splitlines() if 'ResumedActivity' in line or 'mResumedActivity' in line)
                 print('#test Verified Firefox Web App on Pixel emulator')
                 break
           else: raise RuntimeError("Could not confirm standalone launch")
