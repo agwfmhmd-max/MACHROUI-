@@ -60,6 +60,8 @@ jobs:
             if stage==0:
               menu=pick("Menu|More options|Open menu|Browser menu|More")
               if menu and any('Membre' in x[0] or 'Mot de passe' in x[0] for x in ns):
+                if not any('Installer' in x[0] or 'تثبيت' in x[0] for x in ns):continue
+                print('#test browser UI and install button present before installation')
                 tap(menu);stage=1;continue
               if skip:tap(skip)
             elif stage==1:
@@ -76,10 +78,13 @@ jobs:
               if icon:tap(icon);stage=4;time.sleep(6)
               else:adb('input','swipe',900,1150,160,1150,420)
             elif stage==4:
-              if any('Membre' in x[0] or 'Mot de passe' in x[0] or 'Connexion' in x[0] for x in ns):
+              if any(x[2]=='lgUser' for x in ns) and any(x[2]=='lgPwd' for x in ns):
                 current=adb('dumpsys','activity','activities')
                 print('#test top',[line for line in current.splitlines() if 'ResumedActivity' in line or 'WebApp' in line][:6])
-                assert any('WebApp' in line or 'WebApk' in line for line in current.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
+                assert any('org.mozilla.firefox/org.mozilla.fenix.customtabs.ExternalAppBrowserActivity' in line for line in current.splitlines() if 'ResumedActivity' in line), 'Not the standalone Firefox activity'
+                assert any(x[2]=='lgUser' for x in ns) and any(x[2]=='lgPwd' for x in ns)
+                assert not any('toolbar' in x[2].lower() or x[0] in ['More options', 'Site information'] for x in ns), 'Browser UI visible'
+                assert not any('Installer' in x[0] or 'تثبيت' in x[0] for x in ns), 'Web page is not in standalone display mode'
                 print('#test Verified Firefox Web App on Pixel emulator')
                 break
           else: raise RuntimeError("Could not confirm standalone launch")
