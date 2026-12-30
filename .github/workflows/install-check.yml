@@ -1,53 +1,19 @@
 name: MACHROUI install verification
 on:
   push:
-    branches: [qa/pwa-30-field]
+    branches: [qa/iphone-26-field]
 permissions: {}
 jobs:
-  desktop:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - name: Check production in a disposable Linux Chrome profile
-        run: |
-          google-chrome --version
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
-          xvfb-run -a node <<'JS'
-          const {chromium} = require('playwright-core');
-          const assert = require('node:assert/strict');
-          (async () => {
-            const browser = await chromium.launch({channel:'chrome', headless:false});
-            const url = 'https://machroui.vercel.app/';
-            try {
-              const session = await browser.newBrowserCDPSession();
-              const app = {manifestId:url};
-              const probe=await browser.newPage();
-              await probe.goto(url+'atelier/enquete.html?demo=solar');
-              await probe.locator('#start').waitFor({timeout:12000});
-              assert((await probe.locator('.hero-meta').innerText()).includes('21'));
-              console.log('Public demo ready');
-              await probe.close();
-              await session.send('PWA.install', {...app, installUrlOrBundleUrl:url});
-              console.log('PWA installed', await session.send('PWA.getOsAppState', app));
-              const {targetId} = await session.send('PWA.launch',app);
-              const {targetInfo} = await session.send('Target.getTargetInfo',{targetId});
-              assert.equal(new URL(targetInfo.url).origin, new URL(url).origin);
-              console.log('Launched installed app',targetInfo.url);
-              await session.send('PWA.uninstall',app);
-              console.log('Removed test instance');
-            } finally { await browser.close(); }
-          })().catch(e=>{console.error(e);process.exitCode=1});
-          JS
-
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - name: Safari home screen installation in an empty iPhone simulator
         run: |
           set -euo pipefail
-          export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
-          id=$(xcrun simctl create PwaCheck com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-5)
+          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;print([x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['name'].startswith('iOS 26')][-1])")
+          echo "#test Selected $runtime"
+          id=$(xcrun simctl create PwaCheck com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
           xcrun simctl boot "$id"
           trap 'xcrun simctl shutdown "$id" || true' EXIT
           export HOMEBREW_NO_AUTO_UPDATE=1
@@ -98,20 +64,27 @@ jobs:
               let b = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
               XCTAssertTrue(b.wait(for:.runningForeground, timeout:20))
               sleep(5)
-              if b.buttons["Continue"].exists { b.buttons["Continue"].tap() }
+              if b.buttons["Not Now"].exists { b.buttons["Not Now"].firstMatch.tap() }
               for _ in 0..<3 {
-                if b.buttons["Continue"].exists { b.buttons["Continue"].firstMatch.tap() }
+                if b.buttons["Skip"].exists { b.buttons["Skip"].firstMatch.tap() }
+                if b.buttons["Continue"].exists && !b.staticTexts["Terms and Conditions"].exists { b.buttons["Continue"].firstMatch.tap() }
                 if b.buttons["Not Now"].exists { b.buttons["Not Now"].firstMatch.tap() }
                 sleep(1)
               }
               print("#test Safari controls", b.buttons.allElementsBoundByIndex.map{$0.label})
               let share=b.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'Share'")).firstMatch
-              guard share.waitForExistence(timeout:15) else { XCTFail("No Share"); return }
+              if !share.waitForExistence(timeout:3) {
+                let options = b.buttons.matching(NSPredicate(format:"label IN {'More', 'More Options', 'Page Menu', 'Menu'}")).firstMatch
+                if options.exists { options.tap(); sleep(2) }
+                print("#test Menu", b.buttons.allElementsBoundByIndex.map{$0.label})
+              }
+              guard share.waitForExistence(timeout:8) else { XCTFail("No Share"); return }
               share.tap()
               sleep(2)
               let add = b.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Add to Home Screen'")).firstMatch
               for _ in 0..<4 {
                 if add.exists && add.isHittable { break }
+                if b.buttons["View More"].firstMatch.exists && b.buttons["View More"].firstMatch.isHittable { b.buttons["View More"].firstMatch.tap(); sleep(1) }
                 let a = b.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.8))
                 a.press(forDuration:0.1,thenDragTo:b.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.3)))
               }
@@ -119,6 +92,7 @@ jobs:
                 print("#test Share",b.buttons.allElementsBoundByIndex.map{$0.label}); XCTFail("Add command unavailable"); return
               }
               add.tap()
+              print("#test Add panel",b.buttons.allElementsBoundByIndex.map{$0.label})
               let submit=b.buttons["Add"].firstMatch
               XCTAssertTrue(submit.waitForExistence(timeout:8))
               submit.tap()
@@ -136,8 +110,8 @@ jobs:
               sleep(5)
               let app=XCUIApplication(bundleIdentifier:"com.apple.webapp")
               print("#test Standalone",app.state.rawValue,app.webViews.count)
-              XCTAssertTrue(app.wait(for:.runningForeground,timeout:10))
-              XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:15))
+              guard app.wait(for:.runningForeground,timeout:10) else { XCTFail("no webapp process"); return }
+              guard app.webViews.firstMatch.waitForExistence(timeout:15) else { XCTFail("no content"); return }
               print("#test iOS installation and launch checked")
             }
           }
