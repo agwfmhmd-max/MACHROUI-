@@ -107,3 +107,16 @@ const run = (user, body) =>
   console.error(e);
   process.exitCode = 1;
 });
+
+// The owner is renamed in place. No display label is an authorization claim.
+{
+  const admin = config.AUTH_USERS.filter((u) => u.admin);
+  assert.equal(admin.length, 1);
+  assert.equal(admin[0].name, 'MDA-Dv');
+  for (const label of ['MDA', 'Encadrement']) {
+    const account = config.AUTH_USERS.find((u) => u.name === label);
+    assert.ok(account && !account.admin && account.email !== admin[0].email);
+  }
+  assert.equal(new Set(config.AUTH_USERS.map((u) => u.email)).size, config.AUTH_USERS.length);
+  assert.equal(new Set(config.AUTH_USERS.map((u) => u.name)).size, config.AUTH_USERS.length);
+}

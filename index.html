@@ -6,6 +6,11 @@
     <script>document.documentElement.classList.add("auth-locked");</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>مَشروعي • MACHROUI | PFE • BUSINESS PLAN • FINANCE</title>
+    <meta name="theme-color" content="#063f45">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/machroui-180.png">
+    <link rel="preconnect" href="https://xposdpygdmivhgcbisjl.supabase.co">
     <meta name="description" content="مَشروعي • MACHROUI — من فكرة التخرج إلى مشروع قابل للتحقيق">
     <link rel="icon" type="image/svg+xml" href="atelier/machroui.svg">
     <!-- Tailwind CSS CDN -->
@@ -106,20 +111,22 @@
         </button>
         <div class="gate-wrap">
  <div class="gate-art">
-  <div class="gate-brand" dir="ltr"><img src="atelier/machroui.svg" alt="" width="51" height="51"> MACHROUI</div>
+  <button type="button" class="gate-brand" dir="ltr" id="gateBrand" style="touch-action:manipulation;user-select:none"><img src="atelier/machroui.svg" alt="" width="51" height="51"> MACHROUI</button>
   <h2 lang="ar" dir="rtl">مَشروعي</h2>
   <div class="brand-line" dir="ltr">PFE • BUSINESS PLAN • FINANCE</div>
   <p lang="ar" dir="rtl">من فكرة التخرج إلى مشروع قابل للتحقيق</p>
  </div>
  <div class="gate-panel">
+            <div class="gate-install"><button class="mr-install" type="button" data-install><i class="fa-solid fa-download"></i><span class="lab-fr">Installer</span><span class="lab-ar">تثبيت</span></button></div>
             <div class="flex flex-col items-center text-center mb-6">
                 <div class="gate-tag"><span class="lab-fr">ESPACE DE RECHERCHE</span><span class="lab-ar">مساحة البحث العلمي</span></div><h1><span class="lab-fr">Connexion</span><span class="lab-ar">تسجيل الدخول</span></h1>
-                <p class="text-sm text-slate-300 mt-3 font-semibold" id="lgTitle">Accès réservé aux superviseurs</p>
+                <p class="text-sm text-slate-300 mt-3 font-semibold" id="lgTitle">Accès des membres</p>
                 <p class="text-xs text-slate-400 mt-1" id="lgSub">Choisissez votre nom puis saisissez votre mot de passe.</p>
             </div>
             <form id="lgForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4" novalidate>
-                <div>
-                    <label for="lgUser" class="block text-xs font-semibold text-slate-300 mb-1.5" id="lgUserLbl">Superviseur</label>
+                <button id="lgBack" type="button" class="mr-install" hidden></button>
+                <div id="lgChoice">
+                    <label for="lgUser" class="block text-xs font-semibold text-slate-300 mb-1.5" id="lgUserLbl">Membre</label>
                     <select id="lgUser" class="lg-field" autocomplete="username"></select>
                 </div>
                 <div>
@@ -152,6 +159,7 @@
 
             <!-- Boutons & Indicateurs -->
             <div class="flex items-center space-x-3 sm:space-x-4 rtl:space-x-reverse">
+                <button class="mr-install" type="button" data-install><i class="fa-solid fa-download"></i><span class="lab-fr">Installer</span><span class="lab-ar">تثبيت</span></button>
                 <!-- Jeux d'hypothèses + thème -->
                 <button type="button" id="profChip" class="hidden sm:flex items-center gap-2 bg-slate-800/80 border border-slate-700/60 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-slate-700 transition" title="Hypothèses / الفرضيات"><i class="fa-solid fa-layer-group text-amber-400"></i><span id="profChipLabel">Défaut</span></button>
                 <button type="button" id="themeBtn" class="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 w-10 h-10 rounded-xl transition flex items-center justify-center"><i id="themeIcon" class="fa-solid fa-sun"></i></button>
@@ -228,10 +236,10 @@
                 <i class="fa-solid fa-users text-rose-400"></i>
                 <span data-key="navModule6">6. Équipe du Projet</span>
             </a>
-            <!-- Statistiques d'activité : visible uniquement pour le superviseur principal (MDA) -->
+            <!-- Statistiques d'activité : visible uniquement pour le superviseur principal (MDA-Dv) -->
             <a id="navStats" href="#module-stats" class="hidden px-4 py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded-lg text-xs sm:text-sm font-medium text-amber-200 transition flex items-center gap-2">
                 <i class="fa-solid fa-chart-pie text-amber-400"></i>
-                <span id="navStatsTxt">Statistiques (MDA)</span>
+                <span id="navStatsTxt">Statistiques (MDA-Dv)</span>
             </a>
         </nav>
 
@@ -1154,11 +1162,11 @@
             // Refresh computations
             updateMauriScore();
             updatePricing();
-            recalculateFinancialModel();
+            // StudyUI.onLanguage below recalculates the model.
 
             // Re-render database-driven sections in the new language
             renderTeam();
-            renderSurveyResults();
+            renderSurveyResultsDetail();
             if (window.StudyUI) window.StudyUI.onLanguage();
             if (window.HypDB) window.HypDB.repaint();
         }
@@ -1730,13 +1738,39 @@
         // Actualisation automatique discrète toutes les 60 s (onglet visible uniquement)
         setInterval(() => { if (!document.hidden && dbState.survey.status === 'ok') loadSurveyResults(); }, 60000);
 
-        window.onload = function() {
-            if (window.StudyUI) window.StudyUI.init(true);
-            initFinancialChart();
-            applyLanguage();
-            loadTeam();
-        };
+        let shellReady=false,chartLoading=false;
+        function startSolarCharts(){
+            if(vanChartInstance||chartLoading||!window.PaygAuth?.user()||document.documentElement.classList.contains('other-study'))return;
+            if(typeof Chart==='undefined' && window.mrChart){
+                chartLoading=true;
+                const s=document.createElement('script');
+                s.src=window.mrChart;
+                s.onload=()=>{chartLoading=false;startSolarCharts()};
+                s.onerror=()=>{chartLoading=false};
+                document.head.append(s);
+            }else if(typeof Chart!=='undefined'){
+                initFinancialChart();
+                window.StudyUI?.onLanguage();
+                window.PaygMethods?.render();
+                window.PaygStats?.paint?.();
+            }
+        }
+        function beginSession(){
+            if (!window.PaygAuth?.user()) return;
+            if (!shellReady){
+                shellReady=true;
+                window.StudyUI?.init(true);
+                applyLanguage();
+                loadTeam();
+            }
+            requestAnimationFrame(startSolarCharts);
+        }
+        window.addEventListener('payg-auth',beginSession);
+        window.addEventListener('online',startSolarCharts);
+        window.addEventListener('load',()=>{if(!shellReady)beginSession()});
     </script>
+    <script src="atelier/install.js"></script>
+    <script src="atelier/scene.js"></script>
     <script src="atelier/model.js"></script>
     <script src="atelier/assistant.js"></script>
     <script src="atelier/output.js"></script>

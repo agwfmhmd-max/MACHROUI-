@@ -380,7 +380,7 @@
   }
   let timer = null;
   function render() {
-    const root = $('methodsRoot'); if (!root) return;
+    const root = $('methodsRoot'); if (!root || document.documentElement.classList.contains('auth-locked') || document.documentElement.classList.contains('other-study')) return;
     killCharts(); renderHead();
     root.innerHTML = '<div class="space-y-8">' + renderPestel() + '<div class="border-t border-slate-800"></div>' + renderSens() + '<div class="border-t border-slate-800"></div>' + renderShocks() + '</div>';
     renderCustomOut(); drawCharts();

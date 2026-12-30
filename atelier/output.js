@@ -12,7 +12,10 @@
       flags = [];
     const warn = (fr, ar) => flags.push(t(fr, ar));
     const line = (fr, ar, value) => lines.push(t(fr, ar) + ' · ' + value);
-    let base, stress;
+    let base,
+      stress,
+      minimum = null,
+      benchmark = null;
     if (p.kind === 'solar') {
       if (solarState === undefined) solarState = root.StudyUI?.getState?.();
       if (!solarState?.g || !solarState.sc?.central || !root.PaygEngine) return null;
@@ -71,7 +74,7 @@
       line(
         'Volume en A1 × tarif brut',
         'حجم السنة الأولى × سعر الوحدة',
-        fmt(a.units) + ' × ' + money(a.price),
+        fmt(r.units) + ' × ' + money(a.price),
       );
       line(
         'Recette nette − coût variable − distribution − sinistres, par unité',
@@ -102,7 +105,7 @@
           'Marge non positive. Aucun volume supplémentaire ne couvre les frais fixes à ce tarif.',
           'هامش الوحدة غير موجب. زيادة المبيعات بهذا السعر لن تغطي التكاليف الثابتة.',
         );
-      else if (a.units < r.breakEven)
+      else if (r.units < r.breakEven)
         warn(
           'Le volume de départ reste sous le seuil d’exploitation.',
           'الحجم الأولي أقل من نقطة التعادل التشغيلي.',
@@ -170,8 +173,97 @@
         line(
           'Volume moyen par jour sur 300 jours hypothétiques',
           'المتوسط اليومي بافتراض 300 يوم تشغيل',
-          fmt(a.units / 300),
+          fmt(r.units / 300),
         );
+      if (r.capped) {
+        line(
+          'Plafond du pilote • volumes facturables A1–A5',
+          'سقف الطاقة التجريبية • الكميات الممكنة في السنوات الخمس',
+          r.annual.map((y) => fmt(y.count)).join(' / '),
+        );
+        warn(
+          'La croissance dépasse la capacité. Les volumes projetés sont plafonnés sans investissement additionnel.',
+          'النمو يتجاوز الطاقة المسجلة. حُدّت الكميات المتوقعة إلى أن توثّق توسعة القدرة.',
+        );
+      }
+      if (e?.market) {
+        // Solve against exactly the same cash flow including taxes, BFR and salvage.
+        // Factors use recorded capacity. No automatic price increase to mask losses.
+        const net = (price) =>
+          r.annual.reduce((acc, y, i) => {
+            const delta = y.count * (price - a.price) * (1 - b.loss / 100);
+            const taxes = (Math.max(0, y.ebit + delta) * b.tax) / 100;
+            return acc + (y.cash + delta + y.tax - taxes) / (1 + a.discount / 100) ** (i + 1);
+          }, -r.initial);
+        let low = 0,
+          high = 1e9;
+        if (net(0) >= 0) high = 0;
+        else if (net(high) < 0) high = null;
+        else
+          for (let j = 0; j < 55; j++) {
+            const mid = (low + high) / 2;
+            if (net(mid) < 0) low = mid;
+            else high = mid;
+          }
+        minimum = high === null ? null : Math.ceil(high * 100 - 1e-6) / 100;
+        line(
+          'Tarif unitaire pour VAN ≥ 0 sur cinq ans • seuil calculé, hors devis',
+          'أدنى سعر للوحدة لقيمة حالية غير سالبة على خمس سنوات • حد محسوب وليس سعر سوق',
+          money(minimum),
+        );
+        if (minimum !== null && minimum > a.price)
+          line(
+            'Écart à couvrir par unité, à hypothèses constantes',
+            'الفارق اللازم للوحدة بثبات الفرضيات',
+            money(minimum - a.price),
+          );
+        if (Number.isFinite(e.market.comparison)) {
+          const ref = e.market.comparison;
+          benchmark = net(ref);
+          line(
+            'Test comparatif isolé • prix / VAN, volume inchangé',
+            'سيناريو المقارنة فقط • السعر / القيمة الحالية بنفس الحجم',
+            money(ref) + ' / ' + money(benchmark),
+          );
+        }
+        if (['power', 'carts', 'parking', 'kitchen'].includes(e.code)) {
+          const days = ['power', 'carts'].includes(e.code),
+            slots = Math.ceil(Math.max(...r.annual.map((y) => y.count)) / (days ? 365 : 8760));
+          if (slots) {
+            line(
+              'Minimum physique sur cinq ans à occupation continue • équipements / budget unitaire maximal',
+              'حد أدنى نظري للمعدات عند التشغيل المتواصل لخمس سنوات / أقصى ميزانية للوحدة',
+              slots + ' / ' + money(a.investment / slots),
+            );
+            if (days) {
+              const component = slots * (e.code === 'carts' ? 13500 : 29500);
+              line(
+                'Test • une station de référence par unité / reste du budget total',
+                'اختبار محطة مرجعية لكل وحدة / المتبقي من إجمالي الاستثمار',
+                money(component) + ' / ' + money(a.investment - component),
+              );
+            }
+          }
+        }
+        if (e.code === 'usage')
+          line(
+            'Gasoil maximal si le coût variable entier était du carburant',
+            'أقصى استهلاك إن خُصصت التكلفة المتغيرة كلها للوقود',
+            fmt(a.cost / 56.35) + ' L/h',
+          );
+        if (e.code === 'shells')
+          line(
+            'Ciment maximal par pavé au prix de détail, avant autres intrants',
+            'أقصى إسمنت للبلاطة بسعر التجزئة قبل باقي المدخلات',
+            fmt(a.cost / 6.2) + ' kg',
+          );
+        if (e.code === 'kitchen')
+          line(
+            'Heures de travail au SMIG couvertes par les charges fixes totales, avant loyer et autres frais',
+            'ساعات العمل الممكنة بالحد الأدنى من كامل التكاليف الثابتة قبل الإيجار وغيره',
+            fmt(r.fixed / 28.846),
+          );
+      }
       const inflation = Math.max(b.inflation, 7.6);
       const params = { ...a, units: Math.round(a.units * 0.8) };
       if (p.kind === 'takaful') params.frequency = Math.min(100, a.frequency * 1.25);
@@ -195,7 +287,20 @@
       );
     else if (stress < 0)
       warn('La VAN devient négative en cas de choc.', 'تتحول القيمة الحالية إلى سالبة في اختبار الضغط.');
-    return { base, stress, lines, flags, action: e?.[lang], refs: e ? [...e.refs, ...e.common] : [] };
+    if (e?.market)
+      lines.unshift(
+        t('Repère local • contrôle du 30/12/2026', 'مرجع محلي • مراجعة 30/12/2026') + ' · ' + e.market[lang],
+      );
+    return {
+      base,
+      stress,
+      minimum,
+      benchmark,
+      lines,
+      flags,
+      action: e?.[lang],
+      refs: e ? [...e.refs, ...(e.market?.refs || []), ...e.common] : [],
+    };
   }
   function result(p, s, question) {
     const t = tr(p.lang);
@@ -1095,7 +1200,7 @@
     );
     if (reviewData?.refs.length) {
       const detail = [
-        t('Revue des hypothèses • 29/12/2026', 'مراجعة الفرضيات • 29/12/2026'),
+        t('Revue des hypothèses • 30/12/2026', 'مراجعة الفرضيات • 30/12/2026'),
         ...reviewData.lines,
         ...reviewData.flags,
         reviewData.action,
@@ -2005,7 +2110,7 @@
       verdict,
       ...(byKey.risk.review
         ? [
-            section(t('Contrôle financier • Mauritanie • 29/12/2026', 'فحص مالي • موريتانيا • 29/12/2026'), [
+            section(t('Contrôle financier • Mauritanie • 30/12/2026', 'فحص مالي • موريتانيا • 30/12/2026'), [
               ...byKey.risk.review.lines,
               ...byKey.risk.review.flags,
               byKey.risk.review.action,

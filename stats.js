@@ -1,4 +1,4 @@
-/* stats.js — Onglet « Statistiques » réservé au superviseur principal (MDA).
+/* stats.js — Onglet « Statistiques » réservé au superviseur principal (MDA-Dv).
  *  - Affiche toutes les connexions des superviseurs et tous les ajouts / remplacements / suppressions de jeux d'hypothèses,
  *    avec la date et l'heure, un tableau filtrable et des graphiques.
  *  - Source : table payg_activity (voir supabase_hypotheses.sql). La base n'autorise la lecture qu'à MDA :
@@ -10,7 +10,7 @@
   const AR = () => typeof currentLang !== 'undefined' && currentLang === 'ar';
   const T = {
     fr: {
-      nav: 'Statistiques (MDA)', title: 'Statistiques d’activité', sub: 'Connexions des superviseurs et jeux d’hypothèses ajoutés — visible uniquement par le superviseur principal.',
+      nav: 'Statistiques (MDA-Dv)', title: 'Statistiques d’activité', sub: 'Connexions des superviseurs et jeux d’hypothèses ajoutés — visible uniquement par le superviseur principal.',
       refresh: 'Actualiser', loading: 'Chargement du journal…', empty: 'Aucune activité enregistrée pour le moment.',
       errTable: 'Journal introuvable : exécutez supabase_hypotheses.sql dans Supabase.', errAccess: 'Accès refusé : seul le superviseur principal peut lire ce journal.', errGen: 'Impossible de charger le journal. Réessayez.',
       kLogins: 'Connexions', kAdds: 'Jeux ajoutés', kUpd: 'Jeux remplacés', kDel: 'Jeux supprimés', kLast: 'Dernière activité',
@@ -21,7 +21,7 @@
       shown: 'affichés sur', noChart: 'Graphiques indisponibles (Chart.js non chargé).', others: 'autres superviseurs'
     },
     ar: {
-      nav: 'الإحصائيات (MDA)', title: 'إحصائيات النشاط', sub: 'تسجيلات دخول المشرفين ومجموعات الفرضيات المضافة — تظهر للمشرف الرئيسي فقط.',
+      nav: 'الإحصائيات (MDA-Dv)', title: 'إحصائيات النشاط', sub: 'تسجيلات دخول المشرفين ومجموعات الفرضيات المضافة — تظهر للمشرف الرئيسي فقط.',
       refresh: 'تحديث', loading: 'جارٍ تحميل السجل…', empty: 'لا يوجد نشاط مسجَّل حتى الآن.',
       errTable: 'السجل غير موجود: نفّذ ملف supabase_hypotheses.sql في Supabase.', errAccess: 'تم رفض الوصول: المشرف الرئيسي وحده يمكنه قراءة هذا السجل.', errGen: 'تعذر تحميل السجل. أعد المحاولة.',
       kLogins: 'تسجيلات الدخول', kAdds: 'مجموعات مضافة', kUpd: 'مجموعات مستبدلة', kDel: 'مجموعات محذوفة', kLast: 'آخر نشاط',
@@ -55,7 +55,10 @@
     try {
       const { data, error } = await c.from('payg_activity').select('id, at, user_email, user_name, event, details').order('at', { ascending: false }).limit(5000);
       if (error) throw error;
-      const next = (data || []).map((r) => Object.assign({}, r, { d: new Date(r.at) })).filter((r) => !isNaN(r.d));
+      if (!isAdmin()) return;
+      // Display current account names without rewriting historical activity rows.
+      const names = new Map(APP_CONFIG.AUTH_USERS.map(u=>[u.email.toLowerCase(),u.name]));
+      const next = (data || []).map(r=>({...r,user_name:names.get(r.user_email?.toLowerCase()) || r.user_name,d:new Date(r.at)})).filter((r) => !isNaN(r.d));
       const same = status === 'ok' && next.length === rows.length && (!next.length || next[0].id === rows[0].id);
       rows = next; status = 'ok';
       if (same) return; // rien de nouveau : on ne redessine pas (évite le clignotement des graphiques)
@@ -87,7 +90,7 @@
   function paint() {
     const root = $('statsRoot'); if (!root) return;
     const nav = $('navStats'); if (nav) nav.classList.toggle('hidden', !isAdmin());
-    document.querySelectorAll('[data-export="pptx"]').forEach((b) => b.classList.toggle('hidden', !isAdmin())); // bouton PowerPoint : superviseur principal (MDA) uniquement
+    document.querySelectorAll('[data-export="pptx"]').forEach((b) => b.classList.toggle('hidden', !isAdmin())); // bouton PowerPoint : superviseur principal (MDA-Dv) uniquement
     const sec = $('module-stats'); if (sec) sec.classList.toggle('hidden', !isAdmin());
     const tl = $('navStatsTxt'); if (tl) tl.textContent = t().nav;
     if (!isAdmin()) { killCharts(); root.innerHTML = ''; return; }
@@ -157,5 +160,5 @@
     paint();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.PaygStats = { reload: load };
+  window.PaygStats = { reload: load, paint };
 })();

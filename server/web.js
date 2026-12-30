@@ -57,12 +57,14 @@ async function build() {
     'study',
     'extras',
     'hypdb',
+    'atelier/install',
     'auth',
     'stats',
     'methods',
   ]);
   const reports = scripts('reports', ['wordexport', 'docs-common', 'report', 'pptx-fx', 'pptx']);
   const studio = scripts('studio', [
+    'atelier/scene',
     'atelier/model',
     'atelier/assistant',
     'atelier/output',
@@ -74,7 +76,7 @@ async function build() {
   );
   if (!logo) throw Error('ISCAE image');
   const institution = asset('iscae', 'js', 'window.MachrouiInstitution=' + logo[1] + ';');
-  const initial = [supabase, chart, base, studio];
+  const initial = [supabase, base];
   const head =
     '<link rel="stylesheet" href="' +
     styles +
@@ -87,16 +89,34 @@ async function build() {
   html = html.slice(0, from) + head + '\n    ' + html.slice(to);
   const tags = (urls) => urls.map((url) => '<script src="' + url + '"></script>').join('\n');
   html = html
+    .replace('<script src="atelier/scene.js"></script>', '')
+    .replace('<script src="atelier/install.js"></script>', '')
+    .replace(
+      'href="atelier/style.css"',
+      'href="' +
+        asset(
+          'atelier',
+          'css',
+          read('atelier/style.css').replaceAll('url(weave.svg)', 'url(/atelier/weave.svg)'),
+        ) +
+        '"',
+    )
     .replace(/@import url\('https:\/\/fonts\.googleapis\.com[^;]*?.*?'\);/, '')
     .replace(/<script src="extras.js">[\s\S]*?<script src="methods.js"><\/script>/, () =>
-      tags(initial.slice(0, 3)),
+      tags([supabase, base]),
     )
-    .replace(/<script src="atelier\/model.js">[\s\S]*?<script src="atelier\/ui.js"><\/script>/, () =>
-      tags([studio]),
+    .replace(
+      /<script src="atelier\/model.js">[\s\S]*?<script src="atelier\/ui.js"><\/script>/,
+      () => '<script>window.mrStudio=' + JSON.stringify(studio) + ';</script>',
     )
     .replace(
       '<!-- on-demand files -->',
-      () => '<script>window.docFiles=' + JSON.stringify({ reports, institution }) + '</script>',
+      () =>
+        '<script>window.mrChart=' +
+        JSON.stringify(chart) +
+        ';window.docFiles=' +
+        JSON.stringify({ reports, institution }) +
+        '</script>',
     );
   if (
     !html.includes(reports) ||
@@ -105,6 +125,44 @@ async function build() {
     html.includes('fonts.googleapis.com')
   )
     throw Error('Incomplete browser build');
+  fs.mkdirSync(out + 'icons', { recursive: true });
+  const iconsPng = Object.entries(require('./brand-png.json')).map(([size, bytes]) => {
+    const path = 'icons/machroui-' + size + '.png';
+    fs.writeFileSync(out + path, Buffer.from(bytes, 'base64'));
+    return path;
+  });
+  fs.copyFileSync('manifest.webmanifest', out + 'manifest.webmanifest');
   fs.writeFileSync(out + 'index.html', html);
+  const cssFile = html.match(/href="(compiled\/atelier[^"]+.css)"/)[1];
+  const paths = [
+    'index.html',
+    'manifest.webmanifest',
+    'atelier/weave.svg',
+    'atelier/machroui.svg',
+    'logo.svg',
+    ...iconsPng,
+    styles,
+    cssFile,
+    ...initial,
+    studio,
+    chart,
+    ...fs
+      .readdirSync(out + dir)
+      .filter((x) => /^(?:inter-latin-|cairo-arabic-|cairo-latin-|fa-solid-).*woff2$/.test(x))
+      .map((x) => dir + x),
+  ];
+  const hash = createHash('sha256');
+  for (const f of paths) hash.update(f).update(fs.readFileSync(out + f));
+  const worker = read('server/shell-worker.js');
+  const cache = 'machroui-shell-' + hash.update(worker).digest('hex').slice(0, 16);
+  fs.writeFileSync(
+    out + 'sw.js',
+    'const CACHE=' +
+      JSON.stringify(cache) +
+      ',FILES=' +
+      JSON.stringify(paths.map((f) => (f === 'index.html' ? '/' : '/' + f))) +
+      ';\n' +
+      worker,
+  );
 }
 module.exports = build;

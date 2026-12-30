@@ -4,13 +4,15 @@ const APP_CONFIG = {
     SURVEY_SLUG: "solar-payg-mauritanie-2027",
     // Connexion des superviseurs : un compte « User » par superviseur dans Supabase (Authentication > Users).
     // « email » = e-mail du compte ; le mot de passe n'est JAMAIS écrit ici (vérifié par Supabase).
-    // « admin: true » = superviseur principal (MDA) : seul à pouvoir supprimer un jeu d'hypothèses et à voir les Statistiques.
+    // « admin: true » = superviseur principal (MDA-Dv) : seul à pouvoir supprimer un jeu d'hypothèses et à voir les Statistiques.
     // Ces droits sont AUSSI imposés côté base de données (supabase_security.sql) : le navigateur ne fait que les refléter.
     AUTH_USERS: [
-        { name: "MDA",        email: "agwfmhmd@gmail.com",           admin: true },
+        { name: "MDA-Dv",        email: "agwfmhmd@gmail.com",           admin: true },
         { name: "ELHOUSSEIN", email: "elhousseinainina58@gmail.com" },
         { name: "TOUTOU",     email: "toutoukhatri443@gmail.com" },
-        { name: "Neine",      email: "mahmoudneine594@gmail.com" }
+        { name: "Neine",      email: "mahmoudneine594@gmail.com" },
+        { name: "MDA", email: "i21567.etu@iscae.mr", admin: false },
+        { name: "Encadrement", email: "encadrement@gmail.com", admin: false }
     ]
 };
 if(typeof module!=='undefined')module.exports=APP_CONFIG;

@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "MACHROUI • مَشروعي",
+  "short_name": "MACHROUI",
+  "description": "Étude de faisabilité et simulation de projets en Mauritanie",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#063f45",
+  "icons": [
+    {"src":"/icons/machroui-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/icons/machroui-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/icons/machroui-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
