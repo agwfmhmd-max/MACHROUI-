@@ -19,6 +19,20 @@ const projects = [
 ];
 async function run() {
   const slugs = new Set();
+  global.window = {};
+  require('../atelier/plots');
+  const plots = window.MrPlots;
+  const fr = (f) => f;
+  const choices = [
+    ['A', 2],
+    ['B', 1],
+  ];
+  assert.match(plots.split(choices, 3, fr), /66.7%/);
+  assert.match(plots.split(choices, 3, fr), /<circle/);
+  assert(!plots.split(choices, 2, fr, true).includes('<circle'));
+  assert.match(plots.histogram([0, 0, 0], fr, 'fr'), /100%/);
+  assert.equal(plots.histogram([1, 2, 3, 4, 5, 6], fr, 'fr').match(/class="mr-col"/g).length, 5);
+  delete global.window;
   for (const p of projects) {
     const { slug, spec } = template(p);
     slugs.add(slug);
@@ -62,7 +76,7 @@ async function run() {
     const answers = spec.questions.map(
       (q) => ({ single: 0, multiple: [0, 1], text: 'confidential', number: 23 })[q.type],
     );
-    const ballot = { answers, token: randomUUID(), consent: true, edition: 1 };
+    const ballot = { answers, token: randomUUID(), edition: 1 };
     for (const patch of [
       { edition: 0 },
       { consent: false },

@@ -1,5 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Enquête · ISCAE</title>
+<script>
+  // Start the uncached, browser-specific request while the CSS and scripts are in flight.
+  const surveyPath=location.pathname;
+  if(surveyPath!=='/atelier/enquete.html') window.mrSurveyRequest=fetch('/api/field?slug='+encodeURIComponent(surveyPath.split('/')[1]),{cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(()=>null);
+</script>
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/atelier/enquete.css">
 <link rel="stylesheet" href="/atelier/graphs.css"><script defer src="/atelier/enquete.js"></script></head>
 <body><div class="app-shell"><header class="site-header"><div class="header-inner">

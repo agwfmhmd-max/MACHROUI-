@@ -1,5 +1,6 @@
 // Loaded only after a logo gesture. Access is checked by the server on each request.
 const config = require('../site-config');
+require('./plots');
 require('./editor');
 let sdk;
 window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec }) {

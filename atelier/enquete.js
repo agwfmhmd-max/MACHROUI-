@@ -16,7 +16,11 @@
     idx = -1,
     busy = false,
     done = false,
-    consent = false,
+    previous = null,
+    savedEmail = false,
+    originalQuestions,
+    originalEdition,
+    previousIndex = -1,
     failed = false,
     token = crypto.randomUUID();
   const demo =
@@ -27,6 +31,49 @@
   const text = (x) => esc(x[lang]);
   function warn(m) {
     $('warn').textContent = m;
+  }
+  const needsEmail = () => spec.email && !savedEmail;
+  const data = () => ({ edition: spec.edition, once: !!spec.once, emailRequired: !!spec.email });
+  const post = (body) =>
+    fetch(url, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...data(), ...body }),
+      signal: AbortSignal.timeout(25000),
+    });
+  async function resume() {
+    if (busy) return;
+    busy = true;
+    $('revise').disabled = true;
+    warn(t('Chargement…', 'جارٍ استرجاع إجاباتك…'));
+    try {
+      const r = await post({ action: 'resume' });
+      if (!r.ok) throw Error();
+      const entry = await r.json();
+      if (!entry.previous || !entry.questions?.length || entry.questions.length !== entry.answers?.length)
+        throw Error();
+      previous = entry.previous;
+      originalEdition = entry.original;
+      savedEmail = entry.hasEmail;
+      a.splice(0, a.length, ...entry.answers);
+      email = '';
+      token = crypto.randomUUID();
+      spec.questions = entry.questions;
+      done = false;
+      busy = false;
+      move(0);
+    } catch {
+      warn(
+        t(
+          'Impossible de rouvrir la réponse. Actualisez la page.',
+          'تعذر استرجاع الرد. حدّث الصفحة وأعد المحاولة.',
+        ),
+      );
+    } finally {
+      busy = false;
+      if ($('revise')) $('revise').disabled = false;
+    }
   }
   function render() {
     const ar = lang === 'ar',
@@ -82,17 +129,57 @@
     if (done) {
       view.innerHTML =
         '<section class="surface-card mr-done"><div class="visual-icon">✓</div><h1>' +
-        t('Merci pour votre participation !', 'شكرًا لمشاركتك') +
+        (previous
+          ? t('Modifications enregistrées', 'حُفظت تعديلاتك')
+          : t('Merci pour votre participation !', 'شكرًا لمشاركتك')) +
         '</h1><p>' +
         (demo
           ? t('Aucune réponse enregistrée · ', 'لم تُحفظ أي إجابة · ')
           : t('Vos réponses ont été enregistrées pour ', 'حُفظت إجاباتك لمشروع ')) +
         text(spec.name) +
-        '</p></section>';
+        '</p>' +
+        (spec.once && typeof spec.previous === 'boolean'
+          ? '<button class="button button-primary" id="revise">' +
+            t('Modifier mes réponses', 'تعديل إجاباتي') +
+            '</button><p id="warn" role="status"></p>'
+          : '') +
+        '</section>';
+      if ($('revise')) $('revise').onclick = resume;
       return;
     }
     if (idx < 0) {
-      view.innerHTML = `<section class="hero-section"><div class="hero-copy"><span class="academic-badge">☀ &nbsp; ${t('Enquête de terrain · ISCAE', 'دراسة ميدانية · ISCAE')}</span><h1>${text(spec.title)}</h1><p class="hero-subtitle">${t('Nous étudions la faisabilité de cette offre en Mauritanie.', 'ندرس جدوى هذا العرض في موريتانيا.')} ${text(spec.intro)}</p><p class="hero-intro">${t('Vos réponses nous aideront à évaluer la demande, les usages et le budget des futurs utilisateurs. Ne mettez pas de coordonnées dans les réponses libres.', 'تساعدنا إجاباتك في تقدير الطلب واحتياجات المستخدمين وقدرتهم على الدفع. تجنّب وضع بيانات الاتصال في الإجابات النصية.')}</p>${spec.email ? `<p class="mr-policy">${t('Adresse e-mail requise à la fin. Seul le superviseur principal peut la consulter.', 'البريد الإلكتروني مطلوب في نهاية الاستبيان. يطّلع عليه المشرف الرئيسي فقط.')}</p>` : ''}${spec.once ? `<p class="mr-policy">${spec.email ? t('Une réponse par adresse e-mail.', 'رد واحد لكل بريد إلكتروني.') : t('Une réponse par navigateur. Un cookie sert à reconnaître votre participation.', 'رد واحد لكل متصفح. يُستخدم ملف ارتباط للتعرّف على المشاركة السابقة.')}</p>` : ''}<div class="hero-meta"><span>▤ &nbsp; ${n} ${t('questions', 'سؤالًا')}</span><span>◷ &nbsp; ${t('Environ', 'حوالي')} ${Math.ceil(n / 5.5)} ${t('min', 'دقائق')}</span></div><button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} &nbsp; ${next}</button></div><div class="hero-visual"><div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div><div class="visual-card"><button id="projectEntry" type="button" class="visual-icon project-logo-wrap" aria-label="${text(spec.name)}"><img src="${spec.logo === 'solar' ? '/atelier/iscae-solar-payg-logo.svg' : esc(spec.icon)}" alt=""></button><span>${text(spec.name)}</span><small>${t('Étude de faisabilité · Mauritanie', 'دراسة جدوى · موريتانيا')}</small></div><div class="visual-pulse">✓</div></div></section>`;
+      const returning = spec.once && spec.previous;
+      const heroIcon = spec.logo === 'solar' ? '/atelier/iscae-solar-payg-logo.svg' : esc(spec.icon);
+      const crest = `<svg class="mr-landscape" viewBox="0 0 480 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="390" cy="93" r="34" fill="#ffd285"/>
+        <g fill="none" stroke="#a7ede3" stroke-width="1.1" opacity=".34">
+          <path d="M-28 165 Q210 12 540 155"/><path d="M-22 174 Q222 18 545 170"/>
+          <path d="M-50 73 Q166 180 535 28"/><path d="M-40 88 Q177 187 560 31"/>
+        </g>
+        <path fill="#4d9fa3" d="M0 209Q91 165 197 228T480 190V340H0Z"/>
+        <path fill="#e9b568" d="M0 255Q150 306 328 228T500 250V340H0Z"/>
+        <path fill="#227a80" d="M0 210Q105 217 234 270T480 259V340H0Z"/>
+        <path fill="#0d505e" d="M0 300Q130 324 298 274T480 237V340H0Z"/>
+        <path d="M0 303Q130 327 298 277T480 240" fill="none" stroke="#ffda8c" stroke-width="2"/>
+      </svg>`;
+      view.innerHTML = `<section class="hero-section">
+        <div class="hero-copy"><span class="academic-badge"><i></i>${t('Enquête de terrain · ISCAE', 'دراسة ميدانية · ISCAE')}</span>
+        <h1>${text(spec.title)}</h1>
+        ${
+          returning
+            ? `<div class="mr-return"><b>✓ ${t('Réponse déjà enregistrée', 'سبق أن أرسلت إجاباتك')}</b>
+        <p>${t('Une seule participation est autorisée. Vous pouvez uniquement modifier vos réponses depuis ce navigateur.', 'يُسمح بمشاركة واحدة فقط. يمكنك تعديل إجاباتك من هذا المتصفح دون إضافة رد جديد.')}</p></div>
+        <button id="revise" class="button button-primary hero-cta">${t('Modifier mes réponses', 'تعديل إجاباتي')} ${next}</button><p id="warn" role="status"></p>`
+            : `<p class="hero-subtitle">${text(spec.intro)}</p>
+        <div class="hero-meta"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h14M8 12h14M8 19h14M2 5h2M2 12h2M2 19h2"/></svg>${n} ${t('questions', 'سؤالًا')}</span>
+        <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>${t('Environ', 'حوالي')} ${Math.ceil(n / 5.5)} ${t('min', 'دقائق')}</span></div>
+        ${spec.once ? `<p class="mr-policy">${t('Une seule participation est acceptée.', 'يُسمح بمشاركة واحدة فقط.')}</p>` : ''}
+        ${spec.email ? `<p class="mr-policy">${t('E-mail requis à la fin, visible uniquement du superviseur principal.', 'البريد الإلكتروني مطلوب في النهاية ويظهر للمشرف الرئيسي فقط.')}</p>` : ''}
+        <button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} <span>${next}</span></button>
+        <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire. Évitez les coordonnées dans les textes libres.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي. تجنّب كتابة بيانات الاتصال في الإجابات النصية.')}</p>`
+        }
+        </div>
+        <div class="hero-visual">${crest}<div class="visual-card"><button id="projectEntry" type="button" class="visual-icon project-logo-wrap" aria-label="${text(spec.name)}"><img src="${heroIcon}" alt=""></button><div><span>${text(spec.name)}</span><small>${t('Étude de faisabilité · Mauritanie', 'دراسة جدوى · موريتانيا')}</small></div></div></div></section>`;
       let count = 0,
         lastTap = 0;
       $('projectEntry').onclick = () => {
@@ -104,7 +191,8 @@
           access(true);
         }
       };
-      $('start').onclick = () => move(0);
+      if (returning) $('revise').onclick = resume;
+      else $('start').onclick = () => move(0);
       return;
     }
     const q = spec.questions[idx],
@@ -120,14 +208,22 @@
             q.options
               .map(
                 (o, i) =>
-                  `<button class="choice-card" data-choice="${i}"><span class="choice-indicator"></span><span class="choice-label">${text(o)}</span></button>`,
+                  `<button class="choice-card" data-choice="${i}" style="--order:${Math.min(5, i)}"><span class="choice-indicator"></span><span class="choice-label">${text(o)}</span></button>`,
               )
               .join('') +
             '</div>';
-    view.innerHTML = `<section class="survey-flow"><div class="survey-topline"><div><span class="eyebrow">${t('Question', 'السؤال')} <bdi dir='ltr'>${idx + 1} / ${n}</bdi></span><strong>${pct}%</strong></div><span>${t('Progression', 'التقدم')}</span></div><div class="progress-track"><span style="width:${pct}%"></span></div><div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
- ${last && !demo && spec.email ? `<label class="mr-email">${t('Adresse e-mail obligatoire · visible uniquement du superviseur principal', 'البريد الإلكتروني مطلوب ويظهر للمشرف الرئيسي فقط')}<input id="participantEmail" type="email" dir="ltr" autocomplete="off" maxlength="254" required value="${esc(email)}" placeholder="nom@exemple.mr"></label>` : ''}
- ${last && !demo ? `<label class="mr-policy"><input type="checkbox" id="agree" ${consent ? 'checked' : ''}>${t('J’accepte l’utilisation de mes réponses par l’équipe du projet à des fins de recherche académique.', 'أوافق على استخدام فريق المشروع لإجاباتي لأغراض البحث الأكاديمي.')}</label>` : ''}<p class="mr-warn" role="alert" id="warn"></p>
- <div class="survey-navigation"><button class="button button-secondary" id="back">${prev} ${t('Précédent', 'السابق')}</button><button class="button button-primary" id="next">${last ? (demo ? t('Terminer', 'إنهاء') : t('Envoyer ✓', 'إرسال ✓')) : t('Suivant', 'التالي') + ' ' + next}</button></div><p class="privacy-note">${t('Participation volontaire · Aucune connexion requise', 'المشاركة طوعية ولا تتطلب تسجيل الدخول')}</p></section>`;
+    const direction = (idx < previousIndex ? -1 : 1) * (ar ? -1 : 1);
+    const startPct = Math.round(((previousIndex + 1) * 100) / n);
+    view.innerHTML = `<section class="survey-flow" style="--from:${direction * 22}px;--before:${startPct}%">
+    ${
+      previous
+        ? `<label class="mr-revise">${t('Modifier ma réponse', 'تعديل إجاباتي')} <bdi>· V${originalEdition}</bdi>
+    <select id="jump" aria-label="${t('Aller à une question', 'انتقل إلى سؤال')}">${spec.questions.map((item, j) => `<option value="${j}" ${j === idx ? 'selected' : ''}>${j + 1} · ${text(item)}</option>`).join('')}</select></label>`
+        : ''
+    }<div class="survey-topline"><div><span class="eyebrow">${t('Question', 'السؤال')} <bdi dir='ltr'>${idx + 1} / ${n}</bdi></span><strong>${pct}%</strong></div><span>${t('Progression', 'التقدم')}</span></div><div class="progress-track"><span style="width:${pct}%"></span></div><div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
+ ${last && !demo && needsEmail() ? `<label class="mr-email">${t('Adresse e-mail obligatoire · visible uniquement du superviseur principal', 'البريد الإلكتروني مطلوب ويظهر للمشرف الرئيسي فقط')}<input id="participantEmail" type="email" dir="ltr" autocomplete="off" maxlength="254" required value="${esc(email)}" placeholder="nom@exemple.mr"></label>` : ''}
+ <p class="mr-warn" role="alert" id="warn"></p>
+ <div class="survey-navigation"><button class="button button-secondary" id="back">${prev} ${t('Précédent', 'السابق')}</button><button class="button button-primary" id="next">${last ? (demo ? t('Terminer', 'إنهاء') : previous ? t('Enregistrer', 'حفظ التعديلات') : t('Envoyer ✓', 'إرسال ✓')) : t('Suivant', 'التالي') + ' ' + next}</button></div>${previous && !last ? `<button id="saveRevision" class="button button-primary">${needsEmail() ? t('Compléter et enregistrer', 'إكمال البيانات والحفظ') : t('Enregistrer les modifications', 'حفظ التعديلات')}</button>` : ''}<p class="privacy-note">${t('Participation volontaire · Aucune connexion requise', 'المشاركة طوعية ولا تتطلب تسجيل الدخول')}</p></section>`;
     const buttons = view.querySelectorAll('[data-choice]');
     function paint() {
       buttons.forEach((b, i) => {
@@ -155,9 +251,15 @@
         warn('');
       };
     if ($('participantEmail')) $('participantEmail').oninput = (e) => (email = e.target.value);
-    if (last && !demo) $('agree').onchange = (e) => (consent = e.target.checked);
+    if ($('jump')) $('jump').onchange = (e) => move(Number(e.target.value));
+    if ($('saveRevision'))
+      $('saveRevision').onclick = () => {
+        if (needsEmail()) return move(n - 1);
+        submit(true);
+      };
     $('back').onclick = () => move(idx - 1);
-    $('next').onclick = async () => {
+    $('next').onclick = () => submit(false);
+    async function submit(save) {
       if (busy) return;
       if ($('answer') && !$('answer').reportValidity()) return;
       let v = a[idx];
@@ -165,39 +267,51 @@
       if (v === null && q.required)
         return warn(t('Veuillez répondre à cette question.', 'يرجى الإجابة عن السؤال.'));
       a[idx] = v !== null && q.type === 'number' ? Number(v) : v;
-      if (!last) return move(idx + 1);
+      if (!last && !save) return move(idx + 1);
       if (demo) {
         done = true;
         render();
         window.scrollTo(0, 0);
         return;
       }
-      if (spec.email && !$('participantEmail').reportValidity()) return;
-      if (!consent) return warn(t('Votre accord est nécessaire.', 'يرجى تأكيد الموافقة.'));
+      if (needsEmail() && !$('participantEmail').reportValidity()) return;
+      // A jump during revision can leave a field without pressing Next.
+      for (const [j, item] of spec.questions.entries()) {
+        let x = a[j];
+        if (x == null || (typeof x === 'string' && !x.trim()) || (Array.isArray(x) && !x.length)) x = null;
+        if (x !== null && item.type === 'number') x = Number(x);
+        if (
+          (item.required && x === null) ||
+          (item.type === 'number' && x !== null && (!Number.isFinite(x) || x < 0 || x > 1e12))
+        ) {
+          move(j);
+          return warn(t('Vérifiez votre réponse.', 'تحقق من إجابتك عن هذا السؤال.'));
+        }
+        a[j] = x;
+      }
       if (a.every((x) => x === null))
         return warn(t('Donnez au moins une réponse.', 'أجب عن سؤال واحد على الأقل.'));
       busy = true;
-      document.querySelectorAll('button,input,textarea').forEach((b) => (b.disabled = true));
+      document.querySelectorAll('button,input,textarea,select').forEach((b) => (b.disabled = true));
       warn(t('Envoi…', 'جارٍ الإرسال…'));
       try {
-        const r = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            edition: spec.edition,
-            answers: a,
-            consent,
-            token,
-            once: !!spec.once,
-            emailRequired: !!spec.email,
-            ...(spec.email ? { email } : {}),
-          }),
-          signal: AbortSignal.timeout(25000),
-        });
-        if (r.status === 429)
+        const r = await post({ answers: a, token, previous, ...(needsEmail() ? { email } : {}) });
+        if (r.status === 429) {
+          // A second tab may have submitted first. Only a valid cookie offers revision.
+          const current = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+          if (current.ok && (await current.json()).previous) {
+            spec.previous = true;
+            busy = false;
+            move(-1);
+            return;
+          }
           return warn(
-            t('Une réponse est déjà enregistrée.', 'سُجلت مشاركة سابقة. هذا الاستبيان يقبل ردًا واحدًا.'),
+            t(
+              'Une réponse est déjà enregistrée.',
+              'سبق تسجيل رد لهذا الاستبيان.',
+            ),
           );
+        }
         if (r.status === 428)
           return warn(
             t(
@@ -216,6 +330,7 @@
           );
         if (!r.ok || !(await r.json()).ok) throw Error();
         done = true;
+        if (typeof spec.previous === 'boolean') spec.previous = spec.once;
         email = '';
         a.length = 0;
         render();
@@ -229,13 +344,21 @@
         );
       } finally {
         busy = false;
-        document.querySelectorAll('button,input,textarea').forEach((b) => (b.disabled = false));
+        document.querySelectorAll('button,input,textarea,select').forEach((b) => (b.disabled = false));
       }
-    };
+    }
   }
   function move(i) {
     if (!busy) {
+      previousIndex = idx;
       idx = i;
+      if (idx < 0 && previous) {
+        spec.questions = originalQuestions;
+        a.length = 0;
+        previous = null;
+        savedEmail = false;
+        email = '';
+      }
       render();
       window.scrollTo(0, 0);
       view.focus({ preventScroll: true });
@@ -296,11 +419,13 @@
     }
   }
   $('theme').onclick = () => {
+    if (busy) return;
     const h = document.documentElement;
     h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
     render();
   };
   $('lang').onclick = () => {
+    if (busy) return;
     lang = t('ar', 'fr');
     render();
     renderTeam();
@@ -338,11 +463,15 @@
     if (e.persisted) location.reload();
   });
   render();
-  fetch(demo ? '/atelier/demo.json' : url, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
-    .then((r) => (r.ok ? r.json() : Promise.reject()))
+  (
+    window.mrSurveyRequest ||
+    fetch(demo ? '/atelier/demo.json' : url, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
+  )
+    .then((r) => (r?.ok ? r.json() : Promise.reject()))
     .then((s) => {
       if (!s.questions?.length) throw Error();
       spec = s;
+      originalQuestions = s.questions;
       render();
       loadTeam();
     })

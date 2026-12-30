@@ -54,3 +54,5 @@ Le logo ISCAE ouvre l’accès des membres affectés. Cinq pressions rapides sur
 Le bouton Explication 3D est commun aux projets existants et futurs. Le scénario des idées personnalisées reprend le problème, l’offre, les étapes de simulation et le résultat chiffré. Ajuster le flux de travail dans le simulateur si nécessaire. Le test de devis accepte des montants sans imposer un prix de marché.
 
 Le superviseur règle la mise en page dans Rapport et soutenance, projet par projet. La taille, l’interligne et l’alignement concernent les paragraphes de contenu. Les titres, graphiques et tableaux conservent leur mise en forme. Le nom d’encadrement et les pieds de page sont repris par les exports de l’équipe. Une grande taille ou un interligne élevé peut modifier la pagination.
+
+Les graphiques s’ouvrent dans « Résultats et graphiques » et dans les deux espaces authentifiés du questionnaire. La présentation distingue les effectifs des choix exclusifs et les proportions par option en cas de choix multiples. La liste déroulante permet de rejoindre le graphique d’une question. Le total regroupe les versions et les graphiques concernent la version consultée.

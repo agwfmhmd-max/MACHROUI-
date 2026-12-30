@@ -682,6 +682,7 @@
                         Résultats agrégés et anonymes du questionnaire Solar PAYG, lus en direct depuis la base de données
                     </p>
                 </div>
+                <button type="button" id="fieldChartsLink" class="bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold" data-key="fieldChartsLabel">Graphiques de l’enquête MACHROUI</button>
                 <button type="button" onclick="loadSurveyResults()" id="btnRefreshSurvey" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-4 py-2 rounded-xl text-xs font-medium transition flex items-center gap-2">
                     <i class="fa-solid fa-arrows-rotate" id="surveyRefreshIcon"></i>
                     <span data-key="btnRefresh">Actualiser</span>
@@ -880,6 +881,7 @@
                 navModule6: "6. Équipe du Projet",
                 mod5Tag: "Module 5",
                 mod5Title: "Étude de marché et validation de la demande",
+                fieldChartsLabel: "Graphiques de l’enquête MACHROUI",
                 mod5Desc: "Indicateurs calculés en direct sur les réponses réellement enregistrées (anonymes). Ils alimentent le prix de référence et le modèle financier.",
                 btnRefresh: "Actualiser",
                 surveyKpiParticipants: "Participants ayant terminé :",
@@ -987,6 +989,7 @@
                 navModule6: "6. فريق المشروع",
                 mod5Tag: "الوحدة 5",
                 mod5Title: "دراسة السوق والتحقق من الطلب",
+                fieldChartsLabel: "رسوم استبيان مشروعي",
                 mod5Desc: "مؤشرات محسوبة مباشرة من الإجابات المسجلة فعلا (مجهولة الهوية). تغذي السعر المرجعي والنموذج المالي.",
                 btnRefresh: "تحديث",
                 surveyKpiParticipants: "المشاركون الذين أكملوا الاستبيان:",
@@ -1732,7 +1735,15 @@
                         '</div>';
                     list.appendChild(row);
                 });
-                card.appendChild(list);
+                if (window.MrPlots && q.question_type === 'single_choice' && maxCount > 0) {
+                    const chart = document.createElement('div');
+                    chart.className = 'mr-viz';
+                    chart.innerHTML = window.MrPlots.ring(items.map(i=>i.count), currentLang==='ar'?'إجابة':'Réponses',
+                        undefined, i => items[i].count===maxCount ? TOP_COLOR : RESULT_COLORS[i%RESULT_COLORS.length]);
+                    list.classList.add('mr-legend');
+                    chart.appendChild(list);
+                    card.appendChild(chart);
+                } else card.appendChild(list);
                 grid.appendChild(card);
             });
         }
@@ -1774,6 +1785,7 @@
     <script src="atelier/install.js"></script>
     <script src="atelier/stories.js"></script>
     <script src="atelier/scene.js"></script>
+    <script src="atelier/plots.js"></script>
     <script src="atelier/model.js"></script>
     <script src="atelier/assistant.js"></script>
     <script src="atelier/output.js"></script>

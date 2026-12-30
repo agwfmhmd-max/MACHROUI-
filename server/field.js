@@ -116,7 +116,7 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
   check(body?.edition === f.edition, 409);
   const { token, consent, answers } = body;
   check(
-    consent === true &&
+    consent !== false &&
       typeof token === 'string' &&
       /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token) &&
       Array.isArray(answers) &&
@@ -228,22 +228,18 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   const v = Number(query.edition || f.edition);
   check(Number.isSafeInteger(v) && v >= 1 && v <= f.edition);
   const path = '?pid=eq.' + id + '&edition=eq.' + v;
-  if (query.offset !== undefined) {
-    const offset = Number(query.offset);
+  async function page(offset) {
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 1e6);
-    const rows = await call(
-      'machroui_returns' + path + '&select=nonce,box,seq&seq=gt.' + offset + '&order=seq&limit=80',
-    );
-    const k = await keyFor('field-' + f.code, false);
+    const paging = '&seq=gt.' + offset + '&order=seq&limit=80';
+    const [rows, k, info] = await Promise.all([
+      call('machroui_returns' + path + '&select=nonce,box,seq' + paging),
+      keyFor('field-' + f.code, false),
+      admin && query.info === '1'
+        ? call('machroui_return_info' + path + '&select=seq,submitted_at,contact' + paging)
+        : null,
+    ]);
     const answers = rows.map((r) => unseal(r.box, k, scope(f.code, v, r.nonce)));
-    if (!admin || query.info !== '1') return { answers };
-    const info = await call(
-      'machroui_return_info' +
-        path +
-        '&select=seq,submitted_at,contact&seq=gt.' +
-        offset +
-        '&order=seq&limit=80',
-    );
+    if (!info) return { answers };
     const bySeq = new Map(info.map((i) => [i.seq, i]));
     return {
       answers,
@@ -257,7 +253,11 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
       }),
     };
   }
-  const [e] = await call('machroui_editions' + path + '&select=spec,replies,created_at');
+  if (query.offset !== undefined) return page(Number(query.offset));
+  const [[e], first] = await Promise.all([
+    call('machroui_editions' + path + '&select=spec,replies,created_at'),
+    query.results === '1' && f.total ? page(0) : null,
+  ]);
   check(e, 409);
   return {
     edition: f.edition,
@@ -266,7 +266,9 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     slug: f.slug,
     enabled: f.enabled,
     total: f.total,
+    edits: f.edits || 0,
     replies: e.replies,
+    ...(first ? { first } : {}),
     spec: validate(e.spec),
   };
 }
