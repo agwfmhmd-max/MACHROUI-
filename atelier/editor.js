@@ -1,5 +1,6 @@
 const template = require('./templates');
 window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, request, mode, onCount }) {
+  const plots = window.MrPlots;
   const url = 'field?id=' + encodeURIComponent(id);
   let f,
     spec,
@@ -36,7 +37,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
  ${p.sample ? `<strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress>` : `<strong class="big">${f.total}</strong>`}<p>${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b></p>
  ${f.enabled ? `<input dir="ltr" readonly id="fieldURL" aria-label="URL" value="${esc(link())}"><div class="actions">${button('copy', t('Copier le lien', 'نسخ الرابط'))}<a href="${esc(link())}" target="_blank" rel="noopener noreferrer">${t('Ouvrir l’enquête', 'فتح الاستبيان')} ↗</a></div>` : ''}
  <div class="actions">${current() ? button('edit', t('Modifier les questions', 'تعديل الأسئلة'), 'primary') : ''}
- ${saved ? button('results', t('Voir les résultats', 'عرض النتائج')) : ''}
+ ${saved ? button('results', t('Résultats et graphiques', 'النتائج والرسوم البيانية'), 'primary') : ''}
  ${admin && current() ? button('publish', f.enabled ? t('Suspendre', 'إيقاف الاستقبال') : t('Publier l’enquête', 'نشر الاستبيان'), 'primary') : ''}
  ${!saved ? button('save', t('Enregistrer le modèle', 'حفظ النموذج')) : ''}</div>
  ${!admin ? t('La diffusion est contrôlée par le superviseur principal.', 'يتحكم المشرف الرئيسي في النشر.') : ''}
@@ -46,15 +47,11 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
      ? `<details class="mr-settings"><summary>${t('Accès et adresse e-mail', 'عدد المشاركات والبريد الإلكتروني')}</summary>
 <label><input type="checkbox" style="width:auto" data-once ${f.settings?.once ? 'checked' : ''}> ${t('Une seule réponse', 'السماح برد واحد فقط')}</label>
 <label><input type="checkbox" style="width:auto" data-mail ${f.settings?.email ? 'checked' : ''}> ${t('Exiger une adresse e-mail', 'طلب البريد الإلكتروني عند الإرسال')}</label>
-<p>${t('Par adresse déclarée si elle est demandée, sinon par navigateur. Sans limite si la première case est décochée. Le changement vaut pour les prochains envois.', 'عند اختيار رد واحد يُطبق الحد على البريد المدخل إن كان مطلوبًا، وإلا على المتصفح. ألغِ الخيار الأول لتعدد الردود. يسري التعديل على الإرسالات التالية.')}</p>
+<p>${t('Une seule participation par navigateur et, si demandé, par adresse e-mail. Le même navigateur peut modifier sa réponse. Les réponses anonymes antérieures restent distinctes.', 'يُطبّق الحد على المتصفح وعلى البريد أيضًا عند طلبه. يمكن تعديل الرد من المتصفح نفسه. تبقى الردود السابقة التي لم ترتبط بمتصفح منفصلة.')}</p>
 ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
      : ''
  }
  <div class="field-message" role="status"></div>`;
-  }
-  function graph(label, count, total) {
-    const pct = total ? Math.round((count * 1000) / total) / 10 : 0;
-    return `<div class="mr-graph"><div><span>${esc(label)}</span><bdi>${count} · ${pct}%</bdi></div><div class="mr-track" role="img" aria-label="${esc(label)} ${pct}%"><i style="width:${pct}%"></i></div></div>`;
   }
   function activity() {
     if (!admin || !metadata.length) return '';
@@ -65,92 +62,80 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         counts.set(day, (counts.get(day) || 0) + 1);
       }
     return `<details class="mr-settings mr-log"><summary>${t('Statistiques de participation et coordonnées', 'إحصائيات المشاركة ومعلومات المجيبين')} · UTC</summary>
-    ${[...counts].map(([day, n]) => graph(day, n, metadata.length)).join('')}
+    ${[...counts].map(([day, n]) => plots.bar(esc(day), n, metadata.length)).join('')}
     ${metadata
       .map(
         (
           m,
           i,
         ) => `<details><summary><bdi>#${m.seq} · ${m.time ? new Date(m.time).toISOString().slice(0, 19).replace('T', ' ') : t('Heure non enregistrée', 'التوقيت غير مسجل')}</bdi> ${esc(m.email || '')}</summary>
-    ${spec.questions
-      .map((q, j) => {
-        const a = rows[i]?.[j];
-        return (
-          '<p><b>' +
-          label(q) +
-          '</b><br>' +
-          (a == null
-            ? '—'
-            : q.options.length
-              ? [a]
-                  .flat()
-                  .map((k) => label(q.options[k]))
-                  .join(' · ')
-              : esc(a)) +
-          '</p>'
-        );
-      })
-      .join('')}</details>`,
+    <div data-detail="${i}"></div></details>`,
       )
       .join('')}</details>`;
   }
+  function overview() {
+    const n = rows.length;
+    const completed = rows.reduce((sum, row) => sum + row.filter((a) => a != null).length, 0);
+    const slots = n * spec.questions.length;
+    const rate = slots ? Math.round((completed * 1000) / slots) / 10 : 0;
+    return `<div class="mr-overview" tabindex="-1">
+      ${slots ? plots.ring([completed, slots - completed], t('Complété', 'الاكتمال'), rate + '%') : ''}
+      <div><span class="mr-total">${t('Graphiques des réponses', 'الرسوم البيانية للإجابات')}</span>
+      <b>${t('Réponses', 'الردود')} · ${n}</b> &nbsp; ${t('Version', 'النسخة')} ${version}
+      ${
+        slots
+          ? `<div>${completed} / ${slots} ${t('champs remplis', 'خانة مُعبأة')}</div>
+      <select class="mr-picker" aria-label="${t('Graphique par question', 'الرسم حسب السؤال')}"><option value="">${t('Choisir une question', 'اختر رسم سؤال')}</option>
+      ${spec.questions.map((q, i) => `<option value="${i}">${i + 1} · ${label(q)}</option>`).join('')}</select>`
+          : `<p>${t('Les graphiques apparaîtront dès la première réponse à cette version.', 'تظهر الرسوم فور ورود أول رد على هذه النسخة.')}</p>
+      ${version > 1 && f.total ? button('prev', t('Voir la version précédente', 'عرض النسخة السابقة')) : ''}`
+      }
+      </div></div>`;
+  }
   function resultView() {
-    if (!f.replies)
-      return '<p>' + t('Aucune réponse pour cette version.', 'لا توجد ردود على هذه النسخة.') + '</p>';
+    if (!f.replies) return '';
     return (
+      '<div class="mr-chart-header"><h3>' +
+      t('Distribution par question', 'توزيع الإجابات حسب السؤال') +
+      '</h3>' +
       button('csv', t('Exporter en CSV', 'تصدير CSV')) +
+      '</div>' +
       activity() +
       spec.questions
         .map((q, i) => {
           const valid = rows.map((row) => row[i]).filter((v) => v != null);
           const n = valid.length;
           let body = '';
-          if (q.options.length)
-            body = q.options
-              .map((o, j) => {
-                const count = valid.filter((v) => (Array.isArray(v) ? v.includes(j) : v === j)).length;
-                return graph(o[lang], count, n);
-              })
-              .join('');
-          else if (n && q.type === 'number') {
-            valid.sort((a, b) => a - b);
-            const med = (valid[Math.floor(n / 2)] + valid[Math.ceil(n / 2) - 1]) / 2;
+          if (!n) body = '<p>' + t('Aucune réponse à cette question.', 'لا توجد إجابة لهذا السؤال.') + '</p>';
+          else if (q.options.length) {
+            const counts = q.options.map(() => 0);
+            for (const v of valid) for (const j of Array.isArray(v) ? v : [v]) counts[j]++;
+            const multiple = q.type === 'multiple';
             body =
-              t('Moyenne', 'المتوسط') +
-              ' ' +
-              (valid.reduce((a, b) => a + b, 0) / n).toFixed(2) +
-              ' · ' +
-              t('Médiane', 'الوسيط') +
-              ' ' +
-              med;
-            const width = (valid[n - 1] - valid[0]) / 5;
-            const buckets = Array(width > 0 ? 5 : 1).fill(0);
-            for (const val of valid) buckets[width ? Math.min(4, Math.floor((val - valid[0]) / width)) : 0]++;
-            const fmt = new Intl.NumberFormat(lang, { maximumFractionDigits: 3 });
-            body += buckets
-              .map((c, k) =>
-                graph(
-                  width
-                    ? fmt.format(valid[0] + width * k) +
-                        (k === 4 ? ' – ' : ' – < ') +
-                        fmt.format(valid[0] + width * (k + 1))
-                    : fmt.format(valid[0]),
-                  c,
-                  n,
-                ),
-              )
-              .join('');
-          } else if (n)
+              (multiple
+                ? '<small>' +
+                  t(
+                    'Choix multiples · pourcentage des répondants par option',
+                    'اختيارات متعددة · النسبة من المجيبين عن السؤال لكل خيار',
+                  ) +
+                  '</small>'
+                : '') +
+              plots.split(
+                q.options.map((option, j) => [label(option), counts[j]]),
+                n,
+                t,
+                multiple,
+              );
+          } else if (q.type === 'number') body = plots.histogram(valid, t, lang);
+          else
             body =
-              graph(t('Participation', 'نسبة الإجابة'), n, rows.length) +
+              plots.participation(n, rows.length, t) +
               '<details><summary>' +
               t('Lire les réponses', 'قراءة الردود') +
               '</summary>' +
               valid.map((x) => '<p dir="auto">' + esc(x) + '</p>').join('') +
               '</details>';
-          return (
-            '<div class="answer"><h4>' + (i + 1) + '. ' + label(q) + ' · n = ' + n + '</h4>' + body + '</div>'
-          );
+          return `<article class="answer mr-figure" data-plot="${i}"><h4>${i + 1}. ${label(q)} · <bdi dir="ltr">n = ${n}</bdi></h4>${body}</article>`;
         })
         .join('')
     );
@@ -188,6 +173,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
   }
   function show() {
     box.innerHTML =
+      (mode === 'results' && f.edition ? overview() : '') +
       header() +
       '<details><summary>' +
       t('Aperçu des questions', 'معاينة الأسئلة') +
@@ -195,23 +181,63 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       spec.questions.map((q, i) => '<p>' + (i + 1) + '. ' + label(q) + '</p>').join('') +
       '</details>' +
       (mode === 'results' && f.edition ? resultView() : '');
+    // Build the individual response only if the principal actually opens it.
+    if (admin)
+      box.querySelectorAll('[data-detail]').forEach((node) => {
+        const i = Number(node.dataset.detail);
+        node.parentElement.ontoggle = () => {
+          if (node.isConnected && node.parentElement.open && !node.hasChildNodes())
+            node.innerHTML = spec.questions
+              .map((q, j) => {
+                const a = rows[i]?.[j];
+                return (
+                  '<p><b>' +
+                  label(q) +
+                  '</b><br>' +
+                  (a == null
+                    ? '—'
+                    : q.options.length
+                      ? [a]
+                          .flat()
+                          .map((k) => label(q.options[k]))
+                          .join(' · ')
+                      : esc(a)) +
+                  '</p>'
+                );
+              })
+              .join('');
+        };
+      });
+    const picker = query('.mr-picker');
+    if (picker)
+      picker.onchange = () => {
+        const index = picker.value;
+        if (index === '') return;
+        const plot = query('[data-plot="' + index + '"]');
+        plot?.scrollIntoView({ block: 'start' });
+        picker.value = '';
+      };
   }
   async function load(v, background = false) {
     clearTimeout(timer);
     if (!background) box.innerHTML = '<p>' + t('Chargement…', 'جارٍ التحميل…') + '</p>';
     try {
-      const data = await request(url + (v ? '&edition=' + v : ''));
+      const first = !background && mode === 'results';
+      const data = await request(
+        url + (v ? '&edition=' + v : '') + (first ? '&results=1' + (admin ? '&info=1' : '') : ''),
+      );
       if (!box.isConnected || editing || saving || (background && query('.mr-settings[open]'))) return;
       if (
         !background ||
         data.total !== f.total ||
+        data.edits !== f.edits ||
         data.edition !== f.edition ||
         data.enabled !== f.enabled ||
         JSON.stringify(data.settings) !== JSON.stringify(f.settings)
       ) {
         const next = data.spec ? data : template(p);
-        const list = [],
-          log = [];
+        const list = data.first?.answers.slice(0, data.replies) || [],
+          log = data.first?.details?.slice(0, data.replies) || [];
         if (mode === 'results')
           while (list.length < (data.replies || 0)) {
             const page = await request(
@@ -496,7 +522,9 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     if (k === 'prev' || k === 'next') return load(version + (k === 'prev' ? -1 : 1));
     if (k === 'results') {
       mode = 'results';
-      return load(version);
+      await load(version);
+      query('.mr-overview')?.scrollIntoView({ block: 'start' });
+      return;
     }
     if (k === 'csv') return csv();
     if (k === 'copy') {

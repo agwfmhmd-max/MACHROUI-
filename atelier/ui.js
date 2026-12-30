@@ -96,6 +96,9 @@
   let allowAI = false,
     counts = [],
     editorReady;
+  $('fieldChartsLink')?.addEventListener('click', () => {
+    if (solarAccess) host.querySelector('[data-do="tab:results"]')?.click();
+  });
   const fieldBox = '<section class="box field-panel" id="fieldPanel" aria-live="polite">…</section>';
   function paintAI() {
     host.querySelectorAll('.auto-study,[data-do=sources]').forEach((n) => (n.hidden = member && !allowAI));
@@ -1462,6 +1465,15 @@
  ${p.questions.map(({ type, q }, i) => `<label class="answer">Q${i + 1} · ${esc(q)}${type === 'binary' ? `<select name="a${i}"><option value="">—</option><option value="1">${t('Oui', 'نعم')}</option><option value="0">${t('Non', 'لا')}</option></select>` : type === 'number' ? `<input type="number" min="0" max="1000000000000" step="any" name="a${i}">` : `<textarea dir="auto" maxlength="400" name="a${i}"></textarea>`}</label>`).join('')}
  <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>`;
   }
+  function hypothesisPlot(p,s,i) {
+    if (!s.n) return '';
+    const charts=window.MrPlots;
+    if (p.questions[i].type==='binary')
+      return charts.split([[t('Oui','نعم'),s.yes],[t('Non','لا'),s.n-s.yes]],s.n,t);
+    if (p.questions[i].type==='number')
+      return charts.histogram(p.answers.map(row=>row[i]).filter(x=>x!=null),t,locale());
+    return charts.participation(s.n,p.answers.length,t);
+  }
   function results(p) {
     return (
       fieldBox +
@@ -1470,7 +1482,7 @@
       )
         .map(
           (s, i) =>
-            `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${s.rate != null ? `<progress max="100" value="${s.rate}"></progress>` : ''}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
+            `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${hypothesisPlot(p,s,i)}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
         )
         .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`
     );
@@ -1985,7 +1997,7 @@
       questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
       sample: t('Échantillon', 'العينة والنشر'),
       collect: t('Collecte', 'الجمع'),
-      results: t('Résultats', 'النتائج'),
+      results: t('Résultats et graphiques', 'النتائج والرسوم البيانية'),
       ...(!solar
         ? {
             simulator: t('Simulateur • prototype', 'محاكي المشروع'),
@@ -2277,7 +2289,8 @@
       if (k === 'pick' && !persist({ ...db, active: Number(v) })) return;
       tab = k === 'tab' ? v : 'home';
       render();
-      $(k === 'solar' ? 'module-financials' : 'atelier').scrollIntoView();
+      const focus = k === 'solar' ? 'module-financials' : tab === 'results' ? 'fieldPanel' : 'atelier';
+      ($(focus) || host).scrollIntoView();
       return;
     }
     if (k === 'modules') {

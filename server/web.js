@@ -51,19 +51,17 @@ async function build() {
     'css',
     transformSync(css.css + icons + fonts('inter') + fonts('cairo'), { loader: 'css', minify: true }).code,
   );
-  const base = scripts('base', [
-    'site-config',
+  // Load the modelling and reporting code in parallel with sign-in, not on the login screen.
+  const base = scripts('base', ['site-config', 'atelier/install', 'auth']);
+  const reports = scripts('reports', ['wordexport', 'docs-common', 'report', 'pptx-fx', 'pptx']);
+  const studio = scripts('studio', [
     'engine',
     'study',
     'extras',
     'hypdb',
-    'atelier/install',
-    'auth',
     'stats',
     'methods',
-  ]);
-  const reports = scripts('reports', ['wordexport', 'docs-common', 'report', 'pptx-fx', 'pptx']);
-  const studio = scripts('studio', [
+    'atelier/plots',
     'atelier/stories',
     'atelier/scene',
     'atelier/model',
@@ -96,14 +94,23 @@ async function build() {
       charset: 'utf8',
     }).outputFiles[0].contents,
   );
-  const publicHtml = read('atelier/enquete.html').replace(
-    '</head>',
-    '<meta name="mr-portal" content="/' +
-      portal +
-      '"><meta name="mr-sdk" content="/' +
-      supabase +
-      '"></head>',
-  );
+  const minCss = (name, content) =>
+    asset(name, 'css', transformSync(content, { loader: 'css', minify: true, charset: 'utf8' }).code);
+  const publicHtml = read('atelier/enquete.html')
+    .replace('/atelier/enquete.js', '/' + scripts('survey', ['atelier/enquete']))
+    .replace(
+      '/atelier/enquete.css',
+      '/' + minCss('survey', read('atelier/enquete.css') + read('atelier/graphs.css')),
+    )
+    .replace('<link rel="stylesheet" href="/atelier/graphs.css">', '')
+    .replace(
+      '</head>',
+      '<meta name="mr-portal" content="/' +
+        portal +
+        '"><meta name="mr-sdk" content="/' +
+        supabase +
+        '"></head>',
+    );
   fs.writeFileSync(out + 'atelier/enquete.html', publicHtml);
   const logo = read('assets.js').match(
     /window\.PAYG_ASSETS\.instLogo = ("data:image\/[a-z]+;base64,[^"]+");/,
@@ -123,15 +130,15 @@ async function build() {
   html = html.slice(0, from) + head + '\n    ' + html.slice(to);
   const tags = (urls) => urls.map((url) => '<script src="' + url + '"></script>').join('\n');
   html = html
+    .replace('<script src="atelier/plots.js"></script>', '')
     .replace('<script src="atelier/stories.js"></script>', '')
     .replace('<script src="atelier/scene.js"></script>', '')
     .replace('<script src="atelier/install.js"></script>', '')
     .replace(
       'href="atelier/style.css"',
       'href="' +
-        asset(
+        minCss(
           'atelier',
-          'css',
           read('atelier/style.css').replaceAll('url(weave.svg)', 'url(/atelier/weave.svg)') +
             read('atelier/graphs.css'),
         ) +

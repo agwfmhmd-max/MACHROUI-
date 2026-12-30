@@ -31,4 +31,37 @@ set local app.person='principal';
 do $$begin
  if not exists(select seq from machroui_return_info where pid='controls-01' and submitted_at is not null) then raise exception 'missing time';end if;
 end$$;
+-- New submissions cannot replace a reply, even with a different address.
+set local role anon;
+do $$declare
+ browser text:=repeat('1',64); email text:=repeat('2',64); sig text:=repeat('x',64);
+ t uuid:=gen_random_uuid(); replacement uuid:=gen_random_uuid();
+begin
+ if machroui_field_save_once('controls',1,sig,browser,t,'{"v":1}','{}',email,true,null,1)<>'ok'
+  then raise exception 'initial'; end if;
+ if machroui_field_save_once('controls',1,sig,browser,gen_random_uuid(),'{}','{}',repeat('3',64),true,null,1)<>'duplicate'
+  then raise exception 'same browser'; end if;
+ if machroui_field_save_once('controls',1,sig,repeat('4',64),gen_random_uuid(),'{}','{}',email,true,null,1)<>'duplicate'
+  then raise exception 'same address'; end if;
+ if machroui_field_mine('controls',1,sig,repeat('3',64),true) is not null
+   or machroui_field_mine('controls',1,repeat('z',64),browser,true) is not null
+   or machroui_field_mine('controls',1,sig,browser,false) ? 'box'
+   then raise exception 'disclosure'; end if;
+ if machroui_field_save_once('controls',1,sig,repeat('5',64),replacement,'{}','{}',email,true,t,1)<>'stale'
+  then raise exception 'wrong browser'; end if;
+ for i in 1..2 loop
+  if machroui_field_save_once('controls',1,sig,browser,replacement,'{"v":2}','{}',email,true,t,1)<>'ok'
+    then raise exception 'revision and retry'; end if;
+ end loop;
+ if machroui_field_save_once('controls',1,sig,browser,gen_random_uuid(),'{}','{}',email,true,t,1)<>'stale'
+  then raise exception 'stale copy'; end if;
+ if machroui_field_mine('controls',1,sig,browser,true)#>>'{box,v}' is distinct from '2'
+  then raise exception 'did not update'; end if;
+end$$;
+set local role authenticated;
+do $$begin
+ if (select total<>2 or edits<>1 from machroui_fields where slug='controls')
+   or (select replies<>2 from machroui_editions where pid='controls-01' and edition=1)
+   then raise exception 'incorrect counts'; end if;
+end$$;
 rollback;

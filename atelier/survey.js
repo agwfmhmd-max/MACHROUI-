@@ -56,16 +56,7 @@
       }
       return el;
     });
-    const agree = append(form, 'label'),
-      box = append(agree, 'input');
-    box.type = 'checkbox';
-    box.required = true;
-    agree.append(
-      t(
-        ' J’accepte que l’équipe du projet consulte mes réponses et en publie les résultats agrégés dans son étude.',
-        ' أوافق على أن يطّلع فريق المشروع على إجاباتي وينشر النتائج المجمعة ضمن الدراسة.',
-      ),
-    );
+    append(form, 'p', t('L’équipe étudiera les réponses et présentera les résultats agrégés.', 'يدرس فريق المشروع الإجابات ويعرض النتائج المجمعة.'));
     const send = append(form, 'button', t('Envoyer mes réponses', 'إرسال إجاباتي'));
     const storage = 'survey.' + link;
     let token = crypto.randomUUID();
@@ -102,7 +93,7 @@
           method: 'POST',
           credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, answers, consent: box.checked }),
+          body: JSON.stringify({ token, answers }),
           signal: AbortSignal.timeout(30000),
         });
         if ([404, 409].includes(r.status)) {

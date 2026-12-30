@@ -39,7 +39,7 @@ async function test() {
   const answers = spec.questions.map((q) =>
     q.type === 'binary' ? 0 : q.type === 'number' ? 27.5 : 'confidential',
   );
-  const body = { answers, token, consent: true };
+  const body = { answers, token };
   for (const detail of [
     { consent: false },
     { token: 'no' },

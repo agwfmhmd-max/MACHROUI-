@@ -38,7 +38,7 @@ async function participate(call, link, body, keyFor = privateKey) {
   if (body === null) return spec;
   const { token, answers, consent } = body || {};
   check(
-    consent === true && valid(token) && Array.isArray(answers) && answers.length === spec.questions.length,
+    consent !== false && valid(token) && Array.isArray(answers) && answers.length === spec.questions.length,
   );
   const clean = answers.map((v, i) => {
     if (v === null) return null;
