@@ -255,6 +255,7 @@ function evidence(p) {
   return {
     code,
     title: p.title,
+    market: require('./prices')(code),
     fr,
     ar,
     refs: [a, b],

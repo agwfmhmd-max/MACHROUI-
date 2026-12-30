@@ -491,7 +491,7 @@
       (r.refs.length
         ? '<h4>' +
           t('Repères vérifiés', 'مراجع تمت مراجعتها') +
-          ' · 29/12/2026</h4><ol>' +
+          ' · 30/12/2026</h4><ol>' +
           r.refs.map(link).join('') +
           '</ol>'
         : '') +
@@ -504,11 +504,12 @@
       t('Projet', 'المشروع'),
       t('VAN de base', 'القيمة الحالية الأساسية'),
       t('VAN sous choc', 'القيمة تحت الضغط'),
+      t('Seuil de prix à 5 ans', 'سعر التعادل لخمس سنوات'),
       t('Lecture', 'قراءة النتيجة'),
     ];
     const rows = library().items.map((i) => {
       const p = db.items[i];
-      const r = O.review(p, locale());
+      const r = O.review({ ...p, evidence: references[db.sync[i].id] }, locale());
       const cell = (n) => '<td><bdi dir="ltr">' + (Number.isFinite(n) ? O.fmt(n) : '—') + '</bdi></td>';
       const status = !r
         ? t('Indisponible', 'غير متاح')
@@ -523,6 +524,7 @@
         '</th>' +
         cell(r?.base) +
         cell(r?.stress) +
+        cell(r?.minimum) +
         '<td>' +
         status +
         '</td></tr>'
@@ -1022,6 +1024,15 @@
       '</form></details>'
     );
   }
+  function sceneBox(sim) {
+    const challenge =
+      sim.model === 'takaful'
+        ? t('Inverser l’indice (0 / 100)', 'تبديل المؤشر بين 0 و100')
+        : sim.model === 'mobile'
+          ? t('Couper / rétablir le réseau', 'فصل الشبكة أو إعادتها')
+          : t('Tester une capacité limitée / complète', 'اختبار طاقة محدودة أو كاملة');
+    return `<section id="modelStage" class="model-stage"><canvas width="960" height="540" role="img" aria-label="${esc(sim.heading)}"></canvas><div class="model-tools"><strong>${t('Simulation 3D', 'محاكاة ثلاثية الأبعاد')} · ${esc(sim.heading)}</strong><output aria-live="polite"></output><label>${t('Angle de vue', 'زاوية العرض')}<input type="range" dir="ltr" min="-35" max="35" value="24"></label><button type="button" data-challenge>${challenge}</button><button class="primary" type="button" data-step></button></div></section>`;
+  }
   function simulatorView(p) {
     const sim = M.simulator(p, locale());
     const variant = {
@@ -1069,6 +1080,7 @@
       )
       .join('');
     return (
+      sceneBox(sim) +
       '<div class="lab-grid"><form id="simulation" class="box"><div class="eyebrow">' +
       t('Prototype • simulation uniquement', 'نموذج تجريبي • محاكاة فقط') +
       '</div>' +
@@ -1728,6 +1740,7 @@
     const p = presented(),
       solar = p.kind === 'solar';
     if (member) setSolar(solar);
+    if (solar && tab === 'home') requestAnimationFrame(() => window.startSolarCharts?.());
     if (tab === 'stats' && !administration()) tab = 'home';
     if (solar && ['team', 'stats', 'pricing'].includes(tab)) tab = 'home';
     document.documentElement.dataset.studioView = tab;
@@ -1799,6 +1812,8 @@
       );
     }
     status(state);
+    if (tab === 'simulator')
+      window.MachrouiScene?.mount($('modelStage'), p, M.simulator(p, locale()), locale() === 'ar');
     if (pendingSurvey()) {
       info(
         activeForm().error
@@ -2071,6 +2086,12 @@
       const sim = M.simulator(study(), locale()),
         form = e.target.form;
       const changed = sim.inputs.some(([k]) => Number(form.elements[k].value) !== sim.values[k]);
+      if (form.checkValidity()) {
+        const values = Object.fromEntries(sim.inputs.map(([k]) => [k, Number(form.elements[k].value)]));
+        $('modelStage')?.renderScene?.(
+          changed ? M.simulator({ ...study(), simulation: { ...values, stage: 0 } }, locale()) : sim,
+        );
+      }
       const next = form.querySelector('[type=submit]');
       if (next) {
         next.hidden = !changed && sim.stage >= sim.maxStage;

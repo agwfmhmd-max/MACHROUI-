@@ -64,6 +64,8 @@ async function generate(value, full = false) {
 async function complete(value, token, model, references) {
   const full = Boolean(references);
   const brief = full ? { ...value, context: references } : sanitize(value);
+  const local = full && require('./evidence').evidence(brief)?.market;
+  if (local) brief.localComparator = local[brief.lang];
   const contract = full
     ? {
         ...schema,
@@ -93,7 +95,7 @@ async function complete(value, token, model, references) {
   }
   if (full) {
     instructions +=
-      ' Use the given context only for its stated scope. Give concise values (less than 20 words per field). Never treat contextual statistics as sales. Do not invent a tax rate. Keep distribution separate from unit costs. Avoid counting salaries twice.';
+      ' Distinguish source and billing units. Never transpose a comparator to a customer tariff or a full equipment cost. Use the given context only for its stated scope. Give concise values (less than 20 words per field). Never treat contextual statistics as sales. Do not invent a tax rate. Keep distribution separate from unit costs. Avoid counting salaries twice.';
     if (brief.kind === 'takaful')
       instructions +=
         ' This is an insurance study including when the subject is fishing or crops. Set BOTH frequency and payout strictly positive. Frequency is annual trigger probability in percent and payout is the conditional indemnity in MRU. No invented calibration.';

@@ -304,7 +304,15 @@
     const a = p.params,
       b = plan(p),
       mutual = p.kind === 'takaful';
-    const units = Math.round(a.units * (1 + (direction < 0 ? -b.low : direction ? b.high : 0) / 100));
+    // The catalogue pilot and the revenue model use the same annual billing unit.
+    // A custom lead funnel has no such guarantee, so it is never a production cap.
+    const capacity =
+      p.idea && p.kind === 'custom' && p.workflow && Number.isFinite(p.pilot?.capacity)
+        ? Math.max(0, Math.floor(p.pilot.capacity))
+        : Infinity;
+    let capped = false;
+    const requested = Math.round(a.units * (1 + (direction < 0 ? -b.low : direction ? b.high : 0) / 100));
+    const units = Math.min(capacity, requested);
     const frequency = mutual ? Math.min(100, a.frequency * (1 - 0.25 * direction)) : 0;
     const expected = mutual ? (frequency * a.payout) / 100 : 0;
     const price = a.price * (1 - b.loss / 100);
@@ -320,7 +328,9 @@
       equityNeed = -equity,
       payback = initial === 0 ? 0 : null;
     for (let i = 0; i < 5; i++) {
-      const count = Math.round(units * (1 + a.growth / 100) ** i),
+      const demand = Math.round(requested * (1 + a.growth / 100) ** i);
+      if (demand > capacity) capped = true;
+      const count = Math.min(capacity, demand),
         scale = (1 + b.inflation / 100) ** i;
       const revenue = count * price,
         variable = count * (a.cost + b.distribution) * scale,
@@ -377,6 +387,7 @@
     const years = annual.map((y) => y.cash);
     return {
       units,
+      capped,
       frequency,
       expected,
       margin,

@@ -245,7 +245,17 @@ for (const model of ['service', 'production', 'delivery', 'subscription']) {
     assert.equal(fr.base, ar.base);
     assert.equal(fr.stress, ar.stress);
     assert.ok(Number.isFinite(fr.base) && Number.isFinite(fr.stress));
-    assert.equal(fr.refs.length, 6);
+    assert.equal(fr.refs.length, 6 + attached.evidence.market.refs.length);
+    assert.ok(attached.evidence.market.fr && attached.evidence.market.ar);
+    assert.ok(fr.refs.every(([, url]) => new URL(url).protocol === 'https:'));
+    if (p.kind !== 'solar') {
+      assert.ok(fr.minimum > 0);
+      const at = (price) => M.projection({ ...p, params: { ...p.params, price } }).npv;
+      assert(at(fr.minimum) >= -0.000001 && at(fr.minimum - 0.01) < 0);
+      if (fr.benchmark !== null)
+        assert.ok(Math.abs(at(attached.evidence.market.comparison) - fr.benchmark) < 0.001);
+      if (p.workflow && p.idea) assert.ok(M.projection(p).annual.every((y) => y.count <= p.pilot.capacity));
+    }
     assert.ok(!/undefined|NaN|Infinity/.test(JSON.stringify([fr, ar])));
     assert.equal(O.review({ ...attached, title: 'autre idée' }, 'fr', state).refs.length, 0);
     if (p.kind !== 'solar') assert.equal(fr.base, M.projection(p).npv);

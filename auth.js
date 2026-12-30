@@ -12,8 +12,8 @@
   const AR = () => typeof currentLang !== 'undefined' && currentLang === 'ar';
   const T = {
     fr: {
-      title: 'Accès réservé aux superviseurs', sub: 'Choisissez votre nom puis saisissez votre mot de passe.',
-      user: 'Superviseur', pick: '— Choisir votre nom —', pwd: 'Mot de passe', show: 'Afficher le mot de passe', hide: 'Masquer le mot de passe',
+      title: 'Accès des membres', sub: 'Choisissez votre nom puis saisissez votre mot de passe.',
+      user: 'Membre', pick: '— Choisir votre nom —', pwd: 'Mot de passe', show: 'Afficher le mot de passe', hide: 'Masquer le mot de passe',
       login: 'Se connecter', loading: 'Connexion…', logout: 'Déconnexion', lang: 'العربية',
       needUser: 'Veuillez choisir votre nom.', needPwd: 'Veuillez saisir votre mot de passe.',
       bad: 'Mot de passe incorrect. Vérifiez-le et réessayez.', net: 'Connexion impossible : vérifiez votre accès Internet et réessayez.',
@@ -22,8 +22,8 @@
       unconfirmed: 'Ce compte n’est pas encore confirmé dans Supabase.', other: 'Connexion refusée. Réessayez.', welcome: 'Connecté :'
     },
     ar: {
-      title: 'الدخول مخصص للمشرفين', sub: 'اختر اسمك ثم أدخل كلمة المرور.',
-      user: 'المشرف', pick: '— اختر اسمك —', pwd: 'كلمة المرور', show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور',
+      title: 'دخول الأعضاء', sub: 'اختر اسمك ثم أدخل كلمة المرور.',
+      user: 'العضو', pick: '— اختر اسمك —', pwd: 'كلمة المرور', show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور',
       login: 'تسجيل الدخول', loading: 'جارٍ الدخول…', logout: 'تسجيل الخروج', lang: 'Français',
       needUser: 'الرجاء اختيار اسمك.', needPwd: 'الرجاء إدخال كلمة المرور.',
       bad: 'كلمة المرور غير صحيحة. تحقق منها وأعد المحاولة.', net: 'تعذر الاتصال: تحقق من الإنترنت وأعد المحاولة.',
@@ -38,7 +38,7 @@
   const cfg = () => (typeof APP_CONFIG !== 'undefined' && APP_CONFIG) || {};
   const users = () => (Array.isArray(cfg().AUTH_USERS) ? cfg().AUTH_USERS : []);
   const byName = (n) => users().find((u) => u.name === n) || null;
-  // Un compte « User » Supabase par superviseur (APP_CONFIG.AUTH_USERS : name + email). Le superviseur principal (admin: true) est MDA.
+  // Un compte « User » Supabase par superviseur (APP_CONFIG.AUTH_USERS : name + email). Le superviseur principal (admin: true) est MDA-Dv.
   const emailOf = (u) => String((u && u.email) || '').trim().toLowerCase();
   const byEmail = (e) => users().find((u) => emailOf(u) && emailOf(u) === String(e || '').trim().toLowerCase()) || null;
   const unconfigured = (u) => !u || !emailOf(u);
@@ -60,16 +60,35 @@
     if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
     el.textContent = msg; el.classList.remove('hidden');
   }
+  let principal=false, taps=0, lastTap=0;
+  function screen(admin) {
+    if(busy)return;
+    principal=admin;
+    taps=0;
+    const pw=$('lgPwd');
+    pw.value=''; pw.type='password'; $('lgEyeIcon').className='fa-solid fa-eye';
+    $('lgUser').value='';
+    setError(''); paint();
+    (admin?pw:$('lgUser')).focus();
+  }
   function paint() {
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('lgTitle', t('title')); set('lgSub', t('sub')); set('lgUserLbl', t('user')); set('lgPwdLbl', t('pwd'));
     set('lgSubmitTxt', busy ? t('loading') : t('login')); set('lgLangTxt', t('lang')); set('authLogoutTxt', t('logout'));
+    $('lgChoice').hidden=principal;
+    $('lgUser').disabled=principal;
+    $('lgBack').hidden=!principal;
+    set('lgBack',AR()?'العودة إلى الأعضاء':'Retour aux membres');
+    if(principal){
+      set('lgTitle',AR()?'دخول المشرف الرئيسي':'Connexion du superviseur principal');
+      set('lgSub','MDA-Dv');
+    }
     const sel = $('lgUser');
     if (sel) {
       const keep = sel.value;
       sel.innerHTML = '';
       const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('pick'); sel.appendChild(o0);
-      users().forEach((u) => { const o = document.createElement('option'); o.value = u.name; o.textContent = u.name; sel.appendChild(o); });
+      users().filter(u=>!u.admin).forEach((u) => { const o = document.createElement('option'); o.value = u.name; o.textContent = u.name; sel.appendChild(o); });
       sel.value = keep && byName(keep) ? keep : '';
     }
     const eye = $('lgEye'), pw = $('lgPwd');
@@ -77,7 +96,20 @@
     const nm = $('authName'); if (nm) nm.textContent = current ? current.name : '';
     const bd = $('authBadge'); if (bd) { bd.classList.toggle('hidden', !(current && current.admin)); bd.textContent = AR() ? 'المشرف الرئيسي' : 'Principal'; }
   }
-  function unlock(u) {
+  let studio;
+  function prepareStudio() {
+    if(!window.mrStudio || window.ResearchStudio) return Promise.resolve(true);
+    if(!studio) studio=new Promise(resolve=>{
+      const tag=document.createElement('script');
+      tag.src=window.mrStudio;
+      tag.onload=()=>resolve(!!window.ResearchStudio);
+      tag.onerror=()=>{studio=null;resolve(false)};
+      document.head.append(tag);
+    });
+    return studio;
+  }
+  async function unlock(u) {
+    if (!await prepareStudio()) {setError(t('net'));return false;}
     current = u;
     document.documentElement.classList.remove('auth-locked');
     const chip = $('authChip'); if (chip) { chip.classList.remove('hidden'); chip.classList.add('flex'); }
@@ -85,10 +117,10 @@
     setError(''); paint();
     try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ } // redessine les graphiques
     try { window.dispatchEvent(new CustomEvent('payg-auth', { detail: { user: current } })); } catch (e) { /* ignore */ } // droits MDA, statistiques, base de données des hypothèses
-    // The active workspace loads the applicable hypotheses after authentication.
+    return true;
   }
   function lock() {
-    current = null;
+    current = null; principal=false; taps=0;
     document.documentElement.classList.add('auth-locked');
     const chip = $('authChip'); if (chip) { chip.classList.add('hidden'); chip.classList.remove('flex'); }
     try { window.dispatchEvent(new CustomEvent('payg-auth', { detail: { user: null } })); } catch (e) { /* ignore */ }
@@ -101,15 +133,17 @@
   async function submit(ev) {
     if (ev) ev.preventDefault();
     if (busy) return;
-    const name = $('lgUser').value, pwd = $('lgPwd').value;
+    const name = principal ? users().find(u=>u.admin)?.name : $('lgUser').value, pwd = $('lgPwd').value;
     if (!name) { setError(t('needUser')); return; }
     if (!pwd) { setError(t('needPwd')); return; }
     const u = byName(name);
+    if (Boolean(u?.admin)!==principal) {setError(t('bad'));return;}
     if (unconfigured(u)) { setError(t('unconf')); return; }
     const c = getClient();
     if (!c) { setError(t('nolib')); return; }
     busy = true; $('lgSubmit').disabled = true; setError(''); paint();
     try {
+      prepareStudio();
       const { data, error } = await c.auth.signInWithPassword({ email: emailOf(u), password: pwd });
       if (error) {
         const m = String(error.message || '');
@@ -119,7 +153,10 @@
         else setError(t('other'));
         return;
       }
-      unlock(u);
+      if(!data?.user?.id || !data.user.email_confirmed_at || byEmail(data.user.email)!==u) {
+        await c.auth.signOut({scope:'local'});setError(t('bad'));return;
+      }
+      if(!await unlock(u))return;
       try { const r = await c.rpc('payg_log_login'); if (r && r.error) console.warn('[auth-log]', r.error.message); } catch (e2) { /* le journal est facultatif côté navigateur */ } // journal des connexions (voir supabase_security.sql)
     } catch (e) {
       console.error('[auth-login]', e);
@@ -148,11 +185,12 @@
       const u = s && s.user ? byEmail(s.user.email) : null;
       if (u) {
         // A locally cached profile can outlive a revoked session. Keep offline mode on network failure.
+        prepareStudio();
         const result = await c.auth.getUser();
         if (result.error?.code === 'session_not_found') { expired(); return; }
         if (result.error && [401, 403].includes(result.error.status)) { expired(); return; }
-        if (result.data?.user && result.data.user.id !== s.user.id) { lock(); return; }
-        unlock(u);
+        if (result.data?.user && (result.data.user.id !== s.user.id || byEmail(result.data.user.email)!==u)) { lock(); return; }
+        if(!busy) await unlock(u);
       }
       else if (s) { await c.auth.signOut(); } // session valide mais compte non reconnu : on redemande la connexion
     } catch (e) {
@@ -166,18 +204,26 @@
   function init() {
     const form = $('lgForm'); if (!form) return;
     form.addEventListener('submit', submit);
+    $('gateBrand').addEventListener('click',()=>{
+      if(principal||busy)return;
+      const now=performance.now();
+      taps=now-lastTap>1150 ? 1 : taps+1; lastTap=now;
+      if(taps>=5)screen(true);
+    });
+    $('lgBack').addEventListener('click',()=>screen(false));
+    $('loginGate').addEventListener('keydown',e=>{if(e.key==='Escape'&&principal)screen(false)});
     $('lgEye').addEventListener('click', () => { const p = $('lgPwd'); p.type = p.type === 'password' ? 'text' : 'password'; $('lgEyeIcon').className = 'fa-solid ' + (p.type === 'password' ? 'fa-eye' : 'fa-eye-slash'); paint(); });
     $('lgLang').addEventListener('click', () => { if (typeof toggleLanguage === 'function') toggleLanguage(); });
     $('authLogout').addEventListener('click', logout);
     $('lgUser').addEventListener('change', () => setError(''));
-    $('lgPwd').addEventListener('input', () => setError(''));
+    $('lgPwd').addEventListener('input', () => {setError('');prepareStudio()});
     // le changement de langue du site repeint aussi l'écran de connexion
     const orig = window.applyLanguage;
     if (typeof orig === 'function') window.applyLanguage = function () { const r = orig.apply(this, arguments); try { paint(); } catch (e) { /* ignore */ } return r; };
     paint();
     if (!getClient()) setError(t('nolib'));
     restore();
-    if (!current) setTimeout(() => { const s = $('lgUser'); if (s && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
+    if (!current) setTimeout(() => { const s = $('lgUser'); if (s && !principal && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.PaygAuth = { expired: expired, reconnect: lock, logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };

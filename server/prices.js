@@ -1,0 +1,138 @@
+'use strict';
+// Source figures have their own scope and units. An import unit value, a ceiling and
+// a supplier listing must never be substituted silently for a signed quotation.
+const wits = (year, hs, flow = 'Imports') =>
+  'https://wits.worldbank.org/trade/comtrade/en/country/MRT/year/' +
+  year +
+  '/tradeflow/' +
+  flow +
+  '/partner/ALL/product/' +
+  hs;
+const fx = [
+  'BCM · USD/MRU au 31 décembre 2025 et 2024',
+  'https://bo.bcm.mr/sites/default/files/2026-07/Rapport%20annuel%202025-BCM.pdf#page=99',
+];
+const vita = [
+  'ATD Solar · Growatt VITA 550, 537,6 Wh',
+  'https://atdsolar.mr/site/produit.php?p=growatt-vita-550-station-d-energie-portable-537-6-wh',
+];
+const infinity = [
+  'ATD Solar · Growatt INFINITY 1300 PRO, 1 382 Wh',
+  'https://atdsolar.mr/site/produit.php?lang=ar&p=growatt-infinity-1300-pro-station-d-energie-portable-1382-wh-1800-w',
+];
+const arc = [
+  'ARC · sécheresse en Mauritanie, 2018, étude régionale',
+  'https://www.mhewc.org/wp-content/uploads/2025/12/FR_Disaster-risk-reduction-in-the-West-Africa-and-Sahelian-region.pdf#page=138',
+];
+const climate = [
+  'En 2018, prime souveraine de 1,4 M USD et versement de 2,4 M USD en Mauritanie. Aucune tarification individuelle déductible. Calibrer sur les pertes et déclenchements locaux.',
+  'في 2018 بلغ القسط السيادي الموريتاني 1.4 مليون دولار والتعويض 2.4 مليون. تسعير العقد الفردي يحتاج سجل الخسائر وتحقق المؤشر محليًا.',
+  [arc],
+];
+const table = {
+  solar: [
+    'VITA 550 à 13 500 MRU, station de stockage seule. Comparer au devis des composants avant pose. Panneau, pose, garantie de service et financement à isoler.',
+    'ثمن محطة التخزين VITA 550 المعروض 13,500 أوقية. افصل اللوح والتركيب وضمان الخدمة والتمويل عن سعر المحطة.',
+    [vita],
+  ],
+  mobile: [
+    'Bankily affiche un paiement commerçant gratuit HT. Scénario sans contrat de service ou de commission, aucune recette. Une prestation additionnelle exige un contrat séparé.',
+    'تعرض بنكيلي الدفع للتاجر مجانًا قبل الضرائب. في غياب عقد عمولة أو اشتراك يحسب سيناريو إيراد صفري. أي خدمة إضافية تحتاج عقدًا مستقلًا.',
+    [],
+    0,
+  ],
+  takaful: climate,
+  climate,
+  plastic: [
+    'Export 2025, déchets HS 391590. 488 610 USD pour 3 574 630 kg × 39,87 MRU/USD en clôture, soit 5,45 MRU/kg. Ne pas confondre déchet, granulé et abonnement de collecte. Confirmer le rendement massique.',
+    'صادرات مخلفات HS 391590 في 2025 بلغت 488,610 دولار مقابل 3,574,630 كغ. بسعر الإقفال 39.87 تعادل 5.45 أوقية لكل كغ. لا تسعّر بها الحبيبات أو اشتراكات الجمع. ثبّت وحدة البيع ومردود الفرز.',
+    [['WITS · exportations de déchets plastiques 2025', wits(2025, '391590', 'Exports')], fx],
+  ],
+  parking: [
+    'Aéroport de Nouakchott, 15 premières minutes gratuites, 70 MRU pour une heure et 600 pour 24 h. Cas longue durée à 25 MRU/h si toutes les places sont vendues en blocs de 24 h. Mesurer le mix en centre-ville.',
+    'مطار نواكشوط يمنح أول 15 دقيقة مجانًا. الساعة 70 أوقية واليوم 600. اختبار الإقامة الطويلة يعادل 25 أوقية للساعة عند بيع مدد كاملة من 24 ساعة. قِس مدد الوقوف وسط المدينة.',
+    [['ANAC · parking Oumtounsy', 'https://www.anac.mr/language/fr/communique-2/']],
+    600 / 24,
+  ],
+  kitchen: [
+    'Butane B12 domestique en juin 2026, 4 000 MRO soit 400 MRU. Hors tarification professionnelle. Mesurer bouteilles par heure occupée, eau, énergie, nettoyage et coût des créneaux vides.',
+    'بلغت عبوة الغاز المنزلي B12 في يونيو 2026 مبلغ 4,000 أوقية قديمة أي 400 جديدة. يلزم سعر مهني وقياس استهلاك الغاز والماء والطاقة والتنظيف لكل ساعة مشغولة.',
+    [
+      [
+        'AMI · gaz domestique B12',
+        'https://ami.mr/category/%C3%89conomie/article/199167-Baisse-de-20-du-prix-du-gaz-domestique',
+      ],
+    ],
+  ],
+  carts: [
+    'VITA 550 affichée à 13 500 MRU par station. Dimensionnement minimal selon les jours loués, sans panne ni rotation. Vérifier le froid sur batterie, le châssis, les panneaux et les remplacements.',
+    'السعر المعروض لمحطة VITA 550 هو 13,500 أوقية. الحد الأدنى للأسطول يفترض عدم التعطل. تحقق من طاقة التبريد والهيكل والألواح والاستبدال.',
+    [vita],
+  ],
+  carbon: [
+    'Importations 2025, HS 380210. 1 365 910 USD pour 746 777 kg × 39,87 MRU/USD en clôture. Test à parité douanière, hors distribution et différences de qualité. Mesurer le rendement après activation.',
+    'واردات 2025 من الفحم النشط بلغت 1,365,910 دولار مقابل 746,777 كغ. الاختبار بسعر الإقفال 39.87، دون التوزيع وفروق الجودة. قِس مردود التنشيط.',
+    [['WITS · charbon actif 2025', wits(2025, '380210')], fx],
+    (1365910 / 746777) * 39.87,
+  ],
+  buying: [
+    'Panier témoin au plafond de détail du 15 mai 2026, riz local 10 kg à 29, sucre 5 kg à 26 et huile 3 L à 65,50 MRU. Tester 616,50 MRU seulement à composition identique et vérifier les plafonds en vigueur.',
+    'سلة اختبار وفق سقف التجزئة 15 مايو 2026، أرز محلي 10 كغ بسعر 29 وسكر 5 كغ بسعر 26 وزيت 3 لترات بسعر 65.50 أوقية. اختبر 616.50 فقط عند مطابقة السلة وبعد تحديث التسعيرة.',
+    [],
+    10 * 29 + 5 * 26 + 3 * 65.5,
+  ],
+  print: [
+    'Papier HS 480252 importé en 2024, 556 040 USD pour 1 391 180 kg. À 39,84 MRU/USD fin 2024, environ 0,08 MRU de papier brut par A4 de 80 g/m². Ajouter coupe, marge, toner, entretien et gâche.',
+    'ورق HS 480252 المستورد في 2024 بقيمة 556,040 دولار مقابل 1,391,180 كغ. بسعر الإقفال 39.84 تعادل الورقة A4 بوزن 80 غ/م² نحو 0.08 أوقية خام فقط. أضف القص والتوزيع والحبر والصيانة والفاقد.',
+    [['WITS · papier 2024', wits(2024, '480252')], fx],
+  ],
+  lockers: [
+    'Kolis affiche 250 MRU par commande livrée à Nouakchott. Il s’agit de la livraison entière. Chiffrer uniquement le maillon évité et la rotation des casiers.',
+    'تعرض Kolis توصيل الطلب داخل نواكشوط بـ250 أوقية. هذا سعر التوصيل الكامل. قِس تكلفة الجزء الذي تستبدله الخزانة وعدد مرات إشغالها.',
+    [['Kolis · livraison à Nouakchott', 'https://kolis.store/livraison-nouakchott']],
+  ],
+  power: [
+    'INFINITY 1300 PRO à 29 500 MRU, 1 382 Wh et 1 800 W. Référence portable uniquement. Vérifier puissance de pointe, énergie utile par jour, remorque et transport.',
+    'سعر INFINITY 1300 PRO المعروض 29,500 أوقية بقدرة 1,800 واط وسعة 1,382 واط ساعة. مرجع محمول فقط. قِس الحمل والطاقة اليومية والمقطورة والنقل.',
+    [infinity],
+  ],
+  roofs: [
+    'ANSADE, juin 2025. Seau de peinture à l’eau de 30 kg à 991 MRU, soit 33,03 MRU/kg. Comparateur standard. Relever kg/m² par couche, réflectance certifiée, préparation et pose.',
+    'في يونيو 2025 بلغ سعر 30 كغ من الطلاء المائي العادي 991 أوقية، أي 33.03 للكيلوغرام. قِس استهلاك المتر لكل طبقة وانعكاسية الطلاء المتخصص والتحضير والتركيب.',
+    [
+      [
+        'ANSADE · ICC T2 2025, tableau 3',
+        'https://ansade.mr/wp-content/uploads/2025/07/Note-ICC-2T-2025_FR.pdf#page=4',
+      ],
+    ],
+  ],
+  usage: [
+    'Gasoil de mars 2026, 563,5 MRO soit 56,35 MRU/L. Pour une machine diesel, multiplier par la consommation horaire mesurée si le carburant est à la charge du bailleur. Actualiser le prix.',
+    'سعر مرجعي للغازوال في مارس 2026 بلغ 563.5 قديمة أي 56.35 أوقية جديدة للتر. لآلة ديزل قِس اللترات في الساعة إن تحملها المؤجّر وحدّث السعر.',
+    [['Ministère de l’Énergie · gasoil mars 2026', 'https://www.energies.gov.mr/index.php/fr/node/2683']],
+  ],
+  fishing: [
+    'Licence artisanale, barème administratif 2023, pélagiques 800 MRU et surveillance 500 MRU à confirmer. Dépenses du pêcheur, hors prime. Estimer les jours perdus par site et la perte nette par sortie.',
+    'جدول رخص الصيد التقليدي 2023 يذكر 800 أوقية للأسماك السطحية و500 للرقابة. هذه تكاليف على الصياد، مستقلة عن القسط وتحتاج تحديثًا. قِس الأيام الضائعة والخسارة الصافية للخرجة.',
+    [['Portail administratif · licence artisanale', 'https://procedures.gov.mr/fr/procedure/32']],
+  ],
+  wool: [
+    'Laine minérale concurrente HS 680610 en 2025, 384 560 USD pour 127 943 kg. À 39,87 MRU/USD en clôture, environ 120 MRU/kg. Comparer à résistance thermique égale, sans attribuer ce prix à la laine ovine.',
+    'بلغت واردات الصوف المعدني المنافس في 2025 قيمة 384,560 دولار مقابل 127,943 كغ، أي نحو 120 أوقية لكل كغ بسعر الإقفال 39.87. قارن عند مقاومة حرارية متساوية ولا تسعّر به صوف الغنم.',
+    [['WITS · laine minérale 2025', wits(2025, '680610')], fx],
+  ],
+  shells: [
+    'Accord de novembre 2026 rapporté par Madar, ciment 42,5 plafonné à 310 MRU les 50 kg au détail, soit 6,20 MRU/kg. Peser le liant par pavé conforme avant de calculer le coût.',
+    'سقف التجزئة المعلن في نوفمبر 2026 وفق مدار للإسمنت 42.5 هو 310 أوقية لكل 50 كغ، أي 6.20 للكيلوغرام. زِن الإسمنت لكل بلاطة مطابقة قبل حساب التكلفة.',
+    [
+      [
+        'Madar · accord du 29 novembre 2026',
+        'https://fr.madar.mr/actualites/mauritanie/mauritania-cement-price-caps-310-ouguiya-bag-20261129',
+      ],
+    ],
+  ],
+};
+module.exports = (code) => {
+  const [fr, ar, refs, comparison] = table[code];
+  return { fr, ar, refs, comparison: comparison === undefined ? null : Math.round(comparison * 100) / 100 };
+};

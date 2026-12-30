@@ -70,11 +70,11 @@
     if (i >= 0) P.list[i] = rec; else P.list.push(rec);
     P.active = rec.name; if (writeP(P)) { sig = ''; renderBar(); }
   }
-  /* Superviseur principal (MDA) : seul à pouvoir supprimer un jeu d'hypothèses (règle aussi imposée par la base de données) */
+  /* Superviseur principal (MDA-Dv) : seul à pouvoir supprimer un jeu d'hypothèses (règle aussi imposée par la base de données) */
   const isAdmin = () => { try { return !!(window.PaygAuth && window.PaygAuth.isAdmin && window.PaygAuth.isAdmin()); } catch (e) { return false; } };
   async function deleteProfile() {
     const P = readP(); if (!P.active) return;
-    if (!isAdmin()) { alert(L('Seul le superviseur principal (MDA) peut supprimer un jeu d’hypothèses.', 'المشرف الرئيسي (MDA) وحده يمكنه حذف مجموعة فرضيات.')); return; }
+    if (!isAdmin()) { alert(L('Seul le superviseur principal (MDA-Dv) peut supprimer un jeu d’hypothèses.', 'المشرف الرئيسي (MDA-Dv) وحده يمكنه حذف مجموعة فرضيات.')); return; }
     if (!confirm(L('Supprimer le jeu « ' + P.active + ' » ?', 'حذف المجموعة «' + P.active + '»؟'))) return;
     const name = P.active;
     const r = window.HypDB && window.HypDB.deleteProfile ? await window.HypDB.deleteProfile(name) : { ok: false, offline: true };
@@ -83,7 +83,7 @@
       try { localStorage.setItem(PK, JSON.stringify({ list, active: null })); } catch (e) { /* ignore */ }
       sig = ''; renderBar(); return;
     }
-    if (r.denied) { alert(L('Suppression refusée : seul le superviseur principal (MDA) peut supprimer un jeu d’hypothèses.', 'تم رفض الحذف: المشرف الرئيسي (MDA) وحده يمكنه حذف مجموعة فرضيات.')); return; }
+    if (r.denied) { alert(L('Suppression refusée : seul le superviseur principal (MDA-Dv) peut supprimer un jeu d’hypothèses.', 'تم رفض الحذف: المشرف الرئيسي (MDA-Dv) وحده يمكنه حذف مجموعة فرضيات.')); return; }
     alert(L('Suppression impossible : la base de données est injoignable. Réessayez lorsque la connexion est rétablie.', 'تعذر الحذف: قاعدة البيانات غير متاحة. أعد المحاولة عند عودة الاتصال.'));
   }
   /* Export / import : permet à l'équipe d'échanger ses jeux d'hypothèses par fichier */
@@ -288,7 +288,7 @@
       try { localStorage.setItem(PK, JSON.stringify({ list: o.list, active: o.active || null })); } catch (e) { /* ignore */ }
       sig = ''; renderBar();
     } };
-  window.addEventListener('payg-auth', () => { sig = ''; try { renderBar(); } catch (e) { /* ignore */ } }); // les droits (MDA) changent à la connexion / déconnexion
+  window.addEventListener('payg-auth', () => { sig = ''; try { renderBar(); } catch (e) { /* ignore */ } }); // les droits (MDA-Dv) changent à la connexion / déconnexion
   const tb = $('themeBtn'); if (tb) tb.addEventListener('click', window.toggleTheme);
   const pc = $('profChip'); if (pc) pc.addEventListener('click', window.openProfileChooser);
   paintTheme(); window.Extras.render(); chooser(false);
