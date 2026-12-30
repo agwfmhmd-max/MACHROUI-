@@ -433,11 +433,27 @@ const topics = {
   wool: 'wool insulation sheep thermal',
   shells: 'seashell concrete aggregates',
 };
+const measuresAr = {
+  print: 'طباعة صفحة A4 بالأبيض والأسود',
+  buying: 'سلة واحدة محددة المحتوى في الاختبار الأولي',
+  lockers: 'استلام طرد واحد',
+  kitchen: 'ساعة واحدة في محطة مطبخ مجهزة',
+  parking: 'ساعة وقوف واحدة لسيارة',
+  power: 'يوم تأجير واحد لمحطة بالقدرة المتفق عليها',
+  carts: 'يوم تأجير واحد للعربة',
+  roofs: 'معالجة متر مربع واحد من السطح',
+  usage: 'ساعة تشغيل منتجة واحدة للآلة',
+  fishing: 'سنة تغطية واحدة لقارب صيد',
+  climate: 'تغطية موسم واحد للمزرعة أو وحدة الإنتاج الحيواني',
+  carbon: 'كيلوغرام واحد من الكربون المنشط المختبر',
+  wool: 'متر مربع واحد من الألواح بالسماكة المحددة',
+  shells: 'بلاطة واحدة بالمقاس المتفق عليه',
+};
 function profile(title) {
   const key = M.normalizeTitle(title);
   const row = entries.find((r) => r.slice(1, 5).some((t) => M.normalizeTitle(t) === key));
   if (!row) return null;
   const [code] = row;
-  return { code, term: topics[code], measure: row.at(-2) };
+  return { code, term: topics[code], measure: row.at(-2), measureAr: measuresAr[code] };
 }
 module.exports = { missing, profile };

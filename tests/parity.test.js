@@ -116,7 +116,11 @@ async function ai() {
       ]);
     }
     assert(!options.body.includes('private response'));
-    return Response.json({ choices: [{ message: { content: JSON.stringify(answer) } }] });
+    const lang = JSON.parse(JSON.parse(options.body).messages[1].content).lang;
+    const payload = lang === 'ar'
+      ? { ...answer, objective: 'الهدف', risk: 'الخطر', study: { ...answer.study, market: 'السوق' } }
+      : answer;
+    return Response.json({ choices: [{ message: { content: JSON.stringify(payload) } }] });
   };
   global.MachrouiCloud = {
     request: async (path, payload) => {
@@ -133,6 +137,11 @@ async function ai() {
   });
   assert.equal(searches, 2);
   assert(p.sources.includes('doi.org/10.1234/test'));
+  assert(p.questions[4].q.includes('collecte par client'));
+  for (const k of ['mobile', 'takaful']) {
+    const draft = await ResearchAI.dossier(M.create(k, 'fr'), M.create(k, 'fr'));
+    assert(draft.questions[4].q.includes('un an de'));
+  }
   assert.equal(p.questions.length, 6);
   assert.equal(p.answers.length, 0);
   assert.equal(Object.keys(p.strategy).length, 31);
@@ -142,8 +151,18 @@ async function ai() {
   for (const { study } of catalog.missing([], [])) {
     const profile = catalog.profile(study.title);
     assert.deepEqual(profile, catalog.profile(study.idea.arTitle));
-    assert(profile.term && profile.measure);
+    assert(profile.term && profile.measure && profile.measureAr);
+    for (const lang of ['fr', 'ar']) {
+      const copy = { ...study, lang, title: lang === 'ar' ? study.idea.arTitle : study.title };
+      const before = JSON.stringify(copy);
+      const budget = await ResearchAI.dossier(copy, copy);
+      assert(budget.questions[4].q.includes(lang === 'ar' ? profile.measureAr : profile.measure));
+      assert(budget.questions[4].q.includes('MRU'));
+      assert.equal(JSON.stringify(copy), before);
+    }
   }
+  const solarDraft = await ResearchAI.dossier(M.create('solar', 'fr'));
+  assert.match(solarDraft.questions[4].q, /mensualité/);
   const sea = catalog.missing([], []).find((r) => r.id === 'idea-fishing').study;
   const urls = [];
   await R.search(sea, async (url) => {
@@ -252,6 +271,25 @@ for (const model of ['service', 'production', 'delivery', 'subscription']) {
       assert.ok(fr.minimum > 0);
       const at = (price) => M.projection({ ...p, params: { ...p.params, price } }).npv;
       assert(at(fr.minimum) >= -0.000001 && at(fr.minimum - 0.01) < 0);
+      if (['carts', 'plastic', 'carbon', 'parking', 'kitchen'].includes(attached.evidence.code)) {
+        assert(fr.lines.includes('Repère de coût à confirmer · ' + attached.evidence.market.input.fr));
+        assert(ar.lines.some(line => line.includes(attached.evidence.market.input.ar)));
+        assert.equal(ar.costCeiling, fr.costCeiling);
+        const withCost = (cost) => M.projection({ ...p, params: { ...p.params, cost } }).npv;
+        if (fr.costCeiling === null) assert(withCost(0) < 0);
+        else {
+          assert(withCost(fr.costCeiling) >= -1e-6);
+          assert(withCost(fr.costCeiling + 0.01) < 0);
+        }
+        const impossible = O.review({ ...attached, params: { ...p.params, price: 0, fixed: 1e7 } });
+        assert.equal(impossible.costCeiling, null);
+        assert(impossible.flags.some(v => v.includes('coût direct nul')));
+        const taxed = { ...attached, plan: { tax: 25, inflation: 4, loss: 3, distribution: 2, working: 200, salvage: 50 } };
+        const limit = O.review(taxed).costCeiling;
+        const value = (cost) => M.projection({ ...taxed, params: { ...p.params, cost } }).npv;
+        if (limit === null) assert(value(0) < 0);
+        else assert(value(limit) >= -1e-6 && value(limit + 0.01) < 0);
+      } else assert.equal(fr.costCeiling, null);
       if (fr.benchmark !== null)
         assert.ok(Math.abs(at(attached.evidence.market.comparison) - fr.benchmark) < 0.001);
       if (p.workflow && p.idea) assert.ok(M.projection(p).annual.every((y) => y.count <= p.pilot.capacity));
