@@ -15,6 +15,7 @@
     let base,
       stress,
       minimum = null,
+      costCeiling = null,
       benchmark = null;
     if (p.kind === 'solar') {
       if (solarState === undefined) solarState = root.StudyUI?.getState?.();
@@ -189,9 +190,12 @@
       if (e?.market) {
         // Solve against exactly the same cash flow including taxes, BFR and salvage.
         // Factors use recorded capacity. No automatic price increase to mask losses.
-        const net = (price) =>
+        const net = (price, cost = a.cost) =>
           r.annual.reduce((acc, y, i) => {
-            const delta = y.count * (price - a.price) * (1 - b.loss / 100);
+            const delta = y.count * (
+              (price - a.price) * (1 - b.loss / 100) +
+              (a.cost - cost) * (1 + b.inflation / 100) ** i
+            );
             const taxes = (Math.max(0, y.ebit + delta) * b.tax) / 100;
             return acc + (y.cash + delta + y.tax - taxes) / (1 + a.discount / 100) ** (i + 1);
           }, -r.initial);
@@ -217,6 +221,37 @@
             'الفارق اللازم للوحدة بثبات الفرضيات',
             money(minimum - a.price),
           );
+        if (e.market.input) {
+          // Distribution is held constant. The varied input is the first-year direct unit cost.
+          const atCost = (v) => net(a.price, v);
+          if (atCost(0) < 0) {
+            warn(
+              'Même à coût direct nul, la VAN reste négative. Revoir les volumes, la distribution, les frais fixes et l’investissement.',
+              'حتى مع تصفير التكلفة المباشرة تبقى القيمة الحالية سالبة. راجع الحجم والتوزيع والمصاريف الثابتة والاستثمار.',
+            );
+          } else if (atCost(1e9) < 0) {
+            let lo = 0, hi = 1e9;
+            for (let j = 0; j < 55; ++j) {
+              const mid = (lo + hi) / 2;
+              if (atCost(mid) >= 0) lo = mid;
+              else hi = mid;
+            }
+            costCeiling = Math.floor(lo * 100 + 1e-6) / 100;
+            line(
+              'Coût direct unitaire A1 hors distribution • saisi / plafond pour VAN ≥ 0 au tarif saisi',
+              'التكلفة المباشرة للوحدة في السنة الأولى دون التوزيع • المسجلة / الحد الأعلى للتعادل بالسعر الحالي',
+              money(a.cost) + ' / ' + money(costCeiling),
+            );
+          }
+          if (e.code === 'carts') {
+            const fleet = Math.ceil(Math.max(...r.annual.map(y => y.count)) / 300);
+            line(
+              'Test à 300 jours loués par chariot et par an • parc à la pointe / VITA seule / INFINITY seule',
+              'اختبار 300 يوم تأجير سنويًا للعربة • العدد المطلوب في سنة الذروة / فيتا فقط / إنفينيتي فقط',
+              fleet + ' / ' + money(fleet * 13500) + ' / ' + money(fleet * 29500),
+            );
+          }
+        }
         if (Number.isFinite(e.market.comparison)) {
           const ref = e.market.comparison;
           benchmark = net(ref);
@@ -287,6 +322,8 @@
       );
     else if (stress < 0)
       warn('La VAN devient négative en cas de choc.', 'تتحول القيمة الحالية إلى سالبة في اختبار الضغط.');
+    if (e?.market?.input)
+      lines.unshift(t('Repère de coût à confirmer', 'مرجع للتكلفة يحتاج تأكيدًا') + ' · ' + e.market.input[lang]);
     if (e?.market)
       lines.unshift(
         t('Repère local • contrôle du 30/12/2026', 'مرجع محلي • مراجعة 30/12/2026') + ' · ' + e.market[lang],
@@ -295,6 +332,7 @@
       base,
       stress,
       minimum,
+      costCeiling,
       benchmark,
       lines,
       flags,

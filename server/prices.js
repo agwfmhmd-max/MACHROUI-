@@ -132,7 +132,52 @@ const table = {
     ],
   ],
 };
+// Additional input references, never a substitution for a project's saved cost.
+// Use the same closing FX for comparability, not a live dealer exchange rate.
+const unitMRU = (usd, quantity) => (usd * 39.87 / quantity).toFixed(2);
+const inputRef = (hs, label) => ['WITS · Mauritanie 2025 · HS ' + hs + ' · ' + label, wits(2025, hs)];
+const mt = [
+  'SOMELEC · raccordement en moyenne tension, p. 2 · grille en MRO',
+  'https://somelec.mr/sites/default/files/depliant_de_raccordement_electrique_mt.pdf#page=2',
+];
+const waste = unitMRU(18990, 70507);
+const lift = unitMRU(289420, 15);
+const fridge = unitMRU(1817310, 4810);
+const acid = unitMRU(4460, 5511);
+const inputs = {
+  plastic: [
+    `Import HS 391590, 18 990 USD pour 70 507 kg, soit ${waste} MRU/kg au cours de clôture. Lots distincts des exportations. Peser les kg achetés par unité vendue, puis ajouter tri, collecte et énergie une seule fois.`,
+    `واردات HS 391590 بقيمة 18,990 دولارًا مقابل 70,507 كغ تعادل ${waste} أوقية للكغ بسعر الإقفال. الشحنات تختلف عن الصادرات. قِس الكمية المشتراة لكل وحدة مباعة وأضف الفرز والجمع والطاقة مرة واحدة.`,
+    [inputRef('391590', 'déchets plastiques importés')],
+  ],
+  parking: [
+    `Ascenseurs et monte-charges, 289 420 USD pour 15 appareils, soit ${lift} MRU par appareil au cours de clôture. Catégorie large, hors chiffrage d’un système automobile posé. Grille SOMELEC MT commerciale à confirmer, 5,974 MRU/kWh hors prime fixe. Mesurer les kWh par heure-place payée.`,
+    `مصاعد ورافعات عامة بقيمة 289,420 دولارًا مقابل 15 جهازًا، أي ${lift} أوقية للجهاز بسعر الإقفال. يتطلب نظام السيارات المركب عرضًا مستقلًا. تعرفة صوملك التجارية للجهد المتوسط 5.974 أوقية لكل ك.و.س قبل الرسم الثابت، تحقق من العقد والاستهلاك لكل ساعة موقف مدفوعة.`,
+    [inputRef('842810', 'ascenseurs et monte-charges'), fx, mt],
+  ],
+  kitchen: [
+    `Réfrigérateurs-congélateurs combinés, 1 817 310 USD pour 4 810 unités, soit ${fridge} MRU/pièce au cours de clôture. Vérifier la capacité professionnelle et le prix livré. Séparer cet investissement du froid, de l’eau et de l’hygiène par heure réservée.`,
+    `ثلاجات مزودة بمجمّد بقيمة 1,817,310 دولارات مقابل 4,810 أجهزة، أي ${fridge} أوقية للجهاز بسعر الإقفال. تحقق من السعة المهنية والسعر بعد التسليم. افصل الاستثمار عن استهلاك التبريد والماء والنظافة لكل ساعة محجوزة.`,
+    [inputRef('841810', 'réfrigérateurs-congélateurs'), fx],
+  ],
+  carbon: [
+    `Acides phosphoriques HS 280920, 4 460 USD pour 5 511 kg, soit ${acid} MRU/kg au cours de clôture, uniquement si ce poste figure au devis. Vérifier grade et pertes. Grille SOMELEC MT industrielle à confirmer, 3,848 MRU/kWh hors prime fixe. Chiffrer par kg conforme.`,
+    `أحماض فوسفورية HS 280920 بقيمة 4,460 دولارًا مقابل 5,511 كغ تعادل ${acid} أوقية للكغ بسعر الإقفال، فقط إن شملها عرض المورد. تحقق من المواصفات والفاقد. تعرفة صوملك الصناعية للجهد المتوسط 3.848 أوقية لكل ك.و.س قبل الرسم الثابت، راجع العقد والتكلفة لكل كغ مطابق.`,
+    [inputRef('280920', 'acides phosphoriques'), mt],
+  ],
+  carts: [
+    'Autre station affichée à 29 500 MRU, INFINITY 1300 PRO de 1 382 Wh. Comparer les deux options séparément selon la consommation réelle du froid. Confirmer panneau, châssis, compartiment isolé et remplacement sur devis.',
+    'محطة بديلة INFINITY 1300 PRO بسعة 1,382 واط ساعة معروضة بسعر 29,500 أوقية. قارن الخيارين حسب استهلاك التبريد الفعلي. اطلب تسعير اللوح والهيكل وحجرة التبريد المعزولة والاستبدال.',
+    [infinity],
+  ],
+};
 module.exports = (code) => {
   const [fr, ar, refs, comparison] = table[code];
-  return { fr, ar, refs, comparison: comparison === undefined ? null : Math.round(comparison * 100) / 100 };
+  const input = inputs[code];
+  return {
+    fr, ar,
+    refs: input ? [...refs, ...input[2]] : refs,
+    comparison: comparison === undefined ? null : Math.round(comparison * 100) / 100,
+    ...(input ? { input: { fr: input[0], ar: input[1] } } : {}),
+  };
 };
