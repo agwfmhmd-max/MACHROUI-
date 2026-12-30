@@ -1,0 +1,34 @@
+name: MACHROUI install verification
+on:
+  push:
+    branches: [qa/pwa-913e343]
+permissions: {}
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Check production in a disposable Linux Chrome profile
+        run: |
+          google-chrome --version
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
+          xvfb-run -a node <<'JS'
+          const {chromium} = require('playwright-core');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch({channel:'chrome', headless:false});
+            const url = 'https://machroui.vercel.app/';
+            try {
+              const session = await browser.newBrowserCDPSession();
+              const app = {manifestId:url};
+              await session.send('PWA.install', {...app, installUrlOrBundleUrl:url});
+              console.log('PWA installed', await session.send('PWA.getOsAppState', app));
+              const {targetId} = await session.send('PWA.launch',app);
+              const {targetInfo} = await session.send('Target.getTargetInfo',{targetId});
+              assert.equal(new URL(targetInfo.url).origin, new URL(url).origin);
+              console.log('Launched installed app',targetInfo.url);
+              await session.send('PWA.uninstall',app);
+              console.log('Removed test instance');
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
