@@ -1,0 +1,524 @@
+[
+  {
+    "ar": "كم عمرك؟",
+    "fr": "Quel âge avez-vous ?",
+    "required": true,
+    "options": [],
+    "type": "number"
+  },
+  {
+    "ar": "ما هو نطاق دخلك الشهري؟",
+    "fr": "Quelle est votre tranche de revenu mensuel ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أقل من 10,000 أوقية",
+        "fr": "Moins de 10 000 MRU"
+      },
+      {
+        "ar": "بين 10,000 و20,000 أوقية",
+        "fr": "Entre 10 000 et 20 000 MRU"
+      },
+      {
+        "ar": "بين 20,000 و40,000 أوقية",
+        "fr": "Entre 20 000 et 40 000 MRU"
+      },
+      {
+        "ar": "أكثر من 40,000 أوقية",
+        "fr": "Plus de 40 000 MRU"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما هو السعر الشهري المقبول بالنسبة لك؟",
+    "fr": "Quel montant mensuel serait acceptable pour vous ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أقل من 1 000 أوقية",
+        "fr": "Moins de 1 000 MRU"
+      },
+      {
+        "ar": "بين 1 000 و2 000 أوقية",
+        "fr": "Entre 1 000 et 2 000 MRU"
+      },
+      {
+        "ar": "بين 2 000 و4 000 أوقية",
+        "fr": "Entre 2 000 et 4 000 MRU"
+      },
+      {
+        "ar": "أكثر من 4 000 أوقية",
+        "fr": "Plus de 4 000 MRU"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما هو السعر الإجمالي المقبول للنظام؟",
+    "fr": "Quel prix total serait acceptable pour le système ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أقل من 100 000 MRU",
+        "fr": "Moins de 100 000 MRU"
+      },
+      {
+        "ar": "بين 100 000 و200 000 MRU",
+        "fr": "Entre 100 000 et 200 000 MRU"
+      },
+      {
+        "ar": "بين 200 000 و350 000 MRU",
+        "fr": "Entre 200 000 et 350 000 MRU"
+      },
+      {
+        "ar": "Plus de 350 000 MRU",
+        "fr": "Plus de 350 000 MRU"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما هو توصيفك الأقرب؟",
+    "fr": "Quel est votre profil principal ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أسرة في منطقة ريفية",
+        "fr": "Ménage en zone rurale"
+      },
+      {
+        "ar": "أسرة في منطقة حضرية أو شبه حضرية",
+        "fr": "Ménage en zone urbaine ou périurbaine"
+      },
+      {
+        "ar": "صاحب متجر أو تاجر صغير",
+        "fr": "Commerçant ou boutiquier"
+      },
+      {
+        "ar": "مربي مواشي أو مزارع",
+        "fr": "Éleveur ou agriculteur"
+      },
+      {
+        "ar": "نشاط آخر",
+        "fr": "Autre profil"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "في أي ولاية تقيم؟",
+    "fr": "Dans quelle wilaya résidez-vous ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أدرار",
+        "fr": "Adrar"
+      },
+      {
+        "ar": "لعصابة",
+        "fr": "Assaba"
+      },
+      {
+        "ar": "لبراكنة",
+        "fr": "Brakna"
+      },
+      {
+        "ar": "داخلت نواذيبو",
+        "fr": "Dakhlet Nouadhibou"
+      },
+      {
+        "ar": "كوركول",
+        "fr": "Gorgol"
+      },
+      {
+        "ar": "كيدي ماغا",
+        "fr": "Guidimaka"
+      },
+      {
+        "ar": "الحوض الشرقي",
+        "fr": "Hodh Ech Chargui"
+      },
+      {
+        "ar": "الحوض الغربي",
+        "fr": "Hodh El Gharbi"
+      },
+      {
+        "ar": "إنشيري",
+        "fr": "Inchiri"
+      },
+      {
+        "ar": "نواكشوط الغربية",
+        "fr": "Nouakchott Ouest"
+      },
+      {
+        "ar": "نواكشوط الشمالية",
+        "fr": "Nouakchott Nord"
+      },
+      {
+        "ar": "نواكشوط الجنوبية",
+        "fr": "Nouakchott Sud"
+      },
+      {
+        "ar": "تكانت",
+        "fr": "Tagant"
+      },
+      {
+        "ar": "تيرس زمور",
+        "fr": "Tiris Zemmour"
+      },
+      {
+        "ar": "ترارزة",
+        "fr": "Trarza"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما هو مصدر الكهرباء الرئيسي لديك حاليًا؟",
+    "fr": "Quelle est votre principale source d’électricité actuellement ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "شبكة الكهرباء العمومية بشكل منتظم",
+        "fr": "Réseau public, accès régulier"
+      },
+      {
+        "ar": "شبكة الكهرباء مع انقطاعات متكررة",
+        "fr": "Réseau public, coupures fréquentes"
+      },
+      {
+        "ar": "مولد كهربائي",
+        "fr": "Groupe électrogène"
+      },
+      {
+        "ar": "نظام شمسي قائم",
+        "fr": "Système solaire existant"
+      },
+      {
+        "ar": "لا يوجد وصول للكهرباء",
+        "fr": "Aucun accès à l’électricité"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "كم تنفق شهريًا على الطاقة (إنارة، شحن، وقود المولد)؟",
+    "fr": "Combien dépensez-vous par mois pour l’énergie (éclairage, recharge, carburant du groupe) ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أقل من 5,000 أوقية",
+        "fr": "Moins de 5 000 MRU"
+      },
+      {
+        "ar": "بين 5,000 و15,000 أوقية",
+        "fr": "Entre 5 000 et 15 000 MRU"
+      },
+      {
+        "ar": "بين 15,000 و30,000 أوقية",
+        "fr": "Entre 15 000 et 30 000 MRU"
+      },
+      {
+        "ar": "أكثر من 30,000 أوقية",
+        "fr": "Plus de 30 000 MRU"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما الاستخدامات التي ترغب في تشغيلها بالطاقة الشمسية؟",
+    "fr": "Quels usages souhaiteriez-vous alimenter avec l’énergie solaire ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "الإنارة وشحن الهواتف",
+        "fr": "Éclairage et recharge de téléphones"
+      },
+      {
+        "ar": "التلفزيون",
+        "fr": "Télévision"
+      },
+      {
+        "ar": "المروحة",
+        "fr": "Ventilateur"
+      },
+      {
+        "ar": "المجمد أو الثلاجة للمتجر",
+        "fr": "Congélateur ou réfrigérateur de commerce"
+      },
+      {
+        "ar": "معدات إنتاجية (مضخة، ورشة)",
+        "fr": "Équipement productif (pompe, atelier)"
+      }
+    ],
+    "type": "multiple"
+  },
+  {
+    "ar": "هل تعرف مفهوم الدفع المسبق حسب الاستهلاك (PAYG) للطاقة الشمسية؟",
+    "fr": "Connaissez-vous le principe du paiement à l’usage (PAYG) pour l’énergie solaire ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "نعم وأعرف فكرته",
+        "fr": "Oui, j’en connais le principe"
+      },
+      {
+        "ar": "سمعت عنه فقط",
+        "fr": "J’en ai seulement entendu parler"
+      },
+      {
+        "ar": "لا",
+        "fr": "Non"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "هل أنت مستعد لاقتناء نظام شمسي بالدفع بالتقسيط (PAYG)؟",
+    "fr": "Seriez-vous prêt à acquérir un kit solaire en paiement échelonné PAYG ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "نعم",
+        "fr": "Oui"
+      },
+      {
+        "ar": "ربما",
+        "fr": "Peut-être"
+      },
+      {
+        "ar": "لا",
+        "fr": "Non"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "أي نظام شمسي يناسب احتياجك أكثر؟",
+    "fr": "Quel kit solaire correspondrait le mieux à vos besoins ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "نظام الإنارة والشحن (حوالي 80,000 أوقية)",
+        "fr": "Kit éclairage et chargeur (environ 80 000 MRU)"
+      },
+      {
+        "ar": "النظام العائلي (حوالي 180,000 أوقية)",
+        "fr": "Kit confort familial (environ 180 000 MRU)"
+      },
+      {
+        "ar": "النظام الإنتاجي أو التجاري (حوالي 350,000 أوقية)",
+        "fr": "Kit productif ou commercial (environ 350 000 MRU)"
+      },
+      {
+        "ar": "لا يهمني أي نظام شمسي",
+        "fr": "Aucun kit ne m’intéresse"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما تكرار الدفع الذي تفضله؟",
+    "fr": "Quelle fréquence de paiement préférez-vous ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "يومي",
+        "fr": "Quotidienne"
+      },
+      {
+        "ar": "أسبوعي",
+        "fr": "Hebdomadaire"
+      },
+      {
+        "ar": "شهري",
+        "fr": "Mensuelle"
+      },
+      {
+        "ar": "حسب مواسم الدخل",
+        "fr": "Selon mes revenus saisonniers"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما مدة التمويل الأنسب لك؟",
+    "fr": "Quelle durée de financement vous conviendrait le mieux ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "6 أشهر",
+        "fr": "6 mois"
+      },
+      {
+        "ar": "12 شهرًا",
+        "fr": "12 mois"
+      },
+      {
+        "ar": "18 شهرًا",
+        "fr": "18 mois"
+      },
+      {
+        "ar": "24 شهرًا",
+        "fr": "24 mois"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما الدفعة المقدمة التي تستطيع تسديدها؟",
+    "fr": "Quel acompte initial pourriez-vous verser ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "أقل من 10%",
+        "fr": "Moins de 10 %"
+      },
+      {
+        "ar": "حوالي 10%",
+        "fr": "Environ 10 %"
+      },
+      {
+        "ar": "حوالي 20%",
+        "fr": "Environ 20 %"
+      },
+      {
+        "ar": "30% أو أكثر",
+        "fr": "30 % ou plus"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما هي المحافظ الرقمية التي تستخدمها؟",
+    "fr": "Quels portefeuilles de paiement mobile utilisez-vous ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "Bankily",
+        "fr": "Bankily"
+      },
+      {
+        "ar": "Masrivi",
+        "fr": "Masrivi"
+      },
+      {
+        "ar": "Sedad",
+        "fr": "Sedad"
+      },
+      {
+        "ar": "Click",
+        "fr": "Click"
+      },
+      {
+        "ar": "لا أستخدم أي محفظة (الدفع نقدًا)",
+        "fr": "Aucun, je paie en espèces"
+      }
+    ],
+    "type": "multiple"
+  },
+  {
+    "ar": "هل تقبل الإغلاق الآلي عن بُعد للجهاز عند تأخر السداد؟",
+    "fr": "Accepteriez-vous le verrouillage automatique à distance de l’équipement en cas de retard de paiement ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "نعم",
+        "fr": "Oui"
+      },
+      {
+        "ar": "نعم مع مهلة سماح",
+        "fr": "Oui, avec un délai de grâce"
+      },
+      {
+        "ar": "لا",
+        "fr": "Non"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "هل يهمك التأمين الأصغر المدمج ضد السرقة والعواصف الرملية والأعطال؟",
+    "fr": "La micro-assurance intégrée (vol, tempêtes de sable, casse) vous intéresse-t-elle ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "نعم",
+        "fr": "Oui"
+      },
+      {
+        "ar": "نعم إذا بقي القسط منخفضًا",
+        "fr": "Oui, si la prime reste faible"
+      },
+      {
+        "ar": "لا",
+        "fr": "Non"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما أبرز العوائق أمام اقتناء نظام شمسي بالتقسيط؟",
+    "fr": "Quels sont les principaux freins à l’achat d’un kit solaire en paiement échelonné ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "التكلفة الأولية",
+        "fr": "Coût initial"
+      },
+      {
+        "ar": "ضعف الثقة في الشركة الموردة",
+        "fr": "Manque de confiance envers le fournisseur"
+      },
+      {
+        "ar": "ضعف تغطية الشبكة",
+        "fr": "Couverture réseau insuffisante"
+      },
+      {
+        "ar": "قلة المعرفة بالخدمة",
+        "fr": "Méconnaissance du service"
+      },
+      {
+        "ar": "الخوف من الإغلاق عن بُعد",
+        "fr": "Crainte du verrouillage à distance"
+      },
+      {
+        "ar": "غياب الصيانة المحلية",
+        "fr": "Absence de service après-vente local"
+      }
+    ],
+    "type": "multiple"
+  },
+  {
+    "ar": "ما العامل الأهم عند اختيار مزود الطاقة الشمسية؟",
+    "fr": "Quel facteur est le plus important dans le choix d’un fournisseur solaire ?",
+    "required": true,
+    "options": [
+      {
+        "ar": "السعر",
+        "fr": "Le prix"
+      },
+      {
+        "ar": "جودة الجهاز وضمانه",
+        "fr": "La qualité et la garantie"
+      },
+      {
+        "ar": "الصيانة المحلية بعد البيع",
+        "fr": "Le service après-vente local"
+      },
+      {
+        "ar": "مرونة الدفع",
+        "fr": "La flexibilité de paiement"
+      }
+    ],
+    "type": "single"
+  },
+  {
+    "ar": "ما اقتراحك أو ملاحظتك حول تمويل الطاقة الشمسية بالدفع المسبق؟",
+    "fr": "Quelle est votre suggestion concernant le financement solaire PAYG ?",
+    "required": false,
+    "options": [],
+    "type": "text"
+  }
+]

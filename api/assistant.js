@@ -14,7 +14,11 @@ module.exports = async (req, res) => {
     const brief = full ? require('../server/research').brief(req.body) : sanitize(req.body);
     if (!user.admin) {
       const query = require('../server/projects').rest(req.headers.authorization);
-      const assigned = await query('machroui_projects?select=id,kind');
+      const [assigned, flags] = await Promise.all([
+        query('machroui_projects?select=id,kind'),
+        query('machroui_features?select=assistant'),
+      ]);
+      if (flags[0]?.assistant !== true) return res.status(403).json({ error: 'disabled' });
       if (
         assigned.length !== 1 ||
         !full ||

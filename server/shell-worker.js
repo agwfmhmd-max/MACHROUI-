@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
           .then((r) => (r.ok ? r : cached || r))
           .catch(() => cached);
         return cached
-          ? Promise.race([fresh, new Promise((ok) => setTimeout(() => ok(cached), 1200))])
+          ? Promise.race([fresh, new Promise((ok) => setTimeout(() => ok(cached), 350))])
           : (await fresh) || Response.error();
       }
       return (await cache.match(path)) || fetch(request);

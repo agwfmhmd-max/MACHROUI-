@@ -64,6 +64,7 @@ async function build() {
   ]);
   const reports = scripts('reports', ['wordexport', 'docs-common', 'report', 'pptx-fx', 'pptx']);
   const studio = scripts('studio', [
+    'atelier/stories',
     'atelier/scene',
     'atelier/model',
     'atelier/assistant',
@@ -71,12 +72,24 @@ async function build() {
     'atelier/cloud',
     'atelier/ui',
   ]);
+  const editor = asset(
+    'editor',
+    'js',
+    require('esbuild').buildSync({
+      entryPoints: ['atelier/editor.js'],
+      bundle: true,
+      write: false,
+      minify: true,
+      target: 'es2021',
+      charset: 'utf8',
+    }).outputFiles[0].contents,
+  );
   const logo = read('assets.js').match(
     /window\.PAYG_ASSETS\.instLogo = ("data:image\/[a-z]+;base64,[^"]+");/,
   );
   if (!logo) throw Error('ISCAE image');
   const institution = asset('iscae', 'js', 'window.MachrouiInstitution=' + logo[1] + ';');
-  const initial = [supabase, base];
+  const initial = [base];
   const head =
     '<link rel="stylesheet" href="' +
     styles +
@@ -89,6 +102,7 @@ async function build() {
   html = html.slice(0, from) + head + '\n    ' + html.slice(to);
   const tags = (urls) => urls.map((url) => '<script src="' + url + '"></script>').join('\n');
   html = html
+    .replace('<script src="atelier/stories.js"></script>', '')
     .replace('<script src="atelier/scene.js"></script>', '')
     .replace('<script src="atelier/install.js"></script>', '')
     .replace(
@@ -102,12 +116,18 @@ async function build() {
         '"',
     )
     .replace(/@import url\('https:\/\/fonts\.googleapis\.com[^;]*?.*?'\);/, '')
-    .replace(/<script src="extras.js">[\s\S]*?<script src="methods.js"><\/script>/, () =>
-      tags([supabase, base]),
+    .replace(
+      /<script src="extras.js">[\s\S]*?<script src="methods.js"><\/script>/,
+      () => '<script>window.mrAuth=' + JSON.stringify(supabase) + '</script>' + tags(initial),
     )
     .replace(
       /<script src="atelier\/model.js">[\s\S]*?<script src="atelier\/ui.js"><\/script>/,
-      () => '<script>window.mrStudio=' + JSON.stringify(studio) + ';</script>',
+      () =>
+        '<script>window.mrStudio=' +
+        JSON.stringify(studio) +
+        ';window.mrEditor=' +
+        JSON.stringify(editor) +
+        ';</script>',
     )
     .replace(
       '<!-- on-demand files -->',
@@ -131,6 +151,10 @@ async function build() {
     fs.writeFileSync(out + path, Buffer.from(bytes, 'base64'));
     return path;
   });
+  const M = (global.ResearchModel = require('../atelier/model'));
+  require('../atelier/stories');
+  const demo = require('../atelier/templates')(M.create('solar', 'fr')).spec;
+  fs.writeFileSync(out + 'atelier/demo.json', JSON.stringify(demo));
   fs.copyFileSync('manifest.webmanifest', out + 'manifest.webmanifest');
   fs.writeFileSync(out + 'index.html', html);
   const cssFile = html.match(/href="(compiled\/atelier[^"]+.css)"/)[1];
@@ -144,6 +168,7 @@ async function build() {
     styles,
     cssFile,
     ...initial,
+    supabase,
     studio,
     chart,
     ...fs

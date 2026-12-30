@@ -32,3 +32,15 @@ Le site conserve le point d’entrée index.html et réutilise le projet Supabas
 ## دليل مختصر
 
 اختر المشروع النشط أو أنشئ فكرة جديدة. يكفي عنوان الفكرة في المساعد المتصل، ويمكن توضيح الفئة والخدمة والإشكالية قبل التوليد. بعد ذلك راجع المسودة والأسئلة والعتبات والقيم المالية قبل بدء جمع الإجابات. تُحفظ الدراسات والإجابات في سجل مشفّر لكل مشروع بقاعدة Supabase الحالية، مع نسخة محلية عند انقطاع الاتصال. افتح الدراسات القديمة من المتصفح والرابط الأصلي وانتظر ظهور تأكيد المزامنة قبل تغيير الرابط. يمكن نقل نسخة بالإجابات بصيغة JSON. يبحث المساعد عن مراجع مرتبطة بالفكرة دون إرسال إجابات الاستبيان. يسند المشرف الرئيسي لكل عضو مشروعًا واحدًا من «الإدارة». يمكنه استرجاع المشروع من السلة خلال شهر تقويمي ثم إعادة إسناده. تُحذف محتويات السجل النشط آليًا بعد المهلة، وتظل النسخ الأرشيفية السابقة والملفات المستقلة منفصلة. لا تُدخل بيانات تعريفية عن المشاركين. إنشاء عرض PowerPoint متاح للمشرف الرئيسي. قيم المحاكاة لا تمثل نتائج ميدانية أو توصية مالية.
+
+## Mise à jour du 30 décembre 2026
+
+Appliquer une seule fois `database/enquetes.sql` après les migrations des projets. Les questionnaires d’hypothèses existants gardent leurs liens et leurs réponses. Les nouvelles enquêtes de terrain sont accessibles dans Échantillon et Résultats. Un membre affecté peut enregistrer une enquête et modifier ses questions. Le superviseur principal contrôle la publication et la suspension. Une modification publiée prend effet immédiatement sur le même lien. Les résultats et le CSV sont séparés par version. Le compteur global couvre toutes les versions, sans fusion avec les réponses aux hypothèses ni les données du site Solar externe.
+
+La route `/:projet/Enquete` partage uniquement le contenu validé de la dernière version active. Choisir une adresse unique dans le premier écran de modification en cas de conflit. La page `/atelier/enquete.html?demo=solar` permet une démonstration sans envoi. La clé privée des réponses reste dans Vercel Blob. Conserver le magasin et ses clés.
+
+Administration permet au superviseur principal d’afficher ou de masquer l’assistant aux membres. Le réglage est désactivé au départ. Le serveur le vérifie à chaque demande. L’interface des membres est actualisée au retour sur la page et toutes les 30 secondes si elle est visible.
+
+La session reste en mémoire jusqu’à la fermeture ou au rechargement. Les brouillons ne servent jamais de preuve de connexion. Hors connexion, seule la page d’accès est disponible après réouverture. Utiliser le site compilé avec les fonctions Vercel. Les films interactifs de 24 secondes sont dessinés localement à la demande. L’essai de devis dans Tarification ne modifie pas les hypothèses.
+
+Les tests JavaScript sont inclus dans npm test. Le fichier tests/field.sql se joue exclusivement dans la base de test avec les identités fictives utilisées par tests/access.sql.

@@ -1,11 +1,4 @@
-/* auth.js — Écran de connexion des superviseurs (Supabase Auth).
- *  - Le superviseur choisit son nom dans la liste, puis saisit le mot de passe du compte
- *    « User » correspondant dans Supabase (Authentication → Users).
- *  - Client d'authentification SÉPARÉ du client de données : les lectures (équipe, enquête,
- *    hypothèses) continuent d'utiliser la clé anonyme exactement comme avant.
- *  - La session est conservée de façon PERMANENTE (localStorage) : fermer l'onglet ou le navigateur ne
- *    déconnecte pas ; le jeton est renouvelé automatiquement. Seul le bouton « Déconnexion » met fin à la session.
- *  - N'altère aucune formule ni aucune autre fonction du site. */
+/* Supabase Auth is memory-only, including the principal account. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -47,10 +40,11 @@
     if (client) return client;
     if (!cfg().SUPABASE_URL || !cfg().SUPABASE_ANON_KEY) return null;
     if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-    let store; try { store = window.localStorage; } catch (e) { store = undefined; }
+
     client = window.supabase.createClient(cfg().SUPABASE_URL, cfg().SUPABASE_ANON_KEY, {
-      auth: { storage: store, storageKey: 'payg-supervisor-auth', persistSession: !!store, autoRefreshToken: true, detectSessionInUrl: false }
+      auth: { storageKey: 'payg-supervisor-auth', persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
     });
+    client.auth.onAuthStateChange(evt=>{if(evt==='SIGNED_OUT'&&current) lock()});
     return client;
   }
 
@@ -120,6 +114,7 @@
     return true;
   }
   function lock() {
+    clearOldLogin();
     current = null; principal=false; taps=0;
     document.documentElement.classList.add('auth-locked');
     const chip = $('authChip'); if (chip) { chip.classList.add('hidden'); chip.classList.remove('flex'); }
@@ -139,11 +134,12 @@
     const u = byName(name);
     if (Boolean(u?.admin)!==principal) {setError(t('bad'));return;}
     if (unconfigured(u)) { setError(t('unconf')); return; }
-    const c = getClient();
-    if (!c) { setError(t('nolib')); return; }
+
     busy = true; $('lgSubmit').disabled = true; setError(''); paint();
     try {
       prepareStudio();
+      const c = await authReady() && getClient();
+      if (!c) { setError(t('nolib')); return; }
       const { data, error } = await c.auth.signInWithPassword({ email: emailOf(u), password: pwd });
       if (error) {
         const m = String(error.message || '');
@@ -166,9 +162,9 @@
     }
   }
   async function logout() {
-    try { const c = getClient(); if (c) await c.auth.signOut(); } catch (e) { console.error('[auth-logout]', e); }
-    try { localStorage.removeItem('payg-supervisor-auth'); } catch (e) { /* ignore */ }
     lock();
+    try { const c = getClient(); if (c) await c.auth.signOut({scope:'local'}); } catch (e) { console.error('[auth-logout]', e); }
+    // The screen was locked synchronously before the network request.
   }
 
   function expired() {
@@ -176,31 +172,34 @@
     setError(AR() ? 'انتهت جلسة هذا الجهاز. سجّل الدخول مجددًا لمتابعة المزامنة. المسودات المحلية محفوظة.' : 'Session terminée sur cet appareil. Reconnectez-vous pour synchroniser les brouillons conservés sur cet appareil.');
   }
 
-  async function restore() {
-    const c = getClient();
-    if (!c) return;
-    try {
-      const { data } = await c.auth.getSession();
-      const s = data && data.session;
-      const u = s && s.user ? byEmail(s.user.email) : null;
-      if (u) {
-        // A locally cached profile can outlive a revoked session. Keep offline mode on network failure.
-        prepareStudio();
-        const result = await c.auth.getUser();
-        if (result.error?.code === 'session_not_found') { expired(); return; }
-        if (result.error && [401, 403].includes(result.error.status)) { expired(); return; }
-        if (result.data?.user && (result.data.user.id !== s.user.id || byEmail(result.data.user.email)!==u)) { lock(); return; }
-        if(!busy) await unlock(u);
-      }
-      else if (s) { await c.auth.signOut(); } // session valide mais compte non reconnu : on redemande la connexion
-    } catch (e) {
-      console.error('[auth-restore]', e);
-      // base injoignable au démarrage (hors connexion) : on garde le superviseur connecté tant qu'il ne s'est pas déconnecté
-      try { const raw = localStorage.getItem('payg-supervisor-auth'); const m = raw && raw.match(/"email"\s*:\s*"([^"]+)"/); const u = m ? byEmail(m[1]) : null; if (u) unlock(u); } catch (e2) { /* ignore */ }
+  function clearOldLogin() {
+    for (const area of ['localStorage', 'sessionStorage']) {
+      try {
+        for (const suffix of ['', '-user', '-code-verifier']) window[area].removeItem('payg-supervisor-auth'+suffix);
+      } catch {}
     }
-    c.auth.onAuthStateChange((evt, session) => { if (evt === 'SIGNED_OUT' && current) lock(); });
+    $('lgUser').value = $('lgPwd').value = '';
   }
-
+  let library;
+  function authReady(){
+    if(window.supabase) return Promise.resolve(true);
+    if(!window.mrAuth) return Promise.resolve(false);
+    return library ||= new Promise(resolve=>{
+      const tag=document.createElement('script');
+      tag.src=window.mrAuth;
+      tag.onload=()=>resolve(!!window.supabase);
+      tag.onerror=()=>{library=null;resolve(false)};
+      document.head.append(tag);
+    });
+  }
+  window.addEventListener('pagehide',()=>{
+    document.documentElement.classList.add('auth-locked');
+    clearOldLogin();
+  });
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted) location.reload();
+    else if(!current && !busy) clearOldLogin();
+  });
   function init() {
     const form = $('lgForm'); if (!form) return;
     form.addEventListener('submit', submit);
@@ -221,8 +220,9 @@
     const orig = window.applyLanguage;
     if (typeof orig === 'function') window.applyLanguage = function () { const r = orig.apply(this, arguments); try { paint(); } catch (e) { /* ignore */ } return r; };
     paint();
-    if (!getClient()) setError(t('nolib'));
-    restore();
+    clearOldLogin();
+    $('loginGate').addEventListener('pointerdown',authReady,{once:true});
+    $('lgPwd').addEventListener('focus',authReady,{once:true});
     if (!current) setTimeout(() => { const s = $('lgUser'); if (s && !principal && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

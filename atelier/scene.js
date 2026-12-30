@@ -186,7 +186,21 @@
     box(-5, -3, -0.06, 10, 6, 0.15, code === 'fishing' ? water : '#95b0be');
     box(-5, 3, -0.35, 10, 0.04, 0.08, ice);
     const level = progress >= 3 ? 1 : fx;
-    if (code === 'parking') {
+    if (code === 'solar') {
+      const lit = stage >= 3;
+      box(-4, -2.3, 0.11, 5.7, 3.9, 2.8, white);
+      box(-4.2, -2.5, 2.91, 6.1, 4.3, 0.2, steel);
+      pv(-3.9, -2.1, 3.14, 5.5, 3.45);
+      box(-3.55, 1.64, 0.13, 1.4, 0.1, 2.15, navy);
+      for (let i = 0; i < 2; i++) {
+        box(-1.7 + i * 1.6, 1.64, 1, 1.39, 0.1, 1.36, navy);
+        box(-1.6 + i * 1.6, 1.75, 1.1, 1.19, 0.05, 1.16, lit ? gold : steel);
+      }
+      box(2.52, 0.52, 0.12, 1.9, 0.4, 3.5, navy);
+      box(2.64, 0.95, 0.5, 1.66, 0.03, 2.85, lit ? jade : white);
+      panel(2.69, 1, 1.52, 1.53);
+      disk(3.45 - phase * 3, 1.97, 2.66, 0.3, 0.26, status);
+    } else if (code === 'parking') {
       for (let j = 0; j < 3; j++) {
         const z = 0.1 + j * 1.65;
         box(-4, -2.3, z, 4.3, 3.7, 0.17, white);
@@ -350,6 +364,7 @@
     const t = (fr, a) => (ar ? a : fr);
     const canvas = host.querySelector('canvas'),
       slider = host.querySelector('[type=range]');
+    const feedback = host.querySelector('[data-live]');
     const code = p.idea?.code || ResearchModel.identity(p).sector;
     let current = sim,
       frame;
@@ -374,6 +389,10 @@
         format.format(value) +
         '   /   ' +
         (next.blocked || stage >= 2 ? next.outcome : t('Étape', 'المرحلة') + ' ' + stage);
+      if (feedback) {
+        feedback.textContent = next.blocked ? next.outcome : next.ledger[Math.min(3, next.maxStage) - 1];
+        feedback.classList.toggle('mr-risk', next.blocked || v.quantity > v.capacity);
+      }
       const button = host.querySelector('[data-step]');
       button.disabled = stage >= next.maxStage;
       button.textContent =
@@ -416,5 +435,105 @@
     host.renderScene = update;
     update(sim, true);
   }
-  window.MachrouiScene = { mount };
+  function story(host, p, ar) {
+    const solar = p.kind === 'solar',
+      lang = ar ? 'ar' : 'fr',
+      t = (fr, a) => (ar ? a : fr);
+    const subject = ResearchModel.labelsFor(p, lang),
+      topic = mrTopic(p);
+    const code = ResearchModel.identity(p).sector;
+    const canvas = host.querySelector('canvas'),
+      play = host.querySelector('[data-play]'),
+      bar = host.querySelector('input');
+    const caption = host.querySelector('[data-caption]'),
+      chapter = host.querySelector('[data-chapter-name]'),
+      clock = host.querySelector('time');
+    const sim = solar
+      ? { values: { connected: 1 }, maxStage: 3, steps: [], ledger: [] }
+      : ResearchModel.simulator(p, lang);
+    const scenario = t('Exemple simulé', 'مثال محاكى');
+    const labels = [
+      t('Le problème', 'المشكلة'),
+      t('La solution', 'الحل'),
+      t('En pratique', 'كيف يعمل؟'),
+      scenario,
+    ];
+    const sentences = [
+      topic[ar ? 2 : 1],
+      subject.offer,
+      solar
+        ? t(
+            'Le client règle une échéance par téléphone. La confirmation débloque le contrôleur du kit.',
+            'يسدّد العميل قسطًا بالهاتف. عند تأكيد الدفع يفعّل المتحكم النظام الشمسي.',
+          )
+        : t('Critère à tester : ', 'معيار التجربة هو ') + topic[ar ? 6 : 5] + '.',
+      solar
+        ? t(
+            'Le logement est éclairé. Sans confirmation, le contrat reste en attente.',
+            'تعمل إنارة المنزل. تبقى عملية التفعيل معلّقة إذا لم تتأكد الدفعة.',
+          )
+        : [sim.outcome, sim.ledger[Math.min(3, sim.maxStage) - 1]].join(' · '),
+    ];
+    const duration = 24;
+    let elapsed = 0,
+      raf = 0,
+      then = 0,
+      previous = -1,
+      playing = false;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function paint() {
+      const idx = Math.min(3, Math.floor(elapsed / 6));
+      if (previous !== idx) {
+        chapter.textContent = '0' + (idx + 1) + ' / 04   ·   ' + labels[idx];
+        caption.textContent = sentences[idx];
+        previous = idx;
+      }
+      const progress = Math.min(3, Math.max(0, (elapsed - 3) / 5));
+      const phase = reduced ? idx : progress;
+      const stage = Math.min(Math.floor(phase), sim.maxStage);
+      const tilt = reduced ? 20 : 17 + 14 * Math.sin(elapsed / 4);
+      draw(canvas, code, { ...sim, stage }, tilt, Math.min(phase, sim.maxStage));
+      clock.textContent = '0:' + String(Math.floor(elapsed)).padStart(2, '0') + ' / 0:24';
+      bar.value = elapsed;
+    }
+    function stop() {
+      playing = false;
+      cancelAnimationFrame(raf);
+      play.textContent = elapsed >= duration ? t('↻ Revoir', '↻ إعادة العرض') : t('▶ Lecture', '▶ تشغيل');
+    }
+    function tick(now) {
+      if (!host.isConnected || document.hidden || !playing) return stop();
+      if (now - then >= 41) {
+        elapsed = Math.min(duration, elapsed + (now - then) / 1000);
+        then = now;
+        paint();
+      }
+      if (elapsed >= duration) return stop();
+      raf = requestAnimationFrame(tick);
+    }
+    play.onclick = () => {
+      if (playing) return stop();
+      if (elapsed >= duration) elapsed = 0;
+      playing = true;
+      then = performance.now();
+      play.textContent = t('Ⅱ Pause', 'Ⅱ إيقاف مؤقت');
+      raf = requestAnimationFrame(tick);
+    };
+    bar.oninput = () => {
+      elapsed = Number(bar.value);
+      stop();
+      paint();
+    };
+    host.querySelectorAll('[data-jump]').forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          elapsed = i * 6;
+          stop();
+          paint();
+        }),
+    );
+    paint();
+    stop();
+  }
+  window.MachrouiScene = { mount, story };
 })();

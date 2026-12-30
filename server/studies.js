@@ -8,7 +8,17 @@ const { gzipSync, gunzipSync } = require('node:zlib');
 const config = require('../site-config.js');
 const { database: legacy, rowsOK } = require('./database.js');
 const failure = (code) => Object.assign(new Error('storage'), { code });
+// Short-lived, bounded server-only cache for immutable keys. All access checks remain per request.
+const warmKeys=new Map();
 async function privateKey(id, create) {
+  const existing=warmKeys.get(id);
+  if(existing && existing.until>Date.now()) return existing.key;
+  const key=await readKey(id,create);
+  if(warmKeys.size>=48)warmKeys.delete(warmKeys.keys().next().value);
+  warmKeys.set(id,{key,until:Date.now()+60000});
+  return key;
+}
+async function readKey(id, create) {
   const name = 'machroui/keys/v1/' + id + '.key';
   async function read() {
     const blob = await get(name, { access: 'private', useCache: false });

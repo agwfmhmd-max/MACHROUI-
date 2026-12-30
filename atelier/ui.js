@@ -93,10 +93,72 @@
     if (f === activeForm() && !dirty) render();
   }
   const surveyLink = (f) => location.origin + '/atelier/survey.html#' + f.code;
+  let allowAI = false,
+    counts = [],
+    editorReady;
+  const fieldBox = '<section class="box field-panel" id="fieldPanel" aria-live="polite">…</section>';
+  function paintAI() {
+    host.querySelectorAll('.auto-study,[data-do=sources]').forEach((n) => (n.hidden = member && !allowAI));
+    const control = host.querySelector('[data-do=toggleAI]');
+    if (control) {
+      control.setAttribute('aria-pressed', String(allowAI));
+      control.textContent = allowAI
+        ? t('Masquer aux membres', 'إخفاء المساعد عن الأعضاء')
+        : t('Afficher aux membres', 'إظهار المساعد للأعضاء');
+    }
+  }
+  function loadField(p) {
+    const box = $('fieldPanel');
+    if (!box) return;
+    if (!editorReady)
+      editorReady = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = window.mrEditor || '/compiled/editor.js';
+        s.onload = resolve;
+        s.onerror = () => {
+          editorReady = null;
+          reject(Error('editor'));
+        };
+        document.head.append(s);
+      });
+    const id = p.logoId,
+      email = window.PaygAuth.user()?.email;
+    editorReady
+      .then(
+        () =>
+          box.isConnected &&
+          window.openField({
+            p,
+            box,
+            id,
+            mode: tab,
+            lang: locale(),
+            admin: administration(),
+            esc,
+            t,
+            dirty: (value) => {
+              if (box.isConnected) dirty = value;
+            },
+            onCount: (row) => {
+              if (box.isConnected)
+                counts = [
+                  ...counts.filter((x) => x.pid !== id),
+                  { pid: id, total: row.total, edition: row.edition, enabled: row.enabled },
+                ];
+            },
+            request: (url, body) => C.request(url, body, email),
+          }),
+      )
+      .catch(() => {
+        box.textContent = t('Éditeur indisponible. Réessayez.', 'تعذر تحميل المحرر، أعد المحاولة.');
+      });
+  }
   function sample(p) {
     const f = activeForm(),
       count = p.answers.length;
-    return `<div class="box"><h3>${t('Échantillon et diffusion', 'العينة والنشر')}</h3>
+    return (
+      fieldBox +
+      `<details class="box"><summary>${t('Questionnaire des hypothèses · liens existants et saisie manuelle', 'استبيان الفرضيات · الروابط القديمة والإدخال اليدوي')}</summary><div class="box"><h3>${t('Échantillon et diffusion', 'العينة والنشر')}</h3>
     <p dir="auto">${esc(p.audience)}</p><strong class="big">${count} / ${p.sample}</strong>
     <progress max="${p.sample}" value="${count}"></progress>
     <p>${t('En ligne', 'عبر الرابط')} · ${p.onlineCount} &nbsp; / &nbsp; ${t('Saisie manuelle', 'إدخال يدوي')} · ${count - p.onlineCount} &nbsp; / &nbsp; ${t('Objectif restant', 'المتبقي')} · ${Math.max(0, p.sample - count)}</p>
@@ -105,7 +167,8 @@
     <div class="box"><h3>${!f ? t('Non publié', 'غير منشور') : f.enabled ? t('Collecte ouverte', 'استقبال الإجابات مفتوح') : t('Collecte suspendue', 'الاستقبال متوقف')}</h3>
     <p>${t('Le lien donne accès au titre, au logo et aux questions. Il ne donne pas accès aux réponses. La version publiée est figée. Pour modifier les questions, créez une copie.', 'يتيح الرابط الاطلاع على عنوان الدراسة وشعارها وأسئلتها فقط. تُثبّت النسخة عند النشر. لتغيير الأسئلة أنشئ نسخة جديدة.')}</p>
     ${f?.enabled ? `<input aria-label="URL" readonly id="surveyURL" dir="ltr" value="${esc(surveyLink(f))}"><div class="actions">${btn('copyLink', t('Copier le lien', 'نسخ الرابط'), 'copy')}<a href="${esc(surveyLink(f))}" target="_blank" rel="noopener noreferrer">${t('Ouvrir le formulaire', 'فتح الاستبيان')}</a></div>` : ''}
-    <div class="actions">${administration() ? (!f ? btn('publish', t('Publier le questionnaire', 'نشر الاستبيان'), 'share-nodes', 'primary') : f.enabled ? btn('pause', t('Suspendre', 'إيقاف النشر'), 'pause') : btn('resume', t('Reprendre la collecte', 'استئناف الاستقبال'), 'play', 'primary')) : t('Publication réservée au superviseur principal.', 'النشر متاح للمشرف الرئيسي فقط.')}</div></div>`;
+    <div class="actions">${administration() ? (!f ? btn('publish', t('Publier le questionnaire', 'نشر الاستبيان'), 'share-nodes', 'primary') : f.enabled ? btn('pause', t('Suspendre', 'إيقاف النشر'), 'pause') : btn('resume', t('Reprendre la collecte', 'استئناف الاستقبال'), 'play', 'primary')) : t('Publication réservée au superviseur principal.', 'النشر متاح للمشرف الرئيسي فقط.')}</div></div></details>`
+    );
   }
   setInterval(() => {
     if (
@@ -119,6 +182,10 @@
       cloud?.refresh();
   }, 30000);
   const remember = (data) => {
+    allowAI = data.assistant === true;
+    const countsChanged = JSON.stringify(counts) !== JSON.stringify(data.fieldCounts || []);
+    counts = data.fieldCounts || [];
+    paintAI();
     const next = data.forms || [];
     const nextRefs = data.evidence || {};
     const updateRefs = JSON.stringify(references) !== JSON.stringify(nextRefs);
@@ -127,7 +194,8 @@
       JSON.stringify(forms.map(({ code, enabled, total }) => [code, enabled, total])) !==
         JSON.stringify(next.map(({ code, enabled, total }) => [code, enabled, total])) ||
       forms.some((f) => f.error) ||
-      updateRefs;
+      updateRefs ||
+      (tab === 'home' && countsChanged);
     if (formChanged)
       forms = next.map((f) => ({ ...f, rows: forms.find((x) => x.code === f.code)?.rows || [] }));
 
@@ -168,6 +236,26 @@
       }
       running = true;
       try {
+        // Direct save after the first verified assignment, with optimistic revision checks.
+        const localMeta = db?.sync?.[0];
+        if (activeId && localMeta?.id === activeId && localMeta.pending) {
+          const batch = C.changes(db);
+          const saved = await C.request('studies', { changes: batch }, email);
+          if (closed) return;
+          const ack = saved.rows[0];
+          if (saved.rows.length !== 1 || ack?.id !== activeId || ack.rev !== batch[0].rev + 1)
+            throw Error('ack');
+          remember(saved);
+          const next = structuredClone(db);
+          next.sync[0] = {
+            id: activeId,
+            rev: ack.rev,
+            pending: JSON.stringify(study()) !== JSON.stringify(ack.study),
+          };
+          if (!persist(next, true)) return status('tab');
+          again = next.sync[0].pending;
+          return status(again ? 'pending' : 'ok');
+        }
         const data = await C.request('studies', null, email);
         if (closed) return;
         if (data.rows.length > 1) throw Error('scope');
@@ -438,6 +526,43 @@
     run.running = false;
     if (run === audit) updateAudit();
   }
+  function costLab(p) {
+    if (!p.evidence?.market?.input) return '';
+    return `<section class="box" id="costLab"><h3>${t('Tester un devis en MRU', 'اختبار عرض سعر بالأوقية الجديدة')}</h3>
+    <p>${esc(p.evidence.market.input[locale()])}</p>
+    <div class="fields">${num('price', t('Prix unitaire', 'سعر البيع للوحدة'), p.params.price, [0, 1e9])}${num('cost', t('Coût direct par unité', 'التكلفة المباشرة للوحدة'), p.params.cost, [0, 1e9])}${num('distribution', t('Distribution par unité', 'التوزيع للوحدة'), M.plan(p).distribution, [0, 1e9])}${num('investment', t('Investissement total', 'الاستثمار الكلي'), p.params.investment, [0, 1e12])}</div>
+    <output aria-live="polite"></output><p class="help">${t('Comparaison temporaire à volume inchangé. Les hypothèses du dossier restent intactes.', 'مقارنة مؤقتة بثبات حجم النشاط. تبقى فرضيات المشروع محفوظة دون تغيير.')}</p></section>`;
+  }
+  function mountCosts(p) {
+    const box = $('costLab');
+    if (!box) return;
+    const base = M.projection(p).npv,
+      out = box.querySelector('output');
+    box.oninput = () => {
+      const inputs = Array.from(box.querySelectorAll('input'));
+      if (inputs.some((i) => !i.checkValidity())) {
+        out.textContent = t('Vérifiez les montants', 'تحقق من المبالغ');
+        return;
+      }
+      const { distribution, ...params } = Object.fromEntries(inputs.map((i) => [i.name, i.valueAsNumber]));
+      const trial = M.projection({
+        ...p,
+        params: { ...p.params, ...params },
+        plan: { ...M.plan(p), distribution },
+      });
+      out.textContent =
+        'VAN · ' +
+        O.fmt(trial.npv) +
+        ' MRU   /   Δ ' +
+        O.fmt(trial.npv - base) +
+        ' MRU   /   ' +
+        t('Marge unitaire', 'هامش الوحدة') +
+        ' · ' +
+        O.fmt(trial.margin) +
+        ' MRU';
+    };
+    box.oninput();
+  }
   function reviewCard(p) {
     const r = O.review(p, locale());
     if (!r) return '';
@@ -565,6 +690,23 @@
         )
         .join('');
     return (
+      '<section class="box"><h3>' +
+      t('Assistant IA des membres', 'مساعد الذكاء الاصطناعي للأعضاء') +
+      '</h3><p>' +
+      t(
+        'Ce réglage concerne tous les projets attribués, y compris la recherche de sources.',
+        'يسري على جميع المشاريع المسندة، ويشمل البحث عن المصادر.',
+      ) +
+      '</p>' +
+      btn(
+        'toggleAI',
+        allowAI
+          ? t('Masquer aux membres', 'إخفاء المساعد عن الأعضاء')
+          : t('Afficher aux membres', 'إظهار المساعد للأعضاء'),
+        'robot',
+        'primary',
+      ) +
+      '</section>' +
       '<section class="box"><h3>' +
       t('Catalogue de projets', 'دليل المشاريع') +
       '</h3><p>' +
@@ -914,6 +1056,8 @@
     forms = [];
     formChanged = false;
     catalog = { assignments: [], trash: [] };
+    allowAI = false;
+    counts = [];
     if (!user) return;
     member = !user.admin;
     if (member) {
@@ -922,7 +1066,6 @@
       cloud.refresh();
       return;
     }
-    setSolar(true);
     key = 'iscae.atelier.v1.' + (user.email || user.name);
     try {
       raw = localStorage.getItem(key);
@@ -1024,6 +1167,13 @@
       '</form></details>'
     );
   }
+  function film(p) {
+    return `<div id="film" class="model-stage"><canvas width="960" height="540" aria-label="${esc(M.labelsFor(p, locale()).name)}"></canvas>
+    <div class="model-tools"><div class="eyebrow">${t('Film explicatif 3D', 'عرض توضيحي ثلاثي الأبعاد')}</div><strong data-chapter-name></strong><p data-caption dir="auto"></p>
+    <div class="actions">${[1, 2, 3, 4].map((n) => '<button type="button" data-jump="' + n + '">0' + n + '</button>').join('')}<time dir="ltr"></time></div>
+    <input type="range" min="0" max="24" step="0.1" value="0" dir="ltr" aria-label="${t('Lecture', 'زمن العرض')}"><button class="primary" type="button" data-play></button>
+    <div class="actions">${p.kind === 'solar' ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel') : btn('tab:simulator', t('Modifier le scénario', 'تغيير السيناريو'), 'sliders')}</div></div></div>`;
+  }
   function sceneBox(sim) {
     const challenge =
       sim.model === 'takaful'
@@ -1031,7 +1181,7 @@
         : sim.model === 'mobile'
           ? t('Couper / rétablir le réseau', 'فصل الشبكة أو إعادتها')
           : t('Tester une capacité limitée / complète', 'اختبار طاقة محدودة أو كاملة');
-    return `<section id="modelStage" class="model-stage"><canvas width="960" height="540" role="img" aria-label="${esc(sim.heading)}"></canvas><div class="model-tools"><strong>${t('Simulation 3D', 'محاكاة ثلاثية الأبعاد')} · ${esc(sim.heading)}</strong><output aria-live="polite"></output><label>${t('Angle de vue', 'زاوية العرض')}<input type="range" dir="ltr" min="-35" max="35" value="24"></label><button type="button" data-challenge>${challenge}</button><button class="primary" type="button" data-step></button></div></section>`;
+    return `<section id="modelStage" class="model-stage"><canvas width="960" height="540" role="img" aria-label="${esc(sim.heading)}"></canvas><div class="model-tools"><strong>${t('Simulation 3D', 'محاكاة ثلاثية الأبعاد')} · ${esc(sim.heading)}</strong><output aria-live="polite"></output><strong data-live></strong><label>${t('Angle de vue', 'زاوية العرض')}<input type="range" dir="ltr" min="-35" max="35" value="24"></label><button type="button" data-challenge>${challenge}</button><button class="primary" type="button" data-step></button></div></section>`;
   }
   function simulatorView(p) {
     const sim = M.simulator(p, locale());
@@ -1149,9 +1299,9 @@
   }
   function home(p) {
     const solar = p.kind === 'solar';
-    return `${solar ? '' : dashboard(p)}<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
+    return `<div class="actions">${btn('tab:film', t('Découvrir le projet en 3D', 'شاهد شرح المشروع ثلاثي الأبعاد'), 'circle-play', 'primary')}${btn('tab:sample', t('Enquête de terrain', 'الاستبيان الميداني'), 'clipboard-list')}</div>${solar ? '' : dashboard(p)}<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
- <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
+ <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${counts.find((x) => x.pid === p.logoId)?.total || 0} / ${p.sample}</strong><p>${t('Réponses de terrain • toutes versions', 'ردود ميدانية • جميع النسخ')}</p><h4>${t('Questionnaire des hypothèses', 'استبيان الفرضيات')}</h4><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
  <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${(member
    ? []
    : library().items
@@ -1242,14 +1392,17 @@
  <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>`;
   }
   function results(p) {
-    return `<div class="box"><h3>${t('Résultats de l’enquête', 'نتائج الاستبيان')} · ${p.answers.length}</h3>${M.stats(
-      p,
-    )
-      .map(
-        (s, i) =>
-          `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${s.rate != null ? `<progress max="100" value="${s.rate}"></progress>` : ''}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
+    return (
+      fieldBox +
+      `<div class="box"><h3>${t('Résultats des hypothèses', 'نتائج استبيان الفرضيات')} · ${p.answers.length}</h3>${M.stats(
+        p,
       )
-      .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`;
+        .map(
+          (s, i) =>
+            `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${s.rate != null ? `<progress max="100" value="${s.rate}"></progress>` : ''}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
+        )
+        .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`
+    );
   }
   function tableHTML(rows) {
     if (!rows) return '';
@@ -1568,7 +1721,7 @@
     const groups = [
       [1, first, 'calculator', ['home']],
       [2, second, 'file-invoice-dollar', ['pricing']],
-      [3, third, 'microchip', ['simulator']],
+      [3, third, 'microchip', ['simulator', 'film']],
       [
         4,
         t('Modèle financier dynamique (VAN/TRI)', 'النموذج المالي الديناميكي (VAN/TRI)'),
@@ -1704,6 +1857,7 @@
     team: () => '',
     stats: () => '',
     manage,
+    film,
     simulator: simulatorView,
     strategy: strategyView,
     plan: planView,
@@ -1739,7 +1893,7 @@
     }
     const p = presented(),
       solar = p.kind === 'solar';
-    if (member) setSolar(solar);
+    setSolar(solar);
     if (solar && tab === 'home') requestAnimationFrame(() => window.startSolarCharts?.());
     if (tab === 'stats' && !administration()) tab = 'home';
     if (solar && ['team', 'stats', 'pricing'].includes(tab)) tab = 'home';
@@ -1751,6 +1905,7 @@
     document.title = p.name + ' • MACHROUI | مَشروعي';
     const names = {
       home: t('Accueil', 'الرئيسية'),
+      film: t('Explication 3D', 'شرح ثلاثي الأبعاد'),
       ...(!member
         ? { assistant: t('Assistant IA', 'مساعد ذكي'), manage: t('Administration', 'الإدارة') }
         : {}),
@@ -1798,7 +1953,7 @@
 `
      : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
  }
- <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${views[tab](p)}</div>
+ <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${tab === 'pricing' ? costLab(p) : ''}${views[tab](p)}</div>
  <div class="help">${icon('lock')} ${t('Les membres ne voient que leur projet attribué. Une copie locale est conservée pour les interruptions de connexion.', 'يرى كل عضو مشروعه المسند فقط. تُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
     if (member) {
       host
@@ -1811,7 +1966,11 @@
         'مشروع مشترك، تتم مزامنة التعديلات مع الفريق.',
       );
     }
+    paintAI();
+    loadField(p);
+    mountCosts(p);
     status(state);
+    if (tab === 'film') window.MachrouiScene.story($('film'), p, ar());
     if (tab === 'simulator')
       window.MachrouiScene?.mount($('modelStage'), p, M.simulator(p, locale()), locale() === 'ar');
     if (pendingSurvey()) {
@@ -1855,6 +2014,26 @@
     if (k === 'stop-audit' && administration()) {
       audit.running = false;
       updateAudit();
+      return;
+    }
+    if (member && !allowAI && ['sources', 'enrich'].includes(k)) return;
+    if (k === 'toggleAI' && administration()) {
+      const button = host.querySelector('[data-do=toggleAI]'),
+        person = window.PaygAuth.user();
+      button.disabled = true;
+      C.request('field?features=1', { assistant: !allowAI }, person.email)
+        .then((data) => {
+          if (person !== window.PaygAuth.user()) return;
+          allowAI = data.assistant;
+          paintAI();
+          info(
+            allowAI
+              ? t('Assistant accessible aux membres', 'أصبح المساعد متاحًا للأعضاء')
+              : t('Assistant masqué aux membres', 'أُخفي المساعد عن الأعضاء'),
+          );
+        })
+        .catch(() => info(t('Modification non confirmée', 'لم يتأكد التغيير'), true))
+        .finally(() => (button.disabled = false));
       return;
     }
     if (k === 'sources') {
@@ -2028,7 +2207,13 @@
       $(k === 'solar' ? 'module-financials' : 'atelier').scrollIntoView();
       return;
     }
-    if (k === 'modules') return document.querySelector('main nav').scrollIntoView();
+    if (k === 'modules') {
+      if (tab === 'film') {
+        tab = 'home';
+        render();
+      }
+      return document.querySelector('main nav').scrollIntoView();
+    }
 
     if (k === 'prefill' && p) {
       for (const name of ['title', 'problem', 'audience', 'offer']) $('make').elements[name].value = p[name];
@@ -2129,7 +2314,7 @@
       fields.unit.value = sim.inputs[0][1];
       ['start', 'control', 'finish'].forEach((k, i) => (fields[k].value = sim.steps[i]));
     }
-    if (el.name.startsWith('type')) {
+    if (el.name?.startsWith('type')) {
       const [label, threshold] = [...el.closest('.qopts').children].slice(1);
       label.hidden = threshold.hidden = el.value !== 'binary';
       label.querySelector('input').required = !label.hidden;

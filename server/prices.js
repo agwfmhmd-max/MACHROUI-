@@ -94,7 +94,7 @@ const table = {
   power: [
     'INFINITY 1300 PRO à 29 500 MRU, 1 382 Wh et 1 800 W. Référence portable uniquement. Vérifier puissance de pointe, énergie utile par jour, remorque et transport.',
     'سعر INFINITY 1300 PRO المعروض 29,500 أوقية بقدرة 1,800 واط وسعة 1,382 واط ساعة. مرجع محمول فقط. قِس الحمل والطاقة اليومية والمقطورة والنقل.',
-    [infinity],
+    [infinity,['ATD Solar · disponibilité et prix en MRU','https://atdsolar.mr/site/conditions.php']],
   ],
   roofs: [
     'ANSADE, juin 2025. Seau de peinture à l’eau de 30 kg à 991 MRU, soit 33,03 MRU/kg. Comparateur standard. Relever kg/m² par couche, réflectance certifiée, préparation et pose.',
@@ -144,30 +144,33 @@ const waste = unitMRU(18990, 70507);
 const lift = unitMRU(289420, 15);
 const fridge = unitMRU(1817310, 4810);
 const acid = unitMRU(4460, 5511);
+const coldCase=unitMRU(599990,565);
+const plasticSN=unitMRU(18720,70007);
+const diesel=['Ministère de l’Énergie · révision du gazole, 2026','https://energies.gov.mr/fr/node/2683'];
 const inputs = {
   plastic: [
-    `Import HS 391590, 18 990 USD pour 70 507 kg, soit ${waste} MRU/kg au cours de clôture. Lots distincts des exportations. Peser les kg achetés par unité vendue, puis ajouter tri, collecte et énergie une seule fois.`,
-    `واردات HS 391590 بقيمة 18,990 دولارًا مقابل 70,507 كغ تعادل ${waste} أوقية للكغ بسعر الإقفال. الشحنات تختلف عن الصادرات. قِس الكمية المشتراة لكل وحدة مباعة وأضف الفرز والجمع والطاقة مرة واحدة.`,
-    [inputRef('391590', 'déchets plastiques importés')],
+    `Import HS 391590, 18 990 USD pour 70 507 kg, soit ${waste} MRU/kg au cours de clôture. Lots distincts des exportations. Peser les kg achetés par unité vendue, puis ajouter tri, collecte et énergie une seule fois. Sénégal, 18 720 USD pour 70 007 kg, soit ${plasticSN} MRU/kg. Pour la tournée, multiplier les litres relevés par le tarif du jour (repère ministériel 2026, 56,35 MRU/L) puis diviser par le nombre de clients servis.`,
+    `واردات HS 391590 بقيمة 18,990 دولارًا مقابل 70,507 كغ تعادل ${waste} أوقية للكغ بسعر الإقفال. الشحنات تختلف عن الصادرات. قِس الكمية المشتراة لكل وحدة مباعة وأضف الفرز والجمع والطاقة مرة واحدة. حصة السنغال 18,720 دولارًا مقابل 70,007 كغ أي ${plasticSN} أوقية للكغ. وزّع تكلفة وقود الجولة على العملاء المخدومين حسب اللترات وسعر اليوم. مرجع الوزارة لعام 2026 هو 56.35 أوقية للتر.`,
+    [inputRef('391590', 'déchets plastiques importés'),diesel],
   ],
   parking: [
-    `Ascenseurs et monte-charges, 289 420 USD pour 15 appareils, soit ${lift} MRU par appareil au cours de clôture. Catégorie large, hors chiffrage d’un système automobile posé. Grille SOMELEC MT commerciale à confirmer, 5,974 MRU/kWh hors prime fixe. Mesurer les kWh par heure-place payée.`,
-    `مصاعد ورافعات عامة بقيمة 289,420 دولارًا مقابل 15 جهازًا، أي ${lift} أوقية للجهاز بسعر الإقفال. يتطلب نظام السيارات المركب عرضًا مستقلًا. تعرفة صوملك التجارية للجهد المتوسط 5.974 أوقية لكل ك.و.س قبل الرسم الثابت، تحقق من العقد والاستهلاك لكل ساعة موقف مدفوعة.`,
+    `Ascenseurs et monte-charges, 289 420 USD pour 15 appareils, soit ${lift} MRU par appareil au cours de clôture. Catégorie large, hors chiffrage d’un système automobile posé. Grille SOMELEC MT commerciale à confirmer, 5,974 MRU/kWh hors prime fixe. Mesurer les kWh par heure-place payée. Italie, ${unitMRU(127760,7)} MRU/unité (7 appareils). Turquie, ${unitMRU(62510,3)} (3 appareils). Exiger un devis pour la plateforme, le génie civil et la maintenance.`,
+    `مصاعد ورافعات عامة بقيمة 289,420 دولارًا مقابل 15 جهازًا، أي ${lift} أوقية للجهاز بسعر الإقفال. يتطلب نظام السيارات المركب عرضًا مستقلًا. تعرفة صوملك التجارية للجهد المتوسط 5.974 أوقية لكل ك.و.س قبل الرسم الثابت، تحقق من العقد والاستهلاك لكل ساعة موقف مدفوعة. متوسط الفئة من إيطاليا ${unitMRU(127760,7)} أوقية للجهاز (7 أجهزة) ومن تركيا ${unitMRU(62510,3)} (3 أجهزة). يلزم تسعير المنصة والأشغال المدنية والصيانة.`,
     [inputRef('842810', 'ascenseurs et monte-charges'), fx, mt],
   ],
   kitchen: [
-    `Réfrigérateurs-congélateurs combinés, 1 817 310 USD pour 4 810 unités, soit ${fridge} MRU/pièce au cours de clôture. Vérifier la capacité professionnelle et le prix livré. Séparer cet investissement du froid, de l’eau et de l’hygiène par heure réservée.`,
-    `ثلاجات مزودة بمجمّد بقيمة 1,817,310 دولارات مقابل 4,810 أجهزة، أي ${fridge} أوقية للجهاز بسعر الإقفال. تحقق من السعة المهنية والسعر بعد التسليم. افصل الاستثمار عن استهلاك التبريد والماء والنظافة لكل ساعة محجوزة.`,
-    [inputRef('841810', 'réfrigérateurs-congélateurs'), fx],
+    `Réfrigérateurs-congélateurs combinés, 1 817 310 USD pour 4 810 unités, soit ${fridge} MRU/pièce au cours de clôture. Vérifier la capacité professionnelle et le prix livré. Séparer cet investissement du froid, de l’eau et de l’hygiène par heure réservée. Autre famille, meubles frigorifiques HS 841850, 599 990 USD pour 565 pièces, soit ${coldCase} MRU/pièce. Choisir selon la capacité utile.`,
+    `ثلاجات مزودة بمجمّد بقيمة 1,817,310 دولارات مقابل 4,810 أجهزة، أي ${fridge} أوقية للجهاز بسعر الإقفال. تحقق من السعة المهنية والسعر بعد التسليم. افصل الاستثمار عن استهلاك التبريد والماء والنظافة لكل ساعة محجوزة. فئة أخرى لخزائن التبريد HS 841850 بقيمة 599,990 دولارًا مقابل 565 قطعة تعادل ${coldCase} أوقية للجهاز. اختر حسب السعة المطلوبة.`,
+    [inputRef('841810', 'réfrigérateurs-congélateurs'),inputRef('841850','mobilier frigorifique'), fx],
   ],
   carbon: [
-    `Acides phosphoriques HS 280920, 4 460 USD pour 5 511 kg, soit ${acid} MRU/kg au cours de clôture, uniquement si ce poste figure au devis. Vérifier grade et pertes. Grille SOMELEC MT industrielle à confirmer, 3,848 MRU/kWh hors prime fixe. Chiffrer par kg conforme.`,
-    `أحماض فوسفورية HS 280920 بقيمة 4,460 دولارًا مقابل 5,511 كغ تعادل ${acid} أوقية للكغ بسعر الإقفال، فقط إن شملها عرض المورد. تحقق من المواصفات والفاقد. تعرفة صوملك الصناعية للجهد المتوسط 3.848 أوقية لكل ك.و.س قبل الرسم الثابت، راجع العقد والتكلفة لكل كغ مطابق.`,
+    `Acides phosphoriques HS 280920, 4 460 USD pour 5 511 kg, soit ${acid} MRU/kg au cours de clôture, uniquement si ce poste figure au devis. Vérifier grade et pertes. Grille SOMELEC MT industrielle à confirmer, 3,848 MRU/kWh hors prime fixe. Par origine, Maroc ${unitMRU(3530,4000)} MRU/kg, Espagne ${unitMRU(940,1511)}. Comparer par kg de produit fini conforme en tenant compte du rendement et du traitement des rejets.`,
+    `أحماض فوسفورية HS 280920 بقيمة 4,460 دولارًا مقابل 5,511 كغ تعادل ${acid} أوقية للكغ بسعر الإقفال، فقط إن شملها عرض المورد. تحقق من المواصفات والفاقد. تعرفة صوملك الصناعية للجهد المتوسط 3.848 أوقية لكل ك.و.س قبل الرسم الثابت، راجع العقد والتكلفة لكل كغ مطابق. متوسط الوارد من المغرب ${unitMRU(3530,4000)} أوقية للكغ ومن إسبانيا ${unitMRU(940,1511)}. قارن على أساس الكيلوغرام النهائي بعد احتساب المردود ومعالجة المخلفات.`,
     [inputRef('280920', 'acides phosphoriques'), mt],
   ],
   carts: [
-    'Autre station affichée à 29 500 MRU, INFINITY 1300 PRO de 1 382 Wh. Comparer les deux options séparément selon la consommation réelle du froid. Confirmer panneau, châssis, compartiment isolé et remplacement sur devis.',
-    'محطة بديلة INFINITY 1300 PRO بسعة 1,382 واط ساعة معروضة بسعر 29,500 أوقية. قارن الخيارين حسب استهلاك التبريد الفعلي. اطلب تسعير اللوح والهيكل وحجرة التبريد المعزولة والاستبدال.',
+    'Autre station affichée à 29 500 MRU, INFINITY 1300 PRO de 1 382 Wh. Comparer les deux options séparément selon la consommation réelle du froid. Confirmer panneau, châssis, compartiment isolé et remplacement sur devis. À 300 journées louées par an sur 3 ans, la seule station revient à 15,00 ou 32,78 MRU/jour, hors financement et valeur résiduelle. Ne pas additionner cette répartition à un amortissement déjà modélisé.',
+    'محطة بديلة INFINITY 1300 PRO بسعة 1,382 واط ساعة معروضة بسعر 29,500 أوقية. قارن الخيارين حسب استهلاك التبريد الفعلي. اطلب تسعير اللوح والهيكل وحجرة التبريد المعزولة والاستبدال. عند 300 يوم تأجير سنويًا لثلاث سنوات تبلغ حصة المحطة فقط 15 أو 32.78 أوقية لليوم قبل التمويل والقيمة المتبقية. لا تجمع هذا التوزيع مع اهتلاك محسوب مسبقًا.',
     [infinity],
   ],
 };

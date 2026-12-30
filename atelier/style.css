@@ -1102,3 +1102,17 @@ html.light #atelier .project-title h2 {color:#945508}
 #atelier .model-stage button:not(.primary){background:#25465b;color:#fff;border:1px solid #5391a2}
 #atelier .model-stage button{white-space:normal;line-height:1.45;min-height:40px}
 @media(max-width:760px){#atelier .model-stage{grid-template-columns:minmax(0,1fr)}}
+#atelier .auto-study[hidden],#atelier button[hidden]{display:none!important}
+#atelier .field-panel{border-top:4px solid #269887;overflow-wrap:anywhere}
+#atelier .field-panel summary{cursor:pointer;line-height:1.8;padding:10px 0;font-weight:650}
+#atelier .field-panel .field-summary,#atelier .field-panel .field-save{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;align-items:center}
+#atelier .field-panel .field-save{position:sticky;bottom:5px;z-index:3;background:#112c40;padding:10px;border-radius:14px}
+#atelier .field-message:not(:empty){padding:12px;border-inline-start:4px solid #d5a151;background:#d5a15120}
+#atelier .field-panel .field-summary>*{background:#268e8a21;padding:6px 12px;border-radius:14px}
+#atelier .field-panel details.answer{display:block}
+#atelier .field-panel input,#atelier .field-panel select,#atelier .field-panel textarea{min-width:0;max-width:100%}
+#atelier #film [data-caption]{min-height:7em;color:#f5fbff;line-height:1.8;font-size:16px}
+#atelier #film time,#atelier #film .eyebrow,#atelier #film [data-chapter-name]{color:#88efd8}
+#atelier #film [data-jump]{padding:5px 9px}
+#atelier .model-stage [data-live]{font-size:13px;color:#bfe5fc}
+#atelier .model-stage .mr-risk{color:#ffcc81}

@@ -125,7 +125,7 @@
                 <p class="text-sm text-slate-300 mt-3 font-semibold" id="lgTitle">Accès des membres</p>
                 <p class="text-xs text-slate-400 mt-1" id="lgSub">Choisissez votre nom puis saisissez votre mot de passe.</p>
             </div>
-            <form id="lgForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4" novalidate>
+            <form id="lgForm" autocomplete="off" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4" novalidate>
                 <button id="lgBack" type="button" class="mr-install" hidden></button>
                 <div id="lgChoice">
                     <label for="lgUser" class="block text-xs font-semibold text-slate-300 mb-1.5" id="lgUserLbl">Membre</label>
@@ -134,7 +134,7 @@
                 <div>
                     <label for="lgPwd" class="block text-xs font-semibold text-slate-300 mb-1.5" id="lgPwdLbl">Mot de passe</label>
                     <div class="relative">
-                        <input id="lgPwd" type="password" class="lg-field" autocomplete="current-password" dir="ltr">
+                        <input id="lgPwd" type="password" class="lg-field" autocomplete="off" dir="ltr">
                         <button type="button" id="lgEye" class="lg-eye" aria-label="Afficher le mot de passe"><i id="lgEyeIcon" class="fa-solid fa-eye"></i></button>
                     </div>
                 </div>
@@ -1480,7 +1480,7 @@
             if (supabaseClient) return supabaseClient;
             if (!APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_ANON_KEY) return null;
             if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-            supabaseClient = window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+            supabaseClient = window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"machroui-data"}});
             return supabaseClient;
         }
 
@@ -1772,6 +1772,7 @@
         window.addEventListener('load',()=>{if(!shellReady)beginSession()});
     </script>
     <script src="atelier/install.js"></script>
+    <script src="atelier/stories.js"></script>
     <script src="atelier/scene.js"></script>
     <script src="atelier/model.js"></script>
     <script src="atelier/assistant.js"></script>

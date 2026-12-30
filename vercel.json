@@ -9,10 +9,29 @@
       "maxDuration": 30
     }
   },
+  "rewrites": [
+    {
+      "source": "/:project/Enquete",
+      "destination": "/atelier/enquete.html"
+    },
+    {
+      "source": "/:project/Enquête",
+      "destination": "/atelier/enquete.html"
+    },
+    {
+      "source": "/:project/Enqu%C3%AAte",
+      "destination": "/atelier/enquete.html"
+    }
+  ],
   "headers": [
     {
       "source": "/compiled/(.*)",
-      "headers": [{"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     },
     {
       "source": "/(.*)",

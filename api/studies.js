@@ -16,7 +16,14 @@ module.exports = async (req, res) => {
     const rows = req.method === 'POST' ? req.body?.changes : null;
     if (req.method === 'POST' && !req.body?.action && !rowsOK(rows))
       return res.status(400).json({ error: 'invalid' });
-    const saved = await projects(id, req.headers.authorization, req.method === 'POST' ? req.body : null);
+    const query = rest(req.headers.authorization);
+    const [saved, flags, fields] = await Promise.all([
+      projects(id, req.headers.authorization, req.method === 'POST' ? req.body : null),
+      query('machroui_features?select=assistant').catch(() => []),
+      query('machroui_fields?select=pid,total,edition,enabled').catch(() => []),
+    ]);
+    saved.assistant = flags[0]?.assistant === true;
+    saved.fieldCounts = fields.filter((f) => saved.rows.some((r) => r.id === f.pid));
     return res.status(200).json(saved);
   } catch (e) {
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
