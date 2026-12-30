@@ -76,6 +76,21 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
   const f = await call('rpc/machroui_field_public', 'POST', { handle: slug });
   check(f, 404);
   const spec = validate(f.spec);
+  const key = () => keyFor('field-' + f.code, false);
+  const tag = (k, kind, value) =>
+    createHmac('sha256', k)
+      .update(JSON.stringify([f.code, kind, value]))
+      .digest('hex');
+  const signed = (k) => ({
+    handle: slug,
+    version_no: f.edition,
+    signature: proof(f.code, f.edition, k),
+    visitor: tag(k, 'browser', browser),
+  });
+  const mine = async (with_data) => {
+    check(f.once && browser, 409);
+    return call('rpc/machroui_field_mine', 'POST', { ...signed(await key()), with_data });
+  };
   if (body === null) {
     const M = require('../atelier/model');
     const sector = [
@@ -107,6 +122,7 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
       : 'star';
     return {
       ...spec,
+      previous: !!(f.once && browser && (await mine(false))),
       once: f.once === true,
       email: f.email === true,
       edition: f.edition,
@@ -114,36 +130,59 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
     };
   }
   check(body?.edition === f.edition, 409);
-  const { token, consent, answers } = body;
-  check(
-    consent !== false &&
-      typeof token === 'string' &&
-      /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token) &&
-      Array.isArray(answers) &&
-      answers.length === spec.questions.length,
-  );
-  const values = spec.questions.map((q, i) => answer(q, answers[i]));
-  check(values.some((v) => v !== null));
-  const email = f.email && typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  if (f.email) check(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 422);
-  if (f.once && !f.email) check(!!browser, 428);
   if (body.once !== undefined) check(body.once === !!f.once && body.emailRequired === !!f.email, 409);
-  const k = await keyFor('field-' + f.code, false);
-  const sealed = seal(values, k, scope(f.code, f.edition, token));
-  const person = f.once
-    ? createHmac('sha256', k)
-        .update(JSON.stringify([f.code, email ? 'email' : 'browser', email || browser]))
-        .digest('hex')
-    : null;
-  const result = await call('rpc/machroui_field_submit', 'POST', {
-    handle: slug,
-    version_no: f.edition,
+  if (f.once) check(!!browser, 428);
+  const { token, answers, previous = null } = body;
+  const resume = body.action === 'resume';
+  const uuid = (s) => typeof s === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
+  check(previous === null || uuid(previous));
+  const prior = resume || previous ? await mine(true) : null;
+  if (resume || previous) check(prior, 409);
+  const original = prior?.edition ?? f.edition;
+  const questions = prior?.spec ? validate(prior.spec).questions : spec.questions;
+  if (resume) {
+    const values = unseal(prior.box, await key(), scope(f.code, original, prior.nonce));
+    return { questions, answers: values, previous: prior.nonce, original, hasEmail: !!prior.contact };
+  }
+  check(
+    body.consent !== false && uuid(token) && Array.isArray(answers) && answers.length === questions.length,
+  );
+  if (previous && previous !== prior.nonce) {
+    if (token === prior.nonce) return { ok: true }; // retry after a lost acknowledgement
+    check(false, 409);
+  }
+  const values = questions.map((q, i) => answer(q, answers[i]));
+  check(values.some((v) => v !== null));
+  const k = await key();
+  // A participant can revise their answers without seeing or replacing a previously supplied address.
+  const email = prior?.contact
+    ? unseal(prior.contact, k, scope(f.code, original, prior.nonce) + '|email')
+    : f.email && typeof body.email === 'string'
+      ? body.email.trim().toLowerCase()
+      : '';
+  if (f.email) check(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 422);
+  const context = scope(f.code, original, token);
+  const ballot = {
     token,
-    signature: proof(f.code, f.edition, k),
-    sealed,
-    contact_box: email ? seal(email, k, scope(f.code, f.edition, token) + '|email') : null,
-    person,
-  });
+    sealed: seal(values, k, context),
+    contact_box: email ? seal(email, k, context + '|email') : null,
+  };
+  const result = f.once
+    ? await call('rpc/machroui_field_save_once', 'POST', {
+        ...signed(k),
+        ...ballot,
+        previous,
+        original,
+        need_email: !!f.email,
+        email_tag: email ? tag(k, 'email', email) : null,
+      })
+    : await call('rpc/machroui_field_submit', 'POST', {
+        handle: slug,
+        version_no: f.edition,
+        signature: proof(f.code, f.edition, k),
+        ...ballot,
+        person: null,
+      });
   check(result !== 'duplicate', 429);
   check(result === 'ok', 409);
   return { ok: true };

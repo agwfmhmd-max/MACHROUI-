@@ -138,7 +138,7 @@
           : t('Vos réponses ont été enregistrées pour ', 'حُفظت إجاباتك لمشروع ')) +
         text(spec.name) +
         '</p>' +
-        (spec.once && typeof spec.previous === 'boolean'
+        (spec.once
           ? '<button class="button button-primary" id="revise">' +
             t('Modifier mes réponses', 'تعديل إجاباتي') +
             '</button><p id="warn" role="status"></p>'
@@ -173,7 +173,7 @@
             : `<p class="hero-subtitle">${text(spec.intro)}</p>
         <div class="hero-meta"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h14M8 12h14M8 19h14M2 5h2M2 12h2M2 19h2"/></svg>${n} ${t('questions', 'سؤالًا')}</span>
         <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>${t('Environ', 'حوالي')} ${Math.ceil(n / 5.5)} ${t('min', 'دقائق')}</span></div>
-        ${spec.once ? `<p class="mr-policy">${t('Une seule participation est acceptée.', 'يُسمح بمشاركة واحدة فقط.')}</p>` : ''}
+        ${spec.once ? `<p class="mr-policy">${t('Une seule réponse, modifiable dans ce navigateur grâce à un cookie.', 'مشاركة واحدة فقط. يتيح لك ملف ارتباط تعديل إجاباتك من هذا المتصفح.')}</p>` : ''}
         ${spec.email ? `<p class="mr-policy">${t('E-mail requis à la fin, visible uniquement du superviseur principal.', 'البريد الإلكتروني مطلوب في النهاية ويظهر للمشرف الرئيسي فقط.')}</p>` : ''}
         <button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} <span>${next}</span></button>
         <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire. Évitez les coordonnées dans les textes libres.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي. تجنّب كتابة بيانات الاتصال في الإجابات النصية.')}</p>`
@@ -307,8 +307,8 @@
           }
           return warn(
             t(
-              'Une réponse est déjà enregistrée.',
-              'سبق تسجيل رد لهذا الاستبيان.',
+              'Une réponse est déjà enregistrée pour cette adresse. Utilisez votre navigateur initial pour la modifier.',
+              'سبق تسجيل رد بهذا البريد. استخدم المتصفح الأصلي لتعديل إجاباتك.',
             ),
           );
         }
@@ -330,7 +330,7 @@
           );
         if (!r.ok || !(await r.json()).ok) throw Error();
         done = true;
-        if (typeof spec.previous === 'boolean') spec.previous = spec.once;
+        spec.previous = spec.once;
         email = '';
         a.length = 0;
         render();

@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
         undefined,
         device,
       );
-      if (!post && value.once && !value.email && !device)
+      if (!post && value.once && !device)
         res.setHeader(
           'Set-Cookie',
           'mr_field=' +

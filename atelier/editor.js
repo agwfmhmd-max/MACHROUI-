@@ -47,7 +47,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
      ? `<details class="mr-settings"><summary>${t('Accès et adresse e-mail', 'عدد المشاركات والبريد الإلكتروني')}</summary>
 <label><input type="checkbox" style="width:auto" data-once ${f.settings?.once ? 'checked' : ''}> ${t('Une seule réponse', 'السماح برد واحد فقط')}</label>
 <label><input type="checkbox" style="width:auto" data-mail ${f.settings?.email ? 'checked' : ''}> ${t('Exiger une adresse e-mail', 'طلب البريد الإلكتروني عند الإرسال')}</label>
-<p>${t('Par adresse déclarée si elle est demandée, sinon par navigateur. Sans limite si la première case est décochée. Le changement vaut pour les prochains envois.', 'عند اختيار رد واحد يُطبق الحد على البريد المدخل إن كان مطلوبًا، وإلا على المتصفح. ألغِ الخيار الأول لتعدد الردود. يسري التعديل على الإرسالات التالية.')}</p>
+<p>${t('Une seule participation par navigateur et, si demandé, par adresse e-mail. Le même navigateur peut modifier sa réponse. Les réponses anonymes antérieures restent distinctes.', 'يُطبّق الحد على المتصفح وعلى البريد أيضًا عند طلبه. يمكن تعديل الرد من المتصفح نفسه. تبقى الردود السابقة التي لم ترتبط بمتصفح منفصلة.')}</p>
 ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
      : ''
  }
