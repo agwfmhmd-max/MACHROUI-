@@ -1,0 +1,83 @@
+name: MACHROUI install verification
+on:
+  push:
+    branches: [qa/firefox-android-field]
+permissions: {}
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - name: Start an empty Pixel emulator with the Android SDK
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          test -rw /dev/kvm || sudo setfacl -m u:"$USER":rw /dev/kvm
+          image="system-images;android-33;google_apis_playstore;x86_64"
+          sdkmanager "$image" </dev/null | tail -c 350
+          echo no | avdmanager create avd -n mrphone -k "$image" -d pixel_5
+          ini=$(find "$HOME" -iname mrphone.ini -print -quit)
+          test -n "$ini"
+          export ANDROID_AVD_HOME="$(dirname "$ini")"
+          emulator -list-avds
+          emulator -avd mrphone -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3000 > /tmp/bootlog 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          sleep 4
+          kill -0 $! || { tail -14 /tmp/bootlog; exit 1; }
+          timeout 150 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 2; done' || { tail -12 /tmp/bootlog; exit 1; }
+          adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 1200000
+          curl -fLsS --retry 2 https://archive.mozilla.org/pub/fenix/releases/150.0/android/fenix-150.0-android-x86_64/fenix-150.0.multi.android-x86_64.apk -o firefox.apk
+          adb install firefox.apk
+          adb shell am start -a android.intent.action.VIEW -d https://machroui.vercel.app/ -p org.mozilla.firefox
+          python3 -u <<'PY'
+          import subprocess as sp, time,re,xml.etree.ElementTree as XML
+          def adb(*a):return sp.check_output(['adb','shell',*map(str,a)],timeout=20,text=True)
+          def read():
+            adb('uiautomator','dump','/sdcard/mr.xml')
+            return [(n.get('text') or n.get('content-desc') or '',n.get('bounds'),n.get('resource-id','').split('/')[-1]) for n in XML.fromstring(adb('cat','/sdcard/mr.xml')).iter('node')]
+          def tap(node):
+            a,b,c,d=map(int,re.findall(r'\d+',node[1]))
+            print('#test tap',node[0][:55])
+            adb('input','tap',(a+c)//2,(b+d)//2)
+          def labels(ns):
+            print('#test',[(x[0][:38] or x[2]) for x in ns if x[0] or x[2]][:55])
+          stage=0
+          for i in range(24):
+            time.sleep(2)
+            try: ns=read()
+            except Exception:continue
+            labels(ns)
+            pick=lambda pat:next((x for x in ns if re.fullmatch(pat,x[0],re.I)),None)
+            if any(re.search('agree to|terms of use|terms of service',x[0],re.I) for x in ns):raise RuntimeError('First run agreement')
+            skip=pick("Skip|Skip introduction|Not now|Got it|No thanks|Don’t allow|Don't allow|Close|Dismiss")
+            if stage==0:
+              menu=pick("Menu|More options|Open menu|Browser menu|More")
+              if menu and any('machroui' in x[0].lower() or 'Membre' in x[0] for x in ns):
+                tap(menu);stage=1;continue
+              if skip:tap(skip)
+            elif stage==1:
+              install=pick("Install|Install app|Add to home screen|Add app to home screen")
+              if install:tap(install);stage=2
+              elif pick("Tools|More"):tap(pick("Tools|More"))
+              else:adb('input','swipe',800,1700,800,700,400)
+            elif stage==2:
+              ok=pick("Add automatically|Add to home screen|Install|Add")
+              if ok:tap(ok);continue
+              adb('input','keyevent',3);stage=3
+            elif stage==3:
+              icon=pick(".*MACHROUI.*")
+              if icon:tap(icon);stage=4;time.sleep(6)
+              else:adb('input','swipe',900,1150,160,1150,420)
+            elif stage==4:
+              if any('Membre' in x[0] or 'Mot de passe' in x[0] or 'Connexion' in x[0] for x in ns):
+                current=adb('dumpsys','activity','activities')
+                print('#test top',[line for line in current.splitlines() if 'topResumedActivity' in line][:1])
+                assert any('WebApp' in line or 'WebApk' in line for line in current.splitlines() if 'ResumedActivity' in line)
+                print('#test Verified Firefox Web App on Pixel emulator')
+                break
+          else: raise RuntimeError("Could not confirm standalone launch")
+          PY
