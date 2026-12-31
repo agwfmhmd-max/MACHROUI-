@@ -66,3 +66,20 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+
+async function verifyDesignProposal() {
+  const assistant = require('./survey-design');
+  const art = require('../atelier/survey-art');
+  const proposal = await assistant.generate({
+    description: 'صمم منارة بيضاء فوق أمواج فيروزية تحت قمر ذهبي على خلفية كحلية. شريط تقدم متقطّع.',
+    lang:'ar', captions:true
+  });
+  assert(art.valid(proposal.design));
+  assert(proposal.design.layers.length >= 2 && art.drawing(proposal.design.layers).includes('<path'));
+  assert(proposal.design.ar.welcome && proposal.design.fr.welcome);
+  console.log('MACHROUI validated live AI drawing with bilingual captions');
+}
+verifyDesignProposal().catch(e => {
+  console.error('Design check:', /^(gateway-\d+|configuration|format)$/.test(e.message) ? e.message : 'validation');
+  process.exitCode=1;
+});

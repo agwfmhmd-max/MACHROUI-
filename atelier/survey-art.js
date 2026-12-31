@@ -46,10 +46,108 @@
   const sets = { motif: motifs, palette: palettes, track: tracks };
   const defaults = { motif: 'plane', palette: 'jade', track: 'line', motion: true, percent: true };
   const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+  // The model may describe shapes, never HTML or SVG elements. Limit geometry
+  // both here and at the write boundary. One layer is a fill or a stroked path.
+  const patterns = {
+    halo: ['Cercles', 'دوائر'],
+    grid: ['Points', 'نقاط'],
+    clean: ['Épuré', 'بسيط'],
+    rays: ['Rayons', 'أشعة'],
+  };
+  const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  function pathOK(d) {
+    if (
+      typeof d !== 'string' ||
+      d.length > 650 ||
+      !/^M/i.test(d) ||
+      !/^[MmLlHhVvCcSsQqTtAaZz0-9+.,\s-]+$/.test(d)
+    )
+      return false;
+    const arity = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+    const chunks = d.match(/[a-z][^a-z]*/gi);
+    if (!chunks || chunks.length > 64) return false;
+    let drawn = false;
+    for (const chunk of chunks) {
+      const command = chunk[0].toUpperCase(),
+        size = arity[command];
+      const rest = chunk.slice(1).trim();
+      if (!size) {
+        if (rest) return false;
+        continue;
+      }
+      const tokens = rest.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)|[^\s,]/g);
+      if (!tokens || tokens.length % size || tokens.some((v) => !(Math.abs(Number(v)) <= 512))) return false;
+      if (command === 'A' && tokens.some((v, i) => [3, 4].includes(i % 7) && !['1', '0'].includes(v)))
+        return false;
+      if (command !== 'M' || tokens.length > 2) drawn = true;
+    }
+    return drawn;
+  }
+  function layersOK(v) {
+    return (
+      Array.isArray(v) &&
+      v.length > 0 &&
+      v.length <= 16 &&
+      v.every(
+        (el) =>
+          object(el) &&
+          Object.keys(el).length === 3 &&
+          hex(el.color) &&
+          Number.isInteger(el.width) &&
+          el.width >= 0 &&
+          el.width <= 6 &&
+          pathOK(el.d),
+      ) &&
+      v.reduce((n, el) => n + el.d.length, 0) <= 5200
+    );
+  }
+  function drawing(layers) {
+    if (!layersOK(layers)) return '';
+    return `<svg class="mr-plane mr-drawing" viewBox="0 0 228 80" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><g class="paper-wing">${layers.map(({ d, color, width }) => `<path d="${d}" ${width ? `stroke="${color}" stroke-width="${width}"` : `fill="${color}"`}/>`).join('')}</g></svg>`;
+  }
+  const visualKeys = ['motif', 'palette', 'motion', 'percent', 'track', 'pattern', 'tones', 'layers'];
+  function visual(x) {
+    const result = {};
+    for (const k of visualKeys) if (Object.hasOwn(x, k)) result[k] = x[k];
+    return result;
+  }
+  function colors(x) {
+    const [a, b] = palettes[x.palette];
+    return x.tones || [a, b, '#ffdb89'];
+  }
+  function background(x, lang) {
+    if (!x.tones) return backdrop(x.palette, lang);
+    const [a, b, accent] = x.tones;
+    const luminance = (color) =>
+      color
+        .slice(1)
+        .match(/../g)
+        .reduce((sum, c, i) => {
+          const v = parseInt(c, 16) / 255;
+          return (
+            sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+          );
+        }, 0);
+    // Keep the label legible over mixed light/dark gradients, including long text.
+    const light = luminance(a) > 0.23,
+      ink = light ? '#081926' : '#ffffff';
+    const veil = light
+      ? luminance(b) < 0.23
+        ? '#ffffff90'
+        : '#ffffff14'
+      : Math.max(luminance(a), luminance(b)) > 0.16
+        ? '#00132285'
+        : '#00132216';
+
+    return `background:linear-gradient(${veil},${veil}),linear-gradient(${lang === 'ar' ? '-' : ''}112deg,${a},${b});color:${ink};--mr-accent:${accent};--mr-rate:${ink};--mr-rail:${light ? '#00223938' : '#ffffff38'}`;
+  }
   function valid(x) {
     return (
       object(x) &&
       Object.entries(x).every(([k, v]) => {
+        if (k === 'pattern') return typeof v === 'string' && Object.hasOwn(patterns, v);
+        if (k === 'tones') return Array.isArray(v) && v.length === 3 && v.every(hex);
+        if (k === 'layers') return layersOK(v);
         if (k === 'fr' || k === 'ar')
           return (
             object(v) &&
@@ -70,6 +168,9 @@
     const result = { ...defaults, ar: {}, fr: {} };
     if (!valid(value)) return result;
     for (const k of Object.keys(defaults)) result[k] = value[k] ?? defaults[k];
+    if (value.tones) result.tones = [...value.tones];
+    if (value.layers) result.layers = value.layers.map(({ d, color, width }) => ({ d, color, width }));
+    if (value.pattern) result.pattern = value.pattern;
     for (const l of ['fr', 'ar'])
       for (const k of Object.keys(limits)) {
         const text = value[l]?.[k]?.trim();
@@ -230,7 +331,22 @@
     if (key === 'plane' || !Object.hasOwn(scenes, key)) return plane;
     return `<svg class="mr-plane" viewBox="0 0 228 80" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><g fill="#fff1b2"><path d="M21 9q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8M214 39l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/><circle cx="69" cy="7" r="2"/></g><g class="paper-wing">${scenes[key]}</g></svg>`;
   }
-  const api = { motifs, palettes, tracks, limits, normalize, valid, copy, backdrop, icon };
+  const api = {
+    motifs,
+    palettes,
+    tracks,
+    limits,
+    normalize,
+    valid,
+    copy,
+    backdrop,
+    icon,
+    background,
+    visual,
+    colors,
+    patterns,
+    drawing,
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else window.MrSurveyArt = api;
 })();
