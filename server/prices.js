@@ -174,6 +174,38 @@ const inputs = {
     [infinity],
   ],
 };
+// Prices are evidence only. No automatic writes to investment, operating cost or VAN.
+const benchmarkFX = [
+ 'BCM · cours de clôture au 31/12/2025 · EUR 46,81 et USD 39,87 MRU',
+ 'https://bo.bcm.mr/sites/default/files/2026-08/Rapport%20d%27audit%20BCM%202025.pdf#page=17'
+];
+const quotes = {
+ plastic: [
+ 'Broyeur assemblé Precious Plastic Basic 3.6, 4 772 EUR TTC, soit 223 377 MRU au cours BCM du 31/12/2025. Ajouter le fret et les charges locales sur devis. Ce prix couvre le broyeur seul. Mesurer les kilos valorisés et la collecte par tournée.',
+ 'سعر آلة الفرم المجمّعة Precious Plastic Basic 3.6 يبلغ 4,772 يورو شاملًا الضريبة المعلنة، ما يعادل 223,377 أوقية بسعر البنك المركزي في 31/12/2025. يلزم عرض مستقل للنقل والرسوم وبقية خط التدوير. سجّل وزن المواد القابلة للبيع وكلفة كل جولة جمع.',
+ ['Precious Plastic · Basic 3.6 TTC','https://bazar.preciousplastic.com/machines/shredder/shredder-fully-built/official-shredder-basic-3-3/'], benchmarkFX],
+ parking: [
+ 'BendPak PL6000DC à deux colonnes, 9 995 USD, soit 398 501 MRU au cours BCM du 31/12/2025. Un emplacement supplémentaire par appareil. Une tour automatisée, sa dalle, la pose, le transport et la maintenance exigent un devis spécifique.',
+ 'رافعة المواقف الثنائية BendPak PL6000DC معروضة بـ9,995 دولارًا، أي 398,501 أوقية بسعر البنك المركزي في 31/12/2025، وتضيف موضعًا واحدًا. يقتضي تسعير البرج الآلي والأساسات والنقل والتركيب والصيانة عرضًا خاصًا.',
+ ['BendPak · PL6000DC','https://www.bendpak.com/products/pl6000dc-two-post-parking-lift-6000-lbs-capacity-5176260-bendpak'], benchmarkFX],
+ kitchen: [
+ 'Beit-Tech Mauritanie affiche le congélateur vertical BEKO RFNE350E23W 350 L à 25 515 MRU en promotion, prix de référence 28 350 MRU. Vérifier stock et garantie en usage professionnel. L’équipement se chiffre à part du coût horaire de fonctionnement.',
+ 'يعرض متجر Beit-Tech الموريتاني مجمّد BEKO RFNE350E23W سعة 350 لترًا بسعر مخفّض 25,515 أوقية مقابل 28,350 قبل التخفيض. تحقّق من المخزون والضمان للاستخدام المهني. افصل ثمن الجهاز عن تكلفة تشغيل المطبخ بالساعة.',
+ ['Beit-Tech · BEKO 350 L','https://staf.mr/shop/beko-rfne350e23w-congelateur-vertical-beko-350l-rfne350e23w-90501']],
+ carbon: [
+ 'PACS affiche 230 USD pour une mesure de capacité à l’iode ou au butane, soit 9 170 MRU au cours BCM du 31/12/2025. Exemple pour un essai par lot de 500 kg conformes, 18,34 MRU/kg avant expédition. Confirmer fréquence, méthode et prix local.',
+ 'يسعّر مختبر PACS اختبار سعة الامتزاز باليود أو البوتان بـ230 دولارًا، أي 9,170 أوقية بسعر البنك المركزي في 31/12/2025. إذا اختُبرت دفعة مطابقة وزنها 500 كغ مرة واحدة، فحصة الاختبار 18.34 أوقية للكغ قبل شحن العينة. يلزم تأكيد التكرار والمواصفات والسعر محليًا.',
+ ['PACS · essai de capacité','https://www.pacslabs.com/laboratory-services-and-consulting/'], benchmarkFX],
+ carts: [
+ 'Annonce MARSA du 29/06/2025, panneau bifacial à 5 676 MRU. Deux puissances évoquées, 375 et 500 W. Confirmer modèle, dimensions, poids et compatibilité électrique avant achat. Sur 900 jours loués, le panneau seul représenterait 6,31 MRU/jour.',
+ 'إعلان موريتاني على MARSA بتاريخ 29/06/2025 يعرض لوحًا ثنائي الوجه بـ5,676 أوقية ويذكر قدرتين 375 و500 واط. تأكّد من الطراز والأبعاد والوزن والتوافق الكهربائي. توزيع ثمن اللوح وحده على 900 يوم إيجار يعطي 6.31 أوقية لليوم.',
+ ['MARSA · annonce 967 · 29/06/2025','https://www.marsa-mr.com/detail/967/']]
+};
+for (const [code, [fr, ar, ...refs]] of Object.entries(quotes)) {
+  inputs[code][0] = fr + ' ' + inputs[code][0];
+  inputs[code][1] = ar + ' ' + inputs[code][1];
+  inputs[code][2].push(...refs);
+}
 module.exports = (code) => {
   const [fr, ar, refs, comparison] = table[code];
   const input = inputs[code];
