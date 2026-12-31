@@ -993,7 +993,8 @@
           ];
     const v = Object.fromEntries(inputs.map(([k, , def]) => [k, p.simulation?.[k] ?? def]));
     const stage = p.simulation?.stage || 0;
-    let ledger,
+    let billable = a.units,
+      ledger,
       outcome,
       blocked = false;
     if (tka) {
@@ -1029,6 +1030,7 @@
     } else {
       const planned = Math.min(v.quantity, v.capacity),
         served = Math.round(planned * (1 - v.loss / 100));
+      billable = served;
       const billed = served * a.price * (1 - b.loss / 100);
       const incurred = ['production', 'delivery'].includes(model) ? planned : served;
       const costs = incurred * (a.cost + b.distribution) + r.fixed;
@@ -1068,6 +1070,7 @@
     const maxStage = blocked ? 2 : steps.length;
     return {
       model,
+      billable,
       heading,
       inputs,
       values: v,

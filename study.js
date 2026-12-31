@@ -231,7 +231,6 @@
     $('barPrincipal').style.width = w(base) + '%'; $('barInterest').style.width = w(other) + '%'; $('barInsurance').style.width = Math.max(0, 100 - w(base) - w(other)) + '%';
     $('lblCapVal').innerText = mru(base); $('lblIntVal').innerText = mru(other); $('lblInsVal').innerText = mru(ins);
     window.__lastInstallment = pr.installment; window.__lastPeriods = pr.periods; window.__freq = p.freq;
-    refreshPayButtons();
     if (typeof window.syncPaymentPlan === 'function') window.syncPaymentPlan();
 
     const root = $('pricingStudyRoot'); if (!root) return;
@@ -260,15 +259,6 @@
     h += '</div></div>';
     root.innerHTML = h;
     if (window.Extras) window.Extras.render();
-  }
-
-  function refreshPayButtons() {
-    const b = document.querySelectorAll('#module-iot button[onclick^="simulatePaymentWithAmount"]');
-    const inst = window.__lastInstallment; if (!b.length || !inst || !isFinite(inst)) return;
-    const per = { daily: lang() === 'ar' ? 'يوم' : 'jour', weekly: lang() === 'ar' ? 'أسبوع' : 'sem.', monthly: lang() === 'ar' ? 'شهر' : 'mois' }[window.__freq] || '';
-    const a1 = Math.round(inst), a2 = Math.round(inst * (window.__freq === 'daily' ? 30 : window.__freq === 'weekly' ? 4 : 1));
-    b[0].setAttribute('onclick', 'simulatePaymentWithAmount(' + a1 + ')'); b[0].textContent = nf(a1) + ' MRU (1 ' + per + ')';
-    b[1].setAttribute('onclick', 'simulatePaymentWithAmount(' + a2 + ')'); b[1].textContent = nf(a2) + ' MRU (' + (lang() === 'ar' ? 'شهر' : '1 mois') + ')';
   }
 
   /* ---------- Module 4 : modèle financier ---------- */

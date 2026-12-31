@@ -68,6 +68,7 @@ async function build() {
     'atelier/assistant',
     'atelier/output',
     'atelier/cloud',
+    'atelier/payment',
     'atelier/ui',
   ]);
   const bundle = (name, entry) =>

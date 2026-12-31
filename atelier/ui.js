@@ -216,6 +216,7 @@
     const entering = value && !solarAccess;
     solarAccess = value;
     solarProject = id;
+    window.switchSolarWallet?.();
     if (entering) window.HypDB?.load();
     window.loadSurveyResults?.();
   }
@@ -1054,6 +1055,7 @@
     }
   }
   function login(user) {
+    wallets.clear();
     audit = { running: false, rows: [] };
     delete document.documentElement.dataset.studioView;
     cloud?.close();
@@ -1267,6 +1269,16 @@
           : t('Tester une capacité limitée / complète', 'اختبار طاقة محدودة أو كاملة');
     return `<section id="modelStage" class="model-stage"><canvas width="960" height="540" role="img" aria-label="${esc(sim.heading)}"></canvas><div class="model-tools"><strong>${t('Simulation 3D', 'محاكاة ثلاثية الأبعاد')} · ${esc(sim.heading)}</strong><output aria-live="polite"></output><strong data-live></strong><label>${t('Angle de vue', 'زاوية العرض')}<input type="range" dir="ltr" min="-35" max="35" value="24"></label><button type="button" data-challenge>${challenge}</button><button class="primary" type="button" data-step></button></div></section>`;
   }
+  // Simulated payments never enter the shared study or a saved session.
+  const wallets = new Map();
+  function projectWallet(p, sim) {
+    const root = $('projectWallet');
+    if (!root) return;
+    const id = db.sync[db.active].id;
+    if (!wallets.has(id)) wallets.set(id, {});
+    const plan = window.MachrouiPayment.projectPlan(p, sim, ar());
+    window.MachrouiPayment.mountProject(root, wallets.get(id), plan, ar());
+  }
   function simulatorView(p) {
     const sim = M.simulator(p, locale());
     const variant = {
@@ -1336,7 +1348,7 @@
       esc(sim.steps[sim.stage] || sim.steps[0]) +
       '</button>' +
       btn('resetSim', t('Recommencer', 'بدء محاكاة جديدة'), 'rotate-left') +
-      '</div></form><div class="box"><h3>' +
+      '</div></form><div><div id="projectWallet" class="box"></div><div class="box"><h3>' +
       t('Évaluation et tarification', 'التقييم والتسعير') +
       '</h3>' +
       sim.summary.map((line) => '<h4>' + esc(line) + '</h4>').join('') +
@@ -1349,7 +1361,7 @@
       ) +
       '</p>' +
       btn('tab:plan', t('Hypothèses financières', 'الفرضيات المالية'), 'calculator') +
-      '</div></div>' +
+      '</div></div></div>' +
       workflowEditor(p)
     );
   }
@@ -2132,8 +2144,11 @@
     if (tab === 'output') mountDocuments(p);
     status(state);
     if (tab === 'film') window.MachrouiScene.story($('film'), p, ar());
-    if (tab === 'simulator')
-      window.MachrouiScene?.mount($('modelStage'), p, M.simulator(p, locale()), locale() === 'ar');
+    if (tab === 'simulator') {
+      const sim = M.simulator(p, locale());
+      projectWallet(p, sim);
+      window.MachrouiScene?.mount($('modelStage'), p, sim, ar());
+    }
     if (pendingSurvey()) {
       info(
         activeForm().error
@@ -2325,7 +2340,10 @@
     }
     if (k === 'useMarket' && tab === 'hypotheses') return applySet(p, +v, false);
     if (k === 'useFinance' && tab === 'plan') return applySet(p, +v, true);
-    if (k === 'resetSim') return commit({ ...p, simulation: { stage: 0 } });
+    if (k === 'resetSim') {
+      wallets.delete(db.sync[db.active].id);
+      return commit({ ...p, simulation: { stage: 0 } });
+    }
     if (k === 'variant') {
       const form = $('plan');
       if (!form.reportValidity()) return;
@@ -2438,9 +2456,11 @@
       const changed = sim.inputs.some(([k]) => Number(form.elements[k].value) !== sim.values[k]);
       if (form.checkValidity()) {
         const values = Object.fromEntries(sim.inputs.map(([k]) => [k, Number(form.elements[k].value)]));
-        $('modelStage')?.renderScene?.(
-          changed ? M.simulator({ ...study(), simulation: { ...values, stage: 0 } }, locale()) : sim,
-        );
+        const preview = changed ? M.simulator({ ...study(), simulation: { ...values, stage: 0 } }, locale()) : sim;
+        $('modelStage')?.renderScene?.(preview);
+        projectWallet(study(), preview);
+      } else {
+        $('projectWallet').textContent = t('Vérifiez les valeurs du prototype.', 'تحقق من قيم المحاكاة.');
       }
       const next = form.querySelector('[type=submit]');
       if (next) {

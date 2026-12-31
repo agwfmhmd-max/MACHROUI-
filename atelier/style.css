@@ -1140,3 +1140,107 @@ html.light #atelier .project-title h2 {color:#945508}
 #atelier .indicator-row span{font-weight:750;text-align:center;border-radius:11px;background:#29bc9a20;color:var(--green);padding:9px 3px}
 #atelier .indicator-row label,#atelier .shared-sets label{min-width:0}
 @media(max-width:590px){#atelier .indicator-row{grid-template-columns:38px minmax(0,1fr)}#atelier .indicator-row label:last-child{grid-column:2}#atelier .shared-sets{padding:12px}}
+
+/* Shared payment previews for the Solar terminal and project prototypes. */
+#solarQuote {
+  --green: #5eead4;
+  --line: #334155;
+  --txt: #f1f5f9;
+  --tint: #10342f;
+  --muted: #bdcddd;
+  --input: #0f172a;
+}
+html.light #solarQuote {
+  --green: #006c5a;
+  --line: #cbd5e1;
+  --txt: #102b3b;
+  --tint: #ddf4eb;
+  --muted: #425c6e;
+  --input: white;
+}
+#projectWallet, #solarQuote { container-type: inline-size; overflow-wrap: anywhere; }
+#projectWallet > .mr-pair, #projectWallet .mr-quote, #projectWallet .mr-summary { margin-bottom: 16px; }
+.mr-pair {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+:is(#solarQuote,#projectWallet) .mr-pair label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+:is(#solarQuote,#projectWallet) .mr-pair :is(input,select) {
+  border-radius: 11px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--txt);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  margin: 6px 0 0;
+}
+:is(#solarQuote,#projectWallet) input:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+:is(#solarQuote,#projectWallet) input[aria-invalid=true] { border-color: #d59521; }
+.mr-presets { display: flex; flex-wrap: wrap; gap: 7px; }
+.mr-presets:not(:empty) { margin-bottom: 12px; }
+:is(#solarQuote,#projectWallet) .mr-presets button {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: var(--input);
+  color: var(--txt);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+:is(#solarQuote,#projectWallet) .mr-presets button:is([aria-pressed=true],:hover,:focus-visible) {
+  background: var(--tint);
+  border-color: var(--green);
+  color: var(--green);
+}
+.mr-preview {
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--tint);
+  font-variant-numeric: tabular-nums;
+}
+.mr-preview.mr-warning { color: #fcd34d; background: #372910; }
+html.light .mr-preview.mr-warning { color: #864509; background: #fff1cf; }
+.mr-summary { padding: 14px; border-radius: 12px; background: var(--input); font-size: 13px; }
+.mr-summary > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.mr-summary [data-receipt] { margin-top: 10px; color: var(--green); }
+#projectWallet > button { width: 100%; min-height: 44px; }
+#projectWallet [data-clear] { margin-top: 8px; }
+#payBtn:disabled, #projectWallet button:disabled, #solarQuote :disabled { opacity: .55; cursor: not-allowed; }
+@container (max-width: 236px) {
+  .mr-pair { grid-template-columns: 100%; }
+}
+#payBtn { padding-inline: 14px; text-wrap: balance; }
+.mr-count { display: flex; flex-direction: column; justify-content: space-between; }
+#solarQuote .mr-count > div {
+  display: grid;
+  grid-template-columns: minmax(32px,1fr) minmax(48px,1.5fr) minmax(32px,1fr);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--input);
+  margin-top: 6px;
+}
+#solarQuote .mr-count button { color: var(--green); font-size: 20px; min-height: 42px; }
+#solarQuote .mr-count input { min-height: 42px; padding-inline: 0; margin: 0; text-align: center; border: 0; }
+#solarQuote .mr-count:focus-within > div { border-color: var(--green); }
+#solarQuote .mr-count input[aria-invalid=true] { outline: 1px solid #d59521; }

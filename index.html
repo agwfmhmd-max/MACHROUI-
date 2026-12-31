@@ -575,17 +575,11 @@
                         <input type="text" id="phoneInput" value="20479962" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono">
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1" data-key="lblAmountToPay">Montant à recharger (MRU) :</label>
-                        <div class="flex gap-2">
-                            <button onclick="simulatePaymentWithAmount(180)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-mono text-slate-200">180 MRU (1 Sem.)</button>
-                            <button onclick="simulatePaymentWithAmount(720)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-mono text-slate-200">720 MRU (1 Mois)</button>
-                        </div>
-                    </div>
+                    <div id="solarQuote"></div>
 
-                    <div id="paymentPlanInfo" class="p-3 rounded-xl border border-slate-800 bg-slate-900 text-[11px] text-slate-300 space-y-1.5"></div>
+                    <div id="paymentPlanInfo" role="status" class="p-3 rounded-xl border border-slate-800 bg-slate-900 text-[11px] text-slate-300 space-y-1.5"></div>
 
-                    <button id="payBtn" onclick="simulatePayment()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2">
+                    <button type="button" id="payBtn" disabled onclick="simulatePayment()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-bolt"></i>
                         <span id="payBtnText" data-key="btnPayAction">Payer & Réactiver l'Équipement (Simulation)</span>
                     </button>
@@ -853,7 +847,6 @@
                 mobilePayTitle: "Paiement Direct par Portefeuille Mobile Mauritanien",
                 lblSelectWallet: "Choisir le portefeuille mobile mauritanien :",
                 lblPhone: "Numéro de téléphone du client :",
-                lblAmountToPay: "Montant à recharger (MRU) :",
                 btnPayAction: "Payer & Réactiver l'Équipement (Simulation)",
                 mod4Tag: "Module 4",
                 mod4Title: "Tableau de Bord de Faisabilité Financière Dynamique",
@@ -963,8 +956,7 @@
                 mobilePayTitle: "الدفع المباشر عبر المحافظ الرقمية الموريتانية",
                 lblSelectWallet: "اختر المحفظة الرقمية الموريتانية:",
                 lblPhone: "رقم هاتف الزبون:",
-                lblAmountToPay: "المبلغ المراد شحنه (أوقية):",
-                btnPayAction: "ادفع وفعل الجهاز فوراً عن بُعد",
+                btnPayAction: "ادفع وفعّل الجهاز عن بُعد (محاكاة)",
                 mod4Tag: "الوحدة 4",
                 mod4Title: "لوحة قياس الجدوى المالية الديناميكية",
                 mod4Desc: "قم بتعديل الفرضيات الأساسية لحساب المؤشرات المالية تلقائياً (VAN, TRI, نقطة التعادل، وفترة الاسترداد)",
@@ -1275,6 +1267,7 @@
             
             providers.forEach(p => {
                 const btn = document.getElementById('btn' + p.charAt(0).toUpperCase() + p.slice(1));
+                btn.setAttribute('aria-pressed', String(p === provider));
                 if (p === provider) {
                     btn.className = "p-2.5 border rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-blue-600/20 border-blue-500 text-blue-300";
                 } else {
@@ -1283,15 +1276,25 @@
             });
         }
 
-        function simulatePayment() {
-            simulatePaymentWithAmount(Math.round(window.__lastInstallment || 0));
-        }
-
         /* ---- Plan de paiement du Module 3 ----
          * Le nombre d'échéances à payer est fixé par la durée de financement choisie au Module 2
          * (durée × périodes par an ÷ 12). Le client ne peut jamais payer plus d'échéances que le contrat n'en prévoit.
          * Quand toutes les échéances sont payées, l'équipement reste déverrouillé définitivement. */
-        const paymentPlan = { sig: null, paid: 0, total: 0 };
+        const paymentPlan = { sig: null, paid: 0, total: 0, pending: null, draft: null };
+        let readSolarQuote;
+        function resetSolarPayment() {
+            clearTimeout(paymentPlan.pending);
+            Object.assign(paymentPlan, { sig: null, paid: 0, total: 0, pending: null, draft: null, last: null });
+            remainingDays = 0;
+            readSolarQuote = null;
+        }
+        function switchSolarWallet() {
+            resetSolarPayment();
+            selectProvider('bankily');
+            const phone = document.getElementById('phoneInput');
+            phone.value = phone.defaultValue;
+            syncPaymentPlan();
+        }
         const planText = {
             fr: {
                 paid: 'Échéances payées', left: 'Reste à payer', contract: 'Durée du contrat', days: 'jours d’énergie',
@@ -1299,8 +1302,7 @@
                 settledMsg: 'Financement soldé : toutes les échéances sont payées, l’équipement reste déverrouillé définitivement.',
                 settledStatus: 'ÉQUIPEMENT SOLDÉ — DÉVERROUILLÉ DÉFINITIVEMENT', settledBtn: 'Financement soldé — aucun paiement requis', unlimited: 'illimité',
                 otpDone: 'OTP : non requis (équipement soldé)',
-                ok: (n, amt) => 'Paiement accepté : ' + n + ' échéance(s) réglée(s), ' + amt.toLocaleString('fr-FR') + ' MRU débités.',
-                capped: (n, amt, asked) => 'Seules ' + n + ' échéance(s) restaient : ' + amt.toLocaleString('fr-FR') + ' MRU débités (au lieu de ' + asked.toLocaleString('fr-FR') + ' MRU). Le contrat est soldé.',
+                ok: (n, amt) => 'Dernier paiement simulé · ' + n + (n === 1 ? ' échéance' : ' échéances') + ' · ' + amt.toLocaleString('fr-FR') + ' MRU.',
                 months: 'mois'
             },
             ar: {
@@ -1309,8 +1311,7 @@
                 settledMsg: 'تم سداد التمويل بالكامل: جميع الأقساط مدفوعة ويبقى الجهاز مفتوحاً بشكل نهائي.',
                 settledStatus: 'تم سداد التمويل — النظام مفتوح نهائياً', settledBtn: 'تم سداد التمويل — لا يلزم أي دفع', unlimited: 'غير محدود',
                 otpDone: 'OTP : غير مطلوب (تم السداد)',
-                ok: (n, amt) => 'تم قبول الدفع: سُدد ' + n + ' قسط، وخُصم ' + amt.toLocaleString('fr-FR') + ' أوقية.',
-                capped: (n, amt, asked) => 'كان المتبقي ' + n + ' قسط فقط: خُصم ' + amt.toLocaleString('fr-FR') + ' أوقية (بدل ' + asked.toLocaleString('fr-FR') + '). أصبح العقد مسدداً.',
+                ok: (n, amt) => 'آخر دفعة تجريبية · ' + amt.toLocaleString('fr-FR') + ' أوقية · عدد الأقساط ' + n + '.',
                 months: 'شهراً'
             }
         };
@@ -1321,36 +1322,42 @@
             const ten = (document.getElementById('tenureInput') || {}).value;
             const fq = (document.getElementById('freqInput') || {}).value;
             const ins = !!(document.getElementById('insuranceToggle') || {}).checked;
-            return [kit, ten, fq, ins].join('|');
+            return [kit, ten, fq, ins, Math.round(window.__lastInstallment), window.__lastPeriods].join('|');
         }
 
         // Appelée à chaque recalcul de la tarification (Module 2) : un nouveau contrat (kit, durée, fréquence, assurance) repart de zéro.
         function syncPaymentPlan() {
             const total = parseInt(window.__lastPeriods, 10) || 0;
             const sig = planSignature();
-            if (paymentPlan.sig !== null && sig !== paymentPlan.sig) { paymentPlan.paid = 0; remainingDays = 0; }
+            if (sig !== paymentPlan.sig) resetSolarPayment();
             paymentPlan.sig = sig;
             paymentPlan.total = total;
             paymentPlan.paid = Math.min(paymentPlan.paid, total);
             renderPaymentPlan();
         }
 
-        function renderPaymentPlan(msg) {
+        function solarTerms() {
+            return window.MachrouiPayment.solar(window.__freq, window.__lastInstallment, paymentPlan.total, currentLang === 'ar');
+        }
+
+        function renderPaymentPlan() {
             const T = planText[currentLang] || planText.fr;
             const total = paymentPlan.total, paid = paymentPlan.paid;
             const inst = Math.round(window.__lastInstallment || 0);
             const settled = total > 0 && paid >= total;
             const pct = total ? Math.round((paid / total) * 100) : 0;
             const fmt = (x) => Number(x).toLocaleString('fr-FR');
+            const last = paymentPlan.last;
+            const msg = last ? T.ok(last.count, last.amount / 100) : T.nothing;
             const box = document.getElementById('paymentPlanInfo');
             if (box) {
                 const tenure = parseInt((document.getElementById('tenureInput') || {}).value, 10) || 0;
                 box.innerHTML =
                     '<div class="flex justify-between"><span>' + T.contract + '</span><strong class="font-mono text-slate-100">' + tenure + ' ' + T.months + ' — ' + fmt(total) + ' ' + (currentLang === 'ar' ? 'قسط' : 'échéances') + '</strong></div>' +
-                    '<div class="flex justify-between"><span>' + T.paid + '</span><strong class="font-mono ' + (settled ? 'text-emerald-400' : 'text-amber-400') + '">' + fmt(paid) + ' / ' + fmt(total) + ' (' + pct + ' %)</strong></div>' +
+                    '<div class="flex justify-between"><span>' + T.paid + '</span><strong dir="ltr" class="font-mono ' + (settled ? 'text-emerald-400' : 'text-amber-400') + '">' + fmt(paid) + ' / ' + fmt(total) + ' (' + pct + ' %)</strong></div>' +
                     '<div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-2 ' + (settled ? 'bg-emerald-500' : 'bg-amber-500') + '" style="width:' + pct + '%"></div></div>' +
-                    '<div class="flex justify-between"><span>' + T.left + '</span><strong class="font-mono text-slate-100">' + fmt(Math.max(0, total - paid) * inst) + ' MRU</strong></div>' +
-                    '<div class="' + (settled ? 'text-emerald-400' : 'text-slate-400') + '">' + (msg || (settled ? T.settledMsg : (paid ? '' : T.nothing))) + '</div>';
+                    '<div class="flex justify-between"><span>' + T.left + '</span><strong dir="ltr" class="font-mono text-slate-100">' + fmt(Math.max(0, total - paid) * inst) + ' MRU</strong></div>' +
+                    '<div class="' + (settled ? 'text-emerald-400' : 'text-slate-400') + '">' + (settled ? msg + ' ' + T.settledMsg : msg) + '</div>';
             }
             // Écran du terminal : verrouillé / actif / soldé
             const header = document.getElementById('deviceStatusHeader'), text = document.getElementById('statusText'), icon = document.getElementById('statusIcon'), days = document.getElementById('daysRemainingVal'), otp = document.getElementById('otpDisplay');
@@ -1376,51 +1383,37 @@
                 days.innerHTML = '0 <span data-key="unitDays">' + i18n[currentLang].unitDays + '</span>';
                 otp.innerText = 'OTP : ---- ----';
             }
-            // Boutons de paiement : désactivés une fois le contrat soldé
             const payBtn = document.getElementById('payBtn');
-            const quick = document.querySelectorAll('#module-iot button[onclick^="simulatePaymentWithAmount"]');
-            quick.forEach((b) => { b.disabled = settled; b.classList.toggle('opacity-40', settled); b.classList.toggle('cursor-not-allowed', settled); });
-            if (payBtn && !payBtn.dataset.busy) {
-                payBtn.disabled = settled;
-                payBtn.classList.toggle('opacity-50', settled);
-                payBtn.classList.toggle('cursor-not-allowed', settled);
-                document.getElementById('payBtnText').innerText = settled ? T.settledBtn : i18n[currentLang].btnPayAction;
-            }
+            const busy = !!paymentPlan.pending;
+            document.querySelectorAll('#module-iot [onclick^="selectProvider"], #phoneInput').forEach(el => el.disabled = busy);
+            document.getElementById('payBtnText').innerText = busy
+                ? (currentLang === 'ar' ? 'جارٍ المعالجة مع ' : 'Traitement avec ') + selectedProvider.toUpperCase() + '…'
+                : settled ? T.settledBtn : i18n[currentLang].btnPayAction;
+            readSolarQuote = window.MachrouiPayment.calculator(
+                document.getElementById('solarQuote'), payBtn, solarTerms(), paymentPlan, currentLang === 'ar'
+            );
         }
 
-        function simulatePaymentWithAmount(amt) {
-            const payBtn = document.getElementById('payBtn');
-            const payBtnText = document.getElementById('payBtnText');
-
-            // Contrat déjà soldé ou non calculé : aucun paiement supplémentaire n'est accepté
-            if (!paymentPlan.total || paymentPlan.paid >= paymentPlan.total) { renderPaymentPlan(); return; }
-
-            payBtn.disabled = true;
-            payBtn.dataset.busy = '1';
-            payBtnText.innerText = (currentLang === 'ar' ? "جاري المعالجة مع " : "Traitement avec ") + selectedProvider.toUpperCase() + "...";
-
-            setTimeout(() => {
-                delete payBtn.dataset.busy;
-                payBtn.disabled = false;
-                payBtnText.innerText = i18n[currentLang].btnPayAction;
-
-                const T = planText[currentLang] || planText.fr;
-                const perInst = periodDays();
-                const instAmt = Math.max(1, Math.round(window.__lastInstallment || amt || 1));
-                const remaining = paymentPlan.total - paymentPlan.paid;
-                const asked = Math.max(1, Math.floor(amt / instAmt + 1e-9));
-                const n = Math.min(asked, remaining);          // jamais plus que les échéances restantes
-                paymentPlan.paid += n;
-                remainingDays += n * perInst;
-
-                const msg = n < asked ? T.capped(n, n * instAmt, asked * instAmt) : T.ok(n, n * instAmt);
-                renderPaymentPlan(msg);
-
+        // Only Payer can start a transfer simulation. Lock the selected quote during processing.
+        function simulatePayment() {
+            if (paymentPlan.pending || paymentPlan.sig !== planSignature()) return;
+            const selection = readSolarQuote?.();
+            if (!selection) return;
+            const sig = paymentPlan.sig;
+            paymentPlan.pending = setTimeout(() => {
+                paymentPlan.pending = null;
+                if (sig !== planSignature() || !window.MachrouiPayment.confirmQuote(paymentPlan, solarTerms(), selection)) {
+                    syncPaymentPlan();
+                    return;
+                }
+                remainingDays += selection.count * periodDays();
+                renderPaymentPlan();
                 if (paymentPlan.paid < paymentPlan.total) {
                     const otp = Math.floor(1000 + Math.random() * 9000) + " " + Math.floor(1000 + Math.random() * 9000);
                     document.getElementById('otpDisplay').innerText = "OTP : " + otp;
                 }
             }, 1000);
+            renderPaymentPlan();
         }
 
         // Logic Module 4 - Financial Model
@@ -1814,6 +1807,7 @@
     <script src="atelier/assistant.js"></script>
     <script src="atelier/output.js"></script>
     <script src="atelier/cloud.js"></script>
+    <script src="atelier/payment.js"></script>
     <script src="atelier/ui.js"></script>
 </body>
 </html>
