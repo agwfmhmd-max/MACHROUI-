@@ -175,7 +175,7 @@
     const tableOpts = (o) => Object.assign({ fontFace: FONT, fontSize: 12, color: T.text, fill: { color: T.card }, border: { type: 'solid', color: T.line, pt: 0.75 }, valign: 'middle', margin: [0.04, 0.08, 0.04, 0.08] }, o);
     const th = (t) => ({ text: t, options: { bold: true, color: T.thText, fill: { color: T.thFill }, align: 'center' } });
     const td = (t, o) => ({ text: String(t), options: Object.assign({}, o) });
-    const noData = (s, x, y, w, h) => card(s, x, y, w, h, 'Données de l’enquête à venir', 'Aucune réponse n’est encore enregistrée sur la plateforme Les Enquêtes. Cette diapositive se complétera automatiquement dès que des réponses seront disponibles (il suffit de régénérer la présentation).', K.orange, { fill: K.cream, line: 'FCD34D', bs: 14 });
+    const noData = (s, x, y, w, h) => card(s, x, y, w, h, 'Données de l’enquête à venir', 'Aucune réponse n’est encore enregistrée sur la plateforme MACHROUI (Échantillon). Cette diapositive se complétera automatiquement dès que des réponses seront disponibles (il suffit de régénérer la présentation).', K.orange, { fill: K.cream, line: 'FCD34D', bs: 14 });
     function chartBar(s, labels, series, pos, o) {
       o = o || {};
       const data = series.map((x) => ({ name: x.name, labels, values: x.values }));
@@ -356,7 +356,7 @@
     /* =========================== 9. MÉTHODOLOGIE DE L'ENQUÊTE =========================== */
     {
       const s = slide('Méthodologie de l’enquête', 2, 'Rappeler que l’enquête fournit la preuve du besoin, et que l’échantillon n’est pas probabiliste : les résultats décrivent les répondants.');
-      card(s, 0.5, 1.7, 6.0, 2.45, 'Plateforme Les Enquêtes', 'Questionnaire bilingue (français / arabe) à questions fermées ; réponses stockées dans une base sécurisée et lues en direct par le prototype.', K.blue, { bs: 14 });
+      card(s, 0.5, 1.7, 6.0, 2.45, 'Plateforme MACHROUI (Échantillon)', 'Questionnaire bilingue (français / arabe) à questions fermées ; réponses stockées dans une base sécurisée et lues en direct par le prototype.', K.blue, { bs: 14 });
       card(s, 6.83, 1.7, 6.0, 2.45, 'Indicateurs calculés', 'Proportions avec intervalle de confiance de Wilson à 95 % · médiane et moyenne par interpolation sur tranches · modes (durée, fréquence).', K.green, { bs: 14 });
       kpi(s, 0.5, 4.5, 3.9, 1.6, has ? num(a.n) : '—', 'répondants à ce jour', K.orangeDark);
       kpi(s, 4.72, 4.5, 3.9, 1.6, has ? String(a.quality) : '—', 'qualité de l’échantillon (30 / 100)', K.blue);

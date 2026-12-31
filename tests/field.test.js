@@ -220,6 +220,47 @@ async function run() {
     assert.equal(active.spec.questions.length, 20);
     assert.deepEqual(active.first, { answers: [answers.slice(1).reverse()] });
     assert.equal(active.settings, undefined);
+    if (p.kind === 'solar') {
+      const read = (admin, more = {}) => field(call, admin, id, { market: '1', ...more }, null, keys);
+      const result = await read(false);
+      assert.deepEqual(await read(true), result);
+      assert.equal(result.id, id);
+      assert.equal(result.participants, active.total);
+      assert.equal(result.questions.length, active.spec.questions.length);
+      assert(!JSON.stringify(result).includes('confidential'));
+      assert(!result.answers && !result.details && !result.settings);
+      for (const [i, q] of result.questions.entries()) {
+        assert.equal(q.id, active.spec.questions[i].uid);
+        assert.equal(q.answered, 1);
+      }
+      const engine = require('../engine');
+      const indicators = engine.computeMarketIndicators(result.questions, result.rows, result.participants);
+      assert.equal(indicators.payg_interest_rate, 1);
+      assert.equal(indicators.preferred_payment_code, 'daily');
+      assert.equal(indicators.preferred_financing_months, 6);
+      assert.equal(indicators.reference_monthly_price, 500);
+      assert.equal(indicators.distributions.wallets.total, 1);
+      assert.deepEqual(indicators.distributions.wallets.items.slice(0, 2).map((o) => o.pct), [100, 100]);
+      const since = result.revision;
+      const paged = async (path, ...args) => {
+        if (!path.startsWith('machroui_returns?')) return call(path, ...args);
+        const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset'));
+        return Array(Math.min(80, state.total - offset)).fill(record);
+      };
+      state.total = 163;
+      const large = await field(paged, true, id, { market: '1', since }, null, keys);
+      assert.equal(large.participants, 163);
+      assert(large.questions.every((q) => q.answered === 163));
+      state.total = 1;
+      assert.deepEqual(await read(false, { since }), { id, revision: since, unchanged: true });
+      state.edits = 1;
+      const edited = await read(true, { since });
+      assert.notEqual(edited.revision, since);
+      assert.equal(edited.participants, 1);
+      await assert.rejects(read(true, { edition: '1' }), { code: 400 });
+      await assert.rejects(read(false, { info: '1' }), { code: 400 });
+      await assert.rejects(field(async () => [], false, id, { market: '1' }, null, keys), { code: 403 });
+    }
     assert.equal(editions[1].questions.length, 21);
     assert.equal(editions[1].questions[1].uid, editions[2].questions.at(-1).uid);
     assert.equal((await field(call, true, id, { edition: 1 }, null, keys)).spec.questions.length, 20);

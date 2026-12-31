@@ -882,7 +882,7 @@
                 mod5Tag: "Module 5",
                 mod5Title: "Étude de marché et validation de la demande",
                 fieldChartsLabel: "Graphiques de l’enquête MACHROUI",
-                mod5Desc: "Indicateurs calculés en direct sur les réponses réellement enregistrées (anonymes). Ils alimentent le prix de référence et le modèle financier.",
+                mod5Desc: "Les indicateurs proviennent de l’Échantillon de ce projet. Ils alimentent le prix de référence et le modèle financier.",
                 btnRefresh: "Actualiser",
                 surveyKpiParticipants: "Participants ayant terminé :",
                 surveyKpiQuestions: "Questions du sondage :",
@@ -890,9 +890,11 @@
                 surveyLoading: "Chargement des résultats depuis la base de données…",
                 surveyNotConfigured: "Connexion à la base de données non configurée. Renseignez SUPABASE_URL et SUPABASE_ANON_KEY dans APP_CONFIG (début du script de ce fichier).",
                 surveyError: "Impossible de charger les résultats pour le moment.",
-                surveyNoSurvey: "Le sondage Solar PAYG est introuvable ou inactif dans la base de données.",
+                surveyNoSurvey: "Aucune enquête publiée dans l’Échantillon de ce projet.",
                 surveyNoQuestions: "Aucune question active n'est encore configurée pour ce sondage.",
                 surveyNoAnswers: "Aucune réponse enregistrée pour le moment.",
+                surveyMean: "Moyenne",
+                surveyMulti: "Choix multiples · pourcentage des répondants",
                 surveyFreeText: "Question à réponse libre : les réponses ne sont pas affichées publiquement.",
                 surveyResponses: "réponses",
                 surveyQuestionLabel: "Question",
@@ -990,7 +992,7 @@
                 mod5Tag: "الوحدة 5",
                 mod5Title: "دراسة السوق والتحقق من الطلب",
                 fieldChartsLabel: "رسوم استبيان مشروعي",
-                mod5Desc: "مؤشرات محسوبة مباشرة من الإجابات المسجلة فعلا (مجهولة الهوية). تغذي السعر المرجعي والنموذج المالي.",
+                mod5Desc: "تُحسب المؤشرات من إجابات عيّنة هذا المشروع، وتُستخدم في تحديد السعر المرجعي والنموذج المالي.",
                 btnRefresh: "تحديث",
                 surveyKpiParticipants: "المشاركون الذين أكملوا الاستبيان:",
                 surveyKpiQuestions: "عدد أسئلة الاستبيان:",
@@ -998,9 +1000,11 @@
                 surveyLoading: "جارٍ تحميل النتائج من قاعدة البيانات…",
                 surveyNotConfigured: "لم يتم إعداد الاتصال بقاعدة البيانات. أدخل SUPABASE_URL و SUPABASE_ANON_KEY في APP_CONFIG (بداية سكربت هذا الملف).",
                 surveyError: "تعذّر تحميل النتائج حاليًا.",
-                surveyNoSurvey: "استبيان Solar PAYG غير موجود أو غير نشط في قاعدة البيانات.",
+                surveyNoSurvey: "لم يُنشر استبيان في عيّنة هذا المشروع بعد.",
                 surveyNoQuestions: "لا توجد أسئلة نشطة مُهيأة لهذا الاستبيان بعد.",
                 surveyNoAnswers: "لا توجد إجابات مسجلة حتى الآن.",
+                surveyMean: "المتوسط",
+                surveyMulti: "اختيارات متعددة · النسبة من المجيبين عن السؤال",
                 surveyFreeText: "سؤال بإجابة حرة: لا تُعرض الإجابات للعموم.",
                 surveyResponses: "إجابة",
                 surveyQuestionLabel: "السؤال",
@@ -1596,53 +1600,68 @@
         }
 
         // ---------- Résultats de l'enquête ----------
-        async function loadSurveyResults() {
-            if (!window.ResearchStudio?.solarAllowed()) return;
-            const icon = document.getElementById('surveyRefreshIcon');
-            if (icon) icon.classList.add('fa-spin');
-            const first = dbState.survey.status !== 'ok';
-            if (first) { dbState.survey.status = 'loading'; renderSurveyResults(); }
+        let surveyRequest = 0;
+        function syncSolarSample(field) {
+            const revision = [field.edition, field.total, field.edits || 0].join('-');
+            if (field.edition && revision !== dbState.survey.revision) loadSurveyResults();
+        }
 
-            const client = getSupabase();
-            if (!client) {
-                dbState.survey.status = 'not_configured';
+        async function loadSurveyResults(automatic = false) {
+            const id = window.ResearchStudio?.solarProject?.();
+            const user = window.PaygAuth?.user();
+            const icon = document.getElementById('surveyRefreshIcon');
+            const button = document.getElementById('btnRefreshSurvey');
+            if (automatic && (!id || button.disabled)) return;
+            const request = ++surveyRequest;
+            const empty = status => ({ id, status, participants: null, questions: [], rows: [], updatedAt: null });
+            const current = () => request === surveyRequest && user === window.PaygAuth?.user() &&
+                id === window.ResearchStudio?.solarProject?.();
+            const busy = value => {
+                button.disabled = value;
+                button.setAttribute('aria-busy', String(value));
+                icon.classList.toggle('fa-spin', value);
+            };
+            if (!id || !user) {
+                busy(false);
+                dbState.survey = empty('loading');
                 renderSurveyResults();
-                if (icon) icon.classList.remove('fa-spin');
                 return;
             }
+            busy(true);
+            if (dbState.survey.id !== id || dbState.survey.status !== 'ok') {
+                dbState.survey = empty('loading');
+                renderSurveyResults();
+            }
             try {
-                const { data: surveyRow, error: surveyError } = await client
-                    .from('surveys').select('id, slug, title_ar, title_fr, active')
-                    .eq('slug', APP_CONFIG.SURVEY_SLUG).eq('active', true).maybeSingle();
-                if (surveyError) throw surveyError;
-                if (!surveyRow) { dbState.survey.status = 'no_survey'; renderSurveyResults(); return; }
-
-                const [questionsRes, resultsRes, countRes] = await Promise.all([
-                    client.from('survey_questions')
-                        .select('id, question_ar, question_fr, question_type, sort_order, survey_options(id, label_ar, label_fr, value, sort_order)')
-                        .eq('survey_id', surveyRow.id).eq('active', true).order('sort_order', { ascending: true }),
-                    client.from('public_survey_results').select('*').eq('survey_id', surveyRow.id),
-                    client.from('public_survey_participant_counts').select('total_participants').eq('survey_id', surveyRow.id).maybeSingle()
-                ]);
-                if (questionsRes.error) throw questionsRes.error;
-                if (resultsRes.error) throw resultsRes.error;
-                if (countRes.error) console.warn('[survey-participant-count]', countRes.error);
-
-                dbState.survey.questions = (questionsRes.data || []).map(q => ({
-                    ...q,
-                    options: (q.survey_options || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-                }));
-                dbState.survey.rows = resultsRes.data || [];
-                dbState.survey.participants = countRes.error ? null : ((countRes.data && countRes.data.total_participants) || 0);
-                dbState.survey.updatedAt = new Date();
-                dbState.survey.status = 'ok';
+                const since = automatic && dbState.survey.revision;
+                const path = 'field?market=1&id=' + encodeURIComponent(id) +
+                    (since ? '&since=' + encodeURIComponent(since) : '');
+                const data = await window.MachrouiCloud.request(path, null, user.email);
+                if (!current()) return;
+                if (data.edition === 0) {
+                    dbState.survey = empty('no_survey');
+                } else if (data.id !== id) {
+                    throw Error('Project mismatch');
+                } else if (data.unchanged && since && data.revision === since) {
+                    dbState.survey.updatedAt = new Date();
+                    document.getElementById('surveyKpiUpdated').textContent = surveyTime(dbState.survey.updatedAt);
+                    return;
+                } else {
+                    if (!Array.isArray(data.questions) || !Array.isArray(data.rows) ||
+                        !Number.isSafeInteger(data.participants) || data.participants < 0) throw Error('Survey data');
+                    dbState.survey = { ...data, status: 'ok', updatedAt: new Date() };
+                }
             } catch (err) {
-                console.error('[survey-results-load]', err);
-                dbState.survey.status = 'error';
+                if (!current()) return;
+                dbState.survey = empty('error');
             } finally {
-                if (icon) icon.classList.remove('fa-spin');
+                if (current()) busy(false);
             }
             renderSurveyResults();
+        }
+
+        function surveyTime(date) {
+            return date.toLocaleTimeString(currentLang === 'ar' ? 'ar' : 'fr-FR', { hour: '2-digit', minute: '2-digit' });
         }
 
         function renderSurveyResults() { renderSurveyResultsDetail(); if (window.StudyUI) window.StudyUI.onSurvey(dbState.survey); }
@@ -1660,9 +1679,7 @@
             if (s.status === 'ok') {
                 kpiP.textContent = s.participants == null ? '—' : Number(s.participants).toLocaleString('fr-FR');
                 kpiQ.textContent = s.questions.length.toLocaleString('fr-FR');
-                kpiU.textContent = s.updatedAt
-                    ? s.updatedAt.toLocaleTimeString(currentLang === 'ar' ? 'ar' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
-                    : '—';
+                kpiU.textContent = s.updatedAt ? surveyTime(s.updatedAt) : '—';
             } else {
                 kpiP.textContent = '—'; kpiQ.textContent = '—'; kpiU.textContent = '—';
             }
@@ -1695,7 +1712,10 @@
                 if (!isChoice) {
                     const note = document.createElement('p');
                     note.className = 'text-[11px] text-slate-500 italic';
-                    note.textContent = tr('surveyFreeText');
+                    const average = q.question_type === 'number' && Number.isFinite(q.average)
+                        ? tr('surveyMean') + ' ' + q.average.toLocaleString(currentLang === 'ar' ? 'ar' : 'fr-FR', { maximumFractionDigits: 2 })
+                        : q.question_type === 'text' ? tr('surveyFreeText') : '';
+                    note.textContent = 'n = ' + q.answered + (average ? ' · ' + average : '');
                     card.appendChild(note);
                     grid.appendChild(card);
                     return;
@@ -1703,6 +1723,10 @@
 
                 // Join aggregated rows with the question options (keeps option order, shows 0 % options)
                 const rows = s.rows.filter(r => r.question_id === q.id);
+                const sample = document.createElement('p');
+                sample.className = 'text-[11px] text-slate-400';
+                sample.textContent = 'n = ' + q.answered + (q.question_type === 'multiple' ? ' · ' + tr('surveyMulti') : '');
+                card.appendChild(sample);
                 const used = new Set();
                 const items = q.options.map(o => {
                     const row = rows.find(r => (r.option_id && r.option_id === o.id) ||
@@ -1749,7 +1773,7 @@
         }
 
         // Actualisation automatique discrète toutes les 60 s (onglet visible uniquement)
-        setInterval(() => { if (!document.hidden && dbState.survey.status === 'ok') loadSurveyResults(); }, 60000);
+        setInterval(() => { if (!document.hidden) loadSurveyResults(true); }, 60000);
 
         let shellReady=false,chartLoading=false;
         function startSolarCharts(){

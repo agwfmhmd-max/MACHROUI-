@@ -64,9 +64,10 @@
       const row = qRows.find((r) => (r.option_id && r.option_id === o.id) || norm(r.option_label_fr) === norm(o.label_fr));
       return { value: o.value, label_fr: o.label_fr, label_ar: o.label_ar, count: Number(row ? row.response_count : 0) || 0 };
     });
-    const total = sum(items.map((i) => i.count));
+    const multiple = q.question_type === 'multiple_choice' && Number.isInteger(q.answered);
+    const total = multiple ? q.answered : sum(items.map((i) => i.count));
     items.forEach((i) => { i.pct = total > 0 ? (i.count / total) * 100 : 0; });
-    return { questionId: q.id, key, total, items };
+    return { questionId: q.id, key, total, items, ...(multiple ? { multiple } : {}) };
   }
 
   // Intervalle de Wilson à 95 % pour une proportion (affiché pour ne pas sur-interpréter un petit échantillon)
@@ -136,7 +137,7 @@
   const countOf = (dist, ...values) => dist ? sum(dist.items.filter((i) => values.includes(i.value)).map((i) => i.count)) : 0;
 
   /**
-   * Calcule les indicateurs de marché à partir des lignes agrégées de la vue public_survey_results.
+   * Calcule les indicateurs de marché à partir des résultats agrégés de l’échantillon actif.
    * Aucune valeur n'est inventée : si une question n'existe pas encore ou n'a aucune réponse, l'indicateur est null.
    */
   function computeMarketIndicators(questions, rows, participants, opts) {

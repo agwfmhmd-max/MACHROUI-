@@ -3,6 +3,7 @@ const { randomUUID, createHmac, createHash } = require('node:crypto');
 const { privateKey, seal, unseal } = require('./studies');
 const art = require('../atelier/survey-art');
 const remap = require('../atelier/remap');
+const { marketSummary } = require('./solar-market');
 function check(test, code = 400) {
   if (!test) throw Object.assign(Error('field'), { code });
 }
@@ -287,8 +288,12 @@ function documentSettings(o) {
 }
 async function field(call, admin, id, query, body, keyFor = privateKey) {
   check(typeof id === 'string' && /^[a-zA-Z0-9-]{5,80}$/.test(id));
+  const market = query.market === '1';
+  if (market) check(body === null && Object.keys(query).every((k) => ['id', 'market', 'since'].includes(k)));
   const [project, fields] = await Promise.all([
-    call('machroui_projects?select=id&id=eq.' + id + '&expires_at=is.null'),
+    call(
+      'machroui_projects?select=id&id=eq.' + id + '&expires_at=is.null' + (market ? '&kind=eq.solar' : ''),
+    ),
     call('machroui_fields?select=*&pid=eq.' + id),
   ]);
   check(project[0]?.id === id, 403);
@@ -440,7 +445,9 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   // deleted values and individual metadata never enter this response.
   const rollup = !admin && f.edition > 1;
   const paging = query.offset !== undefined;
-  const active = rollup ? edition(v) : null;
+  const revision = [f.edition, f.total, f.edits || 0].join('-');
+  if (market && query.since === revision) return { id, revision, unchanged: true };
+  const active = rollup || market ? edition(v) : null;
   async function memberPage(offset) {
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 1e6);
     const [rows, k, latest] = await Promise.all([
@@ -476,6 +483,16 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
       return values;
     });
     return { answers, ...(excluded.length ? { excluded } : {}) };
+  }
+  if (market) {
+    // Both roles see the same current questions and compatible responses across editions.
+    const latest = await active;
+    const summary = await marketSummary(latest.spec, f.total, memberPage);
+    if (f.total > 80) {
+      const [end] = await call('machroui_fields?pid=eq.' + id + '&select=edition,total,edits');
+      check(end && [end.edition, end.total, end.edits || 0].join('-') === revision, 409);
+    }
+    return { id, edition: v, revision, ...summary };
   }
   const readPage = rollup ? memberPage : page;
   const [e, first] = await Promise.all([

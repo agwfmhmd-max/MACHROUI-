@@ -31,7 +31,8 @@
   const study = () => db?.items[db.active];
   let member = false,
     catalog = { assignments: [], trash: [] },
-    solarAccess = false;
+    solarAccess = false,
+    solarProject = null;
   const administration = () => !member && Boolean(window.PaygAuth?.isAdmin());
   let references = {},
     forms = [],
@@ -143,11 +144,12 @@
               if (box.isConnected) dirty = value;
             },
             onCount: (row) => {
-              if (box.isConnected)
-                counts = [
-                  ...counts.filter((x) => x.pid !== id),
-                  { pid: id, total: row.total, edition: row.edition, enabled: row.enabled },
-                ];
+              if (!box.isConnected) return;
+              if (id === solarProject) window.syncSolarSample?.(row);
+              counts = [
+                ...counts.filter((x) => x.pid !== id),
+                { pid: id, total: row.total, edition: row.edition, enabled: row.enabled },
+              ];
             },
             request: (url, body) => C.request(url, body, email),
           }),
@@ -209,12 +211,13 @@
   const canPresent = () => Boolean(window.PaygAuth?.canPresent?.());
   function setSolar(value) {
     document.querySelector('[data-export="pptx"]')?.classList.toggle('hidden', !value || !canPresent());
-    if (solarAccess === value) return;
+    const id = value ? db.sync[db.active]?.id : null;
+    if (solarAccess === value && id === solarProject) return;
+    const entering = value && !solarAccess;
     solarAccess = value;
-    if (value) {
-      window.HypDB?.load();
-      window.loadSurveyResults?.();
-    }
+    solarProject = id;
+    if (entering) window.HypDB?.load();
+    window.loadSurveyResults?.();
   }
   function waiting(message) {
     previewChapters = [];
@@ -995,7 +998,9 @@
       (state === 'pending' ? '' : btn('sync', t('Synchroniser', 'مزامنة')));
   }
   function accept(next) {
-    const changed = JSON.stringify(db.items) !== JSON.stringify(next.items);
+    const changed =
+      db.sync[db.active]?.id !== next.sync[next.active]?.id ||
+      JSON.stringify(db.items) !== JSON.stringify(next.items);
     if (dirty && JSON.stringify(study()) !== JSON.stringify(next.items[next.active])) return false;
     if (!persist(next, true)) return false;
     if ((changed || formChanged || tab === 'manage' || !study()) && !dirty) render();
@@ -1186,6 +1191,7 @@
   window.ResearchStudio = {
     docOptions,
     solarAllowed: () => solarAccess,
+    solarProject: () => solarProject,
     solarAppendix() {
       if (study()?.kind === 'solar') return report(presented());
     },

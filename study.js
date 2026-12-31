@@ -366,7 +366,7 @@
   }
   function paramsObject() {
     const I = indicators || {};
-    const o = { generated_on: E.MODEL_DATE, source: 'Supabase – public_survey_results (agrégats anonymes)', data_type: 'Donnée réelle de l’enquête / estimation sur tranches',
+    const o = { generated_on: E.MODEL_DATE, source: 'MACHROUI – Échantillon du projet (résultats agrégés)', data_type: 'Donnée réelle de l’enquête / estimation sur tranches',
       market_sample_size: I.market_sample_size == null ? null : I.market_sample_size, payg_interest_rate: I.payg_interest_rate == null ? null : +I.payg_interest_rate.toFixed(4), purchase_intention_rate: I.purchase_intention_rate == null ? null : +I.purchase_intention_rate.toFixed(4),
       median_monthly_payment: I.median_monthly_payment == null ? null : I.median_monthly_payment, average_monthly_payment: I.average_monthly_payment == null ? null : I.average_monthly_payment, reference_monthly_price: I.reference_monthly_price == null ? null : I.reference_monthly_price,
       preferred_financing_duration: I.preferred_financing_duration || null, preferred_payment_frequency: I.preferred_payment_frequency || null, insurance_interest_rate: I.insurance_interest_rate == null ? null : +I.insurance_interest_rate.toFixed(4), target_customer_segment: I.target_customer_segment || null };

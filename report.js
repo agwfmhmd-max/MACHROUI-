@@ -1,6 +1,6 @@
 /* report.js — Rapport Word (.docx) de l'étude de faisabilité, structuré selon le plan du rapport de fin d'études :
  *   Page de garde · Résumé exécutif · Introduction générale · Chapitres 1 à 6 · Conclusion générale · Bibliographie · Annexes.
- *  - Les chiffres proviennent de la plateforme Les Enquêtes (indicateurs de marché) et du moteur financier (engine.js) :
+ *  - Les chiffres proviennent de la plateforme MACHROUI (Échantillon) (indicateurs de marché) et du moteur financier (engine.js) :
  *    aucune valeur n'est recopiée à la main, le rapport suit donc les hypothèses et les réponses du moment.
  *  - Autonome (aucune bibliothèque externe, aucun accès réseau) ; ne modifie aucune formule du site.
  *  - Expose aussi PaygReport.analyze(), réutilisée par l'export PowerPoint (pptx.js) : les deux documents racontent la même histoire. */
@@ -217,7 +217,7 @@
     const cen = res.central, pru = res.prudent, dyn = res.dynamique;
     const nTxt = has ? num(a.n) + ' répondant' + (a.n > 1 ? 's' : '') : null;
     const modeLbl = (d) => { if (!d) return null; const m = d.items.reduce((b, i) => (i.count > (b ? b.count : -1) ? i : b), null); return m && m.count ? L(m.label_fr) + ' (' + num(m.pct, 1) + ' %)' : null; };
-    const noSurvey = 'Aucune réponse n’est encore enregistrée sur la plateforme Les Enquêtes à la date de génération de ce rapport. Les tableaux et graphiques de cette section se compléteront automatiquement dès que des réponses seront disponibles (il suffit de régénérer le rapport).';
+    const noSurvey = 'Aucune réponse n’est encore enregistrée sur la plateforme MACHROUI (Échantillon) à la date de génération de ce rapport. Les tableaux et graphiques de cette section se compléteront automatiquement dès que des réponses seront disponibles (il suffit de régénérer le rapport).';
     const scName = (s) => s.fr;
     const capexTotal = cen.capex;
     const lifeYear = (r, i) => r.years[i];
@@ -282,7 +282,7 @@
     /* =================== RÉSUMÉ EXÉCUTIF =================== */
     H1('Résumé exécutif');
     P('Ce rapport présente l’étude de faisabilité d’une entreprise de **financement PAYG (Pay-As-You-Go)** de systèmes solaires domestiques et productifs en Mauritanie. Le client verse un acompte puis règle de petites échéances par **portefeuille mobile** (Bankily, Masrivi, Sedad, Click) ; l’équipement est **verrouillé à distance** en cas d’impayé et rétabli dès le paiement. Le risque est évalué par un **score alternatif (Mauri-Score)** et couvert par une **micro-assurance** intégrée.');
-    if (has) P('**Le besoin est mesuré.** L’enquête menée sur la plateforme Les Enquêtes compte **' + nTxt + '** (qualité de l’échantillon : ' + a.quality + '). **' + pct(ind.payg_interest_rate, 1) + '** des répondants se disent prêts à acquérir un kit en PAYG (réponses « oui » et « peut-être »), dont **' + pct(ind.purchase_intention_rate, 1) + '** avec une intention ferme' + (ind.median_monthly_payment != null ? ' ; le montant mensuel acceptable médian est de **' + mru(ind.median_monthly_payment) + '**' : '') + '. L’échantillon n’étant pas probabiliste, ces résultats décrivent les répondants et non l’ensemble de la population.');
+    if (has) P('**Le besoin est mesuré.** L’enquête menée sur la plateforme MACHROUI (Échantillon) compte **' + nTxt + '** (qualité de l’échantillon : ' + a.quality + '). **' + pct(ind.payg_interest_rate, 1) + '** des répondants se disent prêts à acquérir un kit en PAYG (réponses « oui » et « peut-être »), dont **' + pct(ind.purchase_intention_rate, 1) + '** avec une intention ferme' + (ind.median_monthly_payment != null ? ' ; le montant mensuel acceptable médian est de **' + mru(ind.median_monthly_payment) + '**' : '') + '. L’échantillon n’étant pas probabiliste, ces résultats décrivent les répondants et non l’ensemble de la population.');
     else P('**Le besoin sera mesuré par l’enquête.** ' + noSurvey);
     P('**Le modèle financier** (60 mois, base de trésorerie) porte sur un investissement initial de **' + mru(capexTotal) + '**. Dans le scénario Réaliste, le chiffre d’affaires (encaissements) cumulé sur cinq ans atteint **' + mru(cen.totals.revenue) + '**, le résultat net cumulé **' + mru(cen.totals.netResult) + '**, la VAN **' + mru(cen.npv) + '**' + (cen.irr != null ? ' et le TRI **' + pct(cen.irr, 1) + '**' : '') + '. ' + (cen.paybackMonths != null ? 'L’investissement est récupéré en **' + cen.paybackMonths + ' mois**.' : 'L’investissement n’est **pas récupéré dans l’horizon de 60 mois**.') + ' Le seuil de rentabilité est de **' + (cen.breakEvenClients == null ? 'non atteignable' : num(cen.breakEvenClients) + ' clients par an') + '** (coûts fixes annuels) et le besoin de financement maximal de **' + mru(cen.fundingNeed) + '**.');
     caption('Tableau', 'Indicateurs clés des trois scénarios');
@@ -321,7 +321,7 @@
     await figure(specs.story, 'Fil conducteur de l’étude : du problème à la décision', 16.4);
     caption('Tableau', 'Outils utilisés à chaque étape');
     table([['Étape', 'Outil / source', 'Résultat attendu'],
-      ['Enquête', 'Plateforme Les Enquêtes (questionnaire FR/AR, base Supabase)', 'Preuve du besoin, intérêt, prix et rythme acceptables'],
+      ['Enquête', 'Plateforme MACHROUI (Échantillon) (questionnaire FR/AR, base Supabase)', 'Preuve du besoin, intérêt, prix et rythme acceptables'],
       ['Étude de marché', 'Indicateurs calculés sur les réponses (taux, intervalles de confiance de Wilson à 95 %, médiane interpolée sur tranches)', 'Profil, demande estimée, positionnement'],
       ['Prototype', 'Application web : Mauri-Score, tarification transparente, simulateur IoT et paiement mobile', 'Démonstration du parcours client'],
       ['Hypothèses financières', 'Registre des hypothèses (chaque donnée est classée : enquête, estimation, hypothèse, simulation)', 'Coûts, prix, volumes'],
@@ -375,7 +375,7 @@
       ['2. Tarification & assurance', 'Prix PAYG transparent, accessibilité par rapport au budget déclaré dans l’enquête, durée et fréquence'],
       ['3. Simulation IoT & paiement mobile', 'Verrouillage / déverrouillage à distance, code OTP, paiement par portefeuille mobile (simulation)'],
       ['4. Modèle financier dynamique', 'Hypothèses modifiables, 3 scénarios, VAN / TRI, seuil de rentabilité, cash-flow'],
-      ['5. Étude de marché (Enquête)', 'Résultats en direct de la plateforme Les Enquêtes'],
+      ['5. Étude de marché (Enquête)', 'Résultats en direct de la plateforme MACHROUI (Échantillon)'],
       ['Hypothèses & export', 'Registre classé des hypothèses ; exports CSV, Excel, PDF, Word, PowerPoint'],
       ['6. Équipe du projet', 'Présentation de l’équipe']], { widths: [34, 66] });
     await shot('scoring', 'Prototype — Module 1 : Mauri-Score', 15.5);
@@ -391,7 +391,7 @@
     P('La population cible est constituée des **ménages et des petites entreprises** (commerces, artisans, agriculteurs, éleveurs) de Mauritanie qui n’ont pas d’accès fiable au réseau électrique ou qui supportent des dépenses d’énergie élevées, en priorité dans les zones périurbaines de Nouakchott et dans les wilayas à fort besoin d’électrification.');
     P('Le **marché adressable** retenu dans le modèle est de **' + num(g.addressable) + ' ménages ou entreprises** dans la zone cible. Il s’agit d’une **hypothèse de l’équipe**, à remplacer par une donnée externe vérifiée (ANSADE, recensement) avec sa source.');
     H2('2.2 Méthode d’enquête');
-    P('L’enquête a été conduite sur la plateforme **Les Enquêtes** : questionnaire bilingue (français / arabe) à questions fermées, réponses stockées dans une base de données sécurisée (Supabase), consultables en direct dans le prototype. Les résultats sont agrégés (comptes par option) puis transformés en indicateurs :');
+    P('L’enquête a été conduite sur la plateforme **MACHROUI (Échantillon)** : questionnaire bilingue (français / arabe) à questions fermées, réponses stockées dans une base de données sécurisée (Supabase), consultables en direct dans le prototype. Les résultats sont agrégés (comptes par option) puis transformés en indicateurs :');
     bullets(['**proportions** (intérêt, intention d’achat, intérêt pour l’assurance) accompagnées de leur **intervalle de confiance de Wilson à 95 %** ;', '**médiane et moyenne** des montants, calculées par interpolation sur les tranches de réponse (hypothèse : répartition uniforme dans une tranche ; tranche ouverte = borne × ' + 1.5 + ') ;', '**modes** (réponse la plus fréquente) pour la durée et la fréquence de paiement.']);
     P('**Limite méthodologique.** L’échantillon n’est pas probabiliste : les résultats décrivent les répondants, pas la population mauritanienne dans son ensemble.');
     H2('2.3 Taille de l’échantillon');
@@ -680,7 +680,7 @@
     /* =================== BIBLIOGRAPHIE =================== */
     H1('Bibliographie');
     P('Les références ci-dessous sont **indicatives** : l’équipe doit vérifier l’édition, l’année et le lien de chaque document consulté, et les présenter selon la norme de citation exigée par l’établissement.');
-    bullets(['GOGLA, Lighting Global, ESMAP, Efficiency for Access — *Off-Grid Solar Market Trends Report* (éditions successives).', 'GOGLA — *Global Off-Grid Solar Market Report* (données semestrielles de ventes et d’impact).', 'IEA, IRENA, UNSD, Banque mondiale, OMS — *Tracking SDG 7: The Energy Progress Report* (édition annuelle).', 'GSMA — *State of the Industry Report on Mobile Money* (édition annuelle).', 'Banque centrale de Mauritanie — textes et statistiques relatifs aux paiements et à la monnaie électronique.', 'ANSADE (Agence nationale de la statistique et de l’analyse démographique et économique) — données démographiques et d’enquêtes auprès des ménages.', 'Wilson, E. B. (1927) — *Probable inference, the law of succession, and statistical inference*, Journal of the American Statistical Association.', 'Brealey, R., Myers, S., Allen, F. — *Principles of Corporate Finance* (valeur actuelle nette, taux de rendement interne).', 'Plateforme Les Enquêtes — questionnaire et réponses de l’enquête de terrain (base Supabase, projet Solar PAYG Mauritanie).', 'Prototype Solar PAYG Mauritanie — registre des hypothèses du modèle financier (version du ' + E.MODEL_DATE + ').'].map((t) => t.replace(/\*([^*]+)\*/g, '$1')));
+    bullets(['GOGLA, Lighting Global, ESMAP, Efficiency for Access — *Off-Grid Solar Market Trends Report* (éditions successives).', 'GOGLA — *Global Off-Grid Solar Market Report* (données semestrielles de ventes et d’impact).', 'IEA, IRENA, UNSD, Banque mondiale, OMS — *Tracking SDG 7: The Energy Progress Report* (édition annuelle).', 'GSMA — *State of the Industry Report on Mobile Money* (édition annuelle).', 'Banque centrale de Mauritanie — textes et statistiques relatifs aux paiements et à la monnaie électronique.', 'ANSADE (Agence nationale de la statistique et de l’analyse démographique et économique) — données démographiques et d’enquêtes auprès des ménages.', 'Wilson, E. B. (1927) — *Probable inference, the law of succession, and statistical inference*, Journal of the American Statistical Association.', 'Brealey, R., Myers, S., Allen, F. — *Principles of Corporate Finance* (valeur actuelle nette, taux de rendement interne).', 'Plateforme MACHROUI (Échantillon) — questionnaire et réponses de l’enquête de terrain (base Supabase, projet Solar PAYG Mauritanie).', 'Prototype Solar PAYG Mauritanie — registre des hypothèses du modèle financier (version du ' + E.MODEL_DATE + ').'].map((t) => t.replace(/\*([^*]+)\*/g, '$1')));
 
     /* =================== ANNEXES =================== */
     H1('Annexes');
@@ -692,11 +692,11 @@
         body.push(para(run((i + 1) + '.  ' + L(q.question_fr), { bold: true, size: 20 }), { keepNext: true, spacing: [140, 40], align: 'left', ind: [340, 0, 340] }));
         (q.options || []).forEach((o) => body.push(para(run('☐  ' + L(o.label_fr), { size: 19 }), { ind: [700, 0, 260], spacing: [0, 20], align: 'left' })));
       });
-    } else P('Le questionnaire n’a pas pu être chargé depuis la plateforme Les Enquêtes au moment de la génération du rapport.');
+    } else P('Le questionnaire n’a pas pu être chargé depuis la plateforme MACHROUI (Échantillon) au moment de la génération du rapport.');
     H2('Annexe B — Résultats détaillés de l’enquête');
     if (has) {
       const rows = [['Question', 'Option', 'Effectif', '%']];
-      Object.keys(ind.distributions).forEach((k) => { const d = ind.distributions[k]; if (!d || !d.total) return; d.items.forEach((i, idx) => rows.push([idx === 0 ? (specs.titles[k] || k) : '', L(i.label_fr), num(i.count, 0), num(i.pct, 1)])); rows.push(['', 'Total des réponses', num(d.total, 0), '100,0']); });
+      Object.keys(ind.distributions).forEach((k) => { const d = ind.distributions[k]; if (!d || !d.total) return; d.items.forEach((i, idx) => rows.push([idx === 0 ? (specs.titles[k] || k) : '', L(i.label_fr), num(i.count, 0), num(i.pct, 1)])); rows.push(['', d.multiple ? 'Répondants (choix multiples)' : 'Total des réponses', num(d.total, 0), d.multiple ? '—' : '100,0']); });
       caption('Tableau', 'Résultats détaillés par question');
       table(rows, { widths: [34, 42, 12, 12], fs: 17 });
     } else P(noSurvey);
