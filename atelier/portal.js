@@ -3,7 +3,7 @@ const config = require('../site-config');
 require('./plots');
 require('./editor');
 let sdk;
-window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onDuration }) {
+window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onDuration, onDesign }) {
   const $ = (id) => document.getElementById(id);
   const body = $('portalBody');
   let client,
@@ -81,7 +81,8 @@ window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onD
       const box = document.createElement('div');
       body.replaceChildren(box);
       await window.openField({
-        p: {},
+        p: { icon: spec.icon },
+        onDesign,
         box,
         id,
         admin,

@@ -780,7 +780,7 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
 .mr-flight{min-height:66px;position:relative}
 .mr-flight strong{position:relative;z-index:1;width:63%;font-size:clamp(18px,3.1vw,24px);line-height:1.35;font-weight:750;text-wrap:balance;letter-spacing:-.018em}
 [dir=rtl] .mr-flight strong{line-height:1.6;letter-spacing:0}
-.mr-plane{position:absolute;inset-inline-end:0;width:min(45%,206px);overflow:visible;pointer-events:none}
+.mr-plane{position:absolute;inset-inline-end:0;width:min(36%,206px);overflow:visible;pointer-events:none}
 [dir=rtl] .mr-plane{transform:scaleX(-1)}
 .paper-wing{filter:drop-shadow(0 3px 4px #052f3f40);transform-origin:175px 34px}
 .mr-meter{gap:17px;margin-top:4px}
@@ -822,7 +822,7 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
  .survey-progress{border-radius:18px;padding:8px 18px 12px;margin-bottom:12px}
  .mr-flight{min-height:56px}
  .mr-flight strong{font-size:clamp(16px,4.4vw,19px);width:64%}
- .mr-plane{width:46%;inset-inline-end:-6px}
+ .mr-plane{width:37%;inset-inline-end:-6px}
  .mr-meter{margin-top:2px;gap:14px}
  .step-rate{font-size:14px}
  #view .survey-navigation .button{min-width:0;padding-inline:6px}
@@ -855,3 +855,10 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
 @media(prefers-reduced-motion:reduce){
  #view *,#view *::before,#view *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+
+/* Project art and custom copy share the same layout in previews and public surveys. */
+.mr-flight strong,.thanks-copy h1,.mr-letter-text p,.mr-gratitude,.thanks-team small{overflow-wrap:anywhere;white-space:pre-line}
+#view .mr-still *{animation:none;transition:none}
+#view .mr-tiles .progress-track{border-radius:4px;height:8px;mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 3px),transparent calc(10% - 3px) 10%)}
+#view .mr-beads .progress-track{height:10px;mask:radial-gradient(circle,#000 4px,transparent 4.7px) left center/14px 10px repeat-x}
+#view .mr-tiles .progress-track span::after,#view .mr-beads .progress-track span::after{display:none}

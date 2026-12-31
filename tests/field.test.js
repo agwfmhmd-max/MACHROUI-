@@ -42,10 +42,21 @@ async function run() {
     const id = 'test-' + slug,
       key = randomBytes(32),
       keys = async () => key;
-    let state, proof, record, version;
+    let state, proof, record, version, design;
     const editions = [];
     const call = async (path, method, args) => {
       if (path.startsWith('machroui_projects?')) return [{ id }];
+      if (path.startsWith('machroui_designs')) {
+        if (method === 'POST') {
+          assert.equal(args.pid, id);
+          design = { rev: 1, ...args };
+        }
+        if (method === 'PATCH') {
+          if (!path.endsWith('&rev=eq.' + design.rev)) return [];
+          Object.assign(design, args);
+        }
+        return design ? [design] : [];
+      }
       if (path.startsWith('machroui_fields?')) {
         if (method === 'PATCH') Object.assign(state, args);
         return state ? [state] : [];
@@ -72,7 +83,13 @@ async function run() {
       }
       if (path === 'rpc/machroui_field_public')
         return state.enabled
-          ? { code: state.code, edition: state.edition, spec: version, minutes: state.estimated_minutes }
+          ? {
+              code: state.code,
+              edition: state.edition,
+              spec: version,
+              minutes: state.estimated_minutes,
+              appearance: design?.appearance,
+            }
           : null;
       if (path === 'rpc/machroui_field_submit') {
         assert.equal(args.signature, proof);
@@ -82,12 +99,47 @@ async function run() {
       }
       assert.fail(path);
     };
+    const style = (admin, body) => field(call, admin, id, { design: '1' }, body, keys);
+    await assert.rejects(style(false, null), { code: 403 });
+    const appearance = {
+      motif: 'moon',
+      palette: 'indigo',
+      track: 'tiles',
+      motion: false,
+      ar: { heading: 'شكراً لكم' },
+      fr: { welcome: slug },
+    };
+    await assert.rejects(style(false, { rev: 0, appearance }), { code: 403 });
+    assert.equal((await style(true, null)).rev, 0);
+    for (const bad of [
+      null,
+      { css: 'body{}' },
+      { palette: 'constructor' },
+      { track: 'url()' },
+      { ar: { heading: 'x'.repeat(151) } },
+      { fr: { logo: 'x' } },
+      { percent: 0 },
+    ])
+      await assert.rejects(style(true, { rev: 0, appearance: bad }), { code: 400 });
+    const firstDesign = await style(true, { rev: 0, appearance });
+    assert.equal(firstDesign.rev, 1);
+    assert.equal(state, undefined);
     const body = { spec, prior: 0, slug, enabled: true };
     await assert.rejects(field(call, false, id, {}, body, keys), { code: 403 });
     await field(call, true, id, {}, body, keys);
     const publicSpec = await respond(call, slug, null, keys);
     assert.equal(publicSpec.edition, 1);
     assert.equal(publicSpec.minutes, null);
+    assert.deepEqual(publicSpec.appearance, firstDesign.appearance);
+    assert.equal(publicSpec.appearance.fr.welcome, slug);
+    const art = require('../atelier/survey-art');
+    assert.equal(art.copy(slug, 'ar', publicSpec.appearance).heading, 'شكراً لكم');
+    assert.equal(art.copy(slug, 'fr', publicSpec.appearance).heading, art.copy(slug, 'fr').heading);
+    assert.equal((await style(true, { rev: 1, appearance: {} })).rev, 2);
+    await assert.rejects(style(true, { rev: 1, appearance }), { code: 409 });
+    assert.equal((await respond(call, slug, null, keys)).appearance.motif, 'plane');
+    assert.equal(state.edition, 1);
+    assert.equal(state.total, 0);
     const setMinutes = (admin, minutes) =>
       field(
         call,

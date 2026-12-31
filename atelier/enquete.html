@@ -6,7 +6,7 @@
   if(surveyPath!=='/atelier/enquete.html') window.mrSurveyRequest=fetch('/api/field?slug='+encodeURIComponent(surveyPath.split('/')[1]),{cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(()=>null);
 </script>
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/atelier/enquete.css">
-<link rel="stylesheet" href="/atelier/graphs.css"><script defer src="/atelier/enquete.js"></script></head>
+<link rel="stylesheet" href="/atelier/graphs.css"><script defer src="/atelier/survey-art.js"></script><script defer src="/atelier/enquete.js"></script></head>
 <body><div class="app-shell"><header class="site-header"><div class="header-inner">
 <div class="brand-button"><button type="button" id="memberEntry" class="brand-mark institute-logo" aria-label="ISCAE"><img src="/atelier/iscae-official-logo.jpeg" alt="ISCAE"></button><div><strong id="brand">ISCAE</strong><small id="sub">MACHROUI</small></div></div>
 <div class="header-actions"><button id="theme" class="language-switcher" aria-label="Thème / المظهر">☾</button><button id="lang" class="language-switcher">العربية</button></div></div></header>

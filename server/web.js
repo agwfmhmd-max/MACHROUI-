@@ -70,34 +70,27 @@ async function build() {
     'atelier/cloud',
     'atelier/ui',
   ]);
-  const editor = asset(
-    'editor',
-    'js',
-    require('esbuild').buildSync({
-      entryPoints: ['atelier/editor.js'],
-      bundle: true,
-      write: false,
-      minify: true,
-      target: 'es2021',
-      charset: 'utf8',
-    }).outputFiles[0].contents,
-  );
-  const portal = asset(
-    'field-portal',
-    'js',
-    require('esbuild').buildSync({
-      entryPoints: ['atelier/portal.js'],
-      bundle: true,
-      write: false,
-      minify: true,
-      target: 'es2021',
-      charset: 'utf8',
-    }).outputFiles[0].contents,
-  );
+  const bundle = (name, entry) =>
+    asset(
+      name,
+      'js',
+      require('esbuild').buildSync({
+        entryPoints: [entry],
+        bundle: true,
+        loader: { '.css': 'text' },
+        write: false,
+        minify: true,
+        target: 'es2021',
+        charset: 'utf8',
+      }).outputFiles[0].contents,
+    );
+  const editor = bundle('editor', 'atelier/editor.js');
+  const portal = bundle('field-portal', 'atelier/portal.js');
   const minCss = (name, content) =>
     asset(name, 'css', transformSync(content, { loader: 'css', minify: true, charset: 'utf8' }).code);
   const publicHtml = read('atelier/enquete.html')
-    .replace('/atelier/enquete.js', '/' + scripts('survey', ['atelier/enquete']))
+    .replace('<script defer src="/atelier/survey-art.js"></script>', '')
+    .replace('/atelier/enquete.js', '/' + scripts('survey', ['atelier/survey-art', 'atelier/enquete']))
     .replace(
       '/atelier/enquete.css',
       '/' + minCss('survey', read('atelier/enquete.css') + read('atelier/graphs.css')),

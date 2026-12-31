@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID, createHmac, createHash } = require('node:crypto');
 const { privateKey, seal, unseal } = require('./studies');
+const art = require('../atelier/survey-art');
 const remap = require('../atelier/remap');
 function check(test, code = 400) {
   if (!test) throw Object.assign(Error('field'), { code });
@@ -162,6 +163,7 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
       : 'star';
     return {
       ...spec,
+      appearance: art.normalize(f.appearance),
       minutes: f.minutes ?? null,
       editable,
       until: f.until || null,
@@ -291,6 +293,22 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   ]);
   check(project[0]?.id === id, 403);
   const f = fields[0];
+  if (query.design === '1') {
+    check(admin, 403);
+    const path = 'machroui_designs?pid=eq.' + id;
+    if (!body) {
+      const [d] = await call(path + '&select=appearance,rev');
+      return { appearance: art.normalize(d?.appearance), rev: d?.rev || 0 };
+    }
+    check(Number.isSafeInteger(body.rev) && body.rev >= 0 && body.rev < 2147483647);
+    const appearance = art.normalize(body.appearance);
+    check(art.valid(body.appearance));
+    const [saved] = body.rev
+      ? await call(path + '&rev=eq.' + body.rev, 'PATCH', { rev: body.rev + 1, appearance })
+      : await call('machroui_designs', 'POST', { pid: id, appearance });
+    check(saved, 409);
+    return { appearance, rev: saved.rev };
+  }
   if (query.documents === '1') {
     const path = 'machroui_reports?pid=eq.' + id;
     if (body) check(admin, 403);

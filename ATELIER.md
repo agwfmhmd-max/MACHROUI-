@@ -67,6 +67,12 @@ Le serveur date le début lors du clic et valide ce repère au premier envoi. La
 
 Les identifiants des questions et des choix persistent lors des modifications et des déplacements. Pour les versions sans identifiants, la correspondance se fait sur le texte bilingue identique. La vue active regroupe les réponses compatibles de toutes les versions, y compris dans le classeur Excel. Une question ajoutée ne réduit pas le taux de complétion des anciennes réponses. Les questions retirées disparaissent des vues historiques et de la correction personnelle. Leurs valeurs restent intactes dans la réponse chiffrée. Un changement de type conserve les anciennes données dans leur version. Quand le sens change, créer une question distincte.
 
+### Aperçu privé et présentation de l’enquête
+
+Appliquer `database/field_design.sql` après `database/field_insights.sql`. Le superviseur principal peut ouvrir « Aperçu complet » depuis l’échantillon, l’éditeur ou le portail de l’enquête. Le questionnaire est transmis en mémoire à la vue intégrée. Les réponses de test, le temps et les corrections ne sont jamais envoyés. Le lien public continue à recevoir de vraies participations.
+
+« Design et remerciements » permet de prévisualiser les modèles et de demander quatre variantes locales par couleur. Les textes français et arabes sont indépendants. Un champ vide reprend le texte du projet. L’enregistrement concerne uniquement l’apparence de ce projet, sans publier une enquête fermée, enregistrer les questions en cours de modification ou créer une édition. En cas de changement concurrent, la révision obsolète est refusée.
+
 ### Export Excel
 
 Dans « Résultats et graphiques », « Exporter vers Excel » crée un fichier .xlsx dans la langue choisie sur le site. Les trois feuilles présentent les réponses individuelles, la synthèse par question et la répartition des choix. La colonne « Nº » des réponses indique le rang dans cet export. Les pourcentages des choix divisent le nombre de sélections par le nombre de répondants à la question. La somme peut dépasser 100 % pour une question à choix multiples. Les métadonnées de contact et les horaires individuels sont exclus. Le traitement se fait dans la page avec la bibliothèque JSZip du site.

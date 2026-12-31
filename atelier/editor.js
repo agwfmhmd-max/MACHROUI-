@@ -1,7 +1,21 @@
+const { openStudio } = require('./designer');
 const remap = require('./remap');
 const { exportExcel } = require('./workbook');
 const template = require('./templates');
-window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, request, mode, onCount }) {
+window.openField = async function ({
+  box,
+  p,
+  id,
+  admin,
+  lang,
+  esc,
+  t,
+  dirty,
+  request,
+  mode,
+  onCount,
+  onDesign,
+}) {
   const plots = window.MrPlots;
   const url = 'field?id=' + encodeURIComponent(id);
   let historyFailed = false;
@@ -13,6 +27,7 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
     metadata = [],
     editing = false,
     saving = false,
+    designing = false,
     timer;
   const label = (x) => esc(x[lang]);
   const button = (action, msg, css = '') =>
@@ -78,12 +93,17 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
           ? t('Échéance dépassée · modification fermée', 'انقضى الموعد · التعديل مغلق')
           : t('Fermeture programmée', 'إيقاف مجدول') + ' · ' + input.value.replace('T', ' ') + ' UTC';
   }
+  function studioActions() {
+    if (!admin || !spec.questions.length) return '';
+    return `<div class="actions">${button('preview', t('Aperçu complet', 'معاينة كاملة'), 'primary')}${current() ? button('design', t('Design et remerciements', 'التصميم ورسالة الشكر')) : ''}</div>`;
+  }
   function header() {
     const saved = !!f.edition;
     return `<div class="eyebrow">ISCAE · ${t('Enquête de terrain', 'الاستبيان الميداني')}</div><h3>${label(spec.name)}</h3>
  <div class="field-summary"><b>${spec.questions.length} ${t('questions', 'سؤالًا')}</b><span>${admin ? t('Version', 'النسخة') + ' ' + (version || 1) : t('Version actuelle', 'النسخة الحالية')}</span><span>${f.enabled ? t('Collecte ouverte', 'الاستبيان منشور') : t('Non diffusé', 'غير منشور')}</span></div>
  ${p.sample ? `<strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress>` : `<strong class="big">${f.total}</strong>`}<p>${admin ? `${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b>` : t('Réponses recueillies', 'الردود المستلمة')}</p>
- ${f.enabled ? `<input dir="ltr" readonly id="fieldURL" aria-label="URL" value="${esc(link())}"><div class="actions">${button('copy', t('Copier le lien', 'نسخ الرابط'))}<a href="${esc(link())}" target="_blank" rel="noopener noreferrer">${t('Ouvrir l’enquête', 'فتح الاستبيان')} ↗</a></div>` : ''}
+ ${studioActions()}
+ ${f.enabled ? `<input dir="ltr" readonly id="fieldURL" aria-label="URL" value="${esc(link())}"><div class="actions">${button('copy', t('Copier le lien', 'نسخ الرابط'))}<a href="${esc(link())}" target="_blank" rel="noopener noreferrer">${admin?t('Lien public • réponses comptabilisées','الرابط العام • تُحتسب الإجابات'):t('Ouvrir l’enquête', 'فتح الاستبيان')} ↗</a></div>` : ''}
  <div class="actions">${current() ? button('edit', t('Modifier les questions', 'تعديل الأسئلة'), 'primary') : ''}
  ${saved ? button('results', t('Résultats et graphiques', 'النتائج والرسوم البيانية'), 'primary') : ''}
  ${admin && current() ? button('publish', f.enabled ? t('Suspendre', 'إيقاف الاستقبال') : t('Publier l’enquête', 'نشر الاستبيان'), 'primary') : ''}
@@ -305,7 +325,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       const data = await request(
         url + (v ? '&edition=' + v : '') + (first ? '&results=1' + (admin ? '&info=1' : '') : ''),
       );
-      if (!box.isConnected || editing || saving || (background && query('.mr-settings[open]'))) return;
+      if (!box.isConnected || designing || editing || saving || (background && query('.mr-settings[open]')))
+        return;
       if (
         !background ||
         historyFailed ||
@@ -323,7 +344,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
             const page = await request(
               url + '&edition=' + data.version + '&offset=' + list.length + (admin ? '&info=1' : ''),
             );
-            if (!box.isConnected || editing || saving) return;
+            if (!box.isConnected || designing || editing || saving) return;
             if (!page.answers?.length) throw Error('missing answers');
             if (admin && page.details) log.push(...page.details.slice(0, data.replies - list.length));
             list.push(...readAnswers(page).slice(0, data.replies - list.length));
@@ -346,7 +367,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
             historyFailed = true;
           }
         }
-        if (!box.isConnected || editing || saving) return;
+        if (!box.isConnected || designing || editing || saving) return;
         f = data;
         onCount(data);
         spec = next.spec;
@@ -357,16 +378,20 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         show();
       }
     } catch {
-      if (!editing && !saving) {
+      if (!designing && !editing && !saving) {
         if (!background) retry();
         else message(t('Actualisation interrompue', 'توقّف تحديث النتائج'));
       }
     } finally {
-      if (box.isConnected && !editing && !saving && f?.enabled && current())
-        timer = setTimeout(() => {
-          if (box.isConnected && !editing && !saving) load(undefined, true);
-        }, 25000);
+      schedule();
     }
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (box.isConnected && !designing && !editing && !saving && f?.enabled && current())
+      timer = setTimeout(() => {
+        if (box.isConnected && !designing && !editing && !saving) load(undefined, true);
+      }, 25000);
   }
   const pairInputs = (value, key, max) =>
     ['fr', 'ar']
@@ -453,6 +478,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     editing = true;
     dirty(true);
     box.innerHTML = `<h3>${t('Modifier l’enquête', 'تحرير الاستبيان')}</h3><p>${!admin ? t('Le lien reste le même et les résultats des questions conservées restent disponibles. Pour changer de sujet, ajoutez une question.', 'يبقى الرابط كما هو وتظل نتائج الأسئلة الباقية متاحة. إذا تغيّر موضوع السؤال، أضف سؤالًا جديدًا.') : t('Chaque modification enregistrée crée une version. Le lien reste le même. Les statistiques suivent les questions conservées. Une question retirée est masquée dans toutes les versions. Pour changer de sujet, ajoutez une nouvelle question.', 'يُنشئ الحفظ نسخة جديدة على الرابط نفسه، وتُحفظ نتائج الأسئلة الباقية. يختفي السؤال المحذوف من عرض كل النسخ. إذا تغيّر معنى السؤال، أضف سؤالًا جديدًا.')}</p>
+ ${studioActions()}
  <div class="field-message" role="alert"></div>
  ${!f.edition ? '<label>' + t('Adresse du projet', 'اسم المشروع في الرابط') + '<input dir="ltr" required maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{1,79}" data-key="slug" value="' + esc(slug) + '"></label>' : ''}
  <details><summary>${t('Titre et introduction', 'العنوان والمقدمة')}</summary>${['name', 'title', 'intro'].map((k, i) => '<h4>' + [t('Nom', 'الاسم'), t('Titre', 'العنوان'), t('Offre', 'العرض')][i] + '</h4><div class="lab-grid">' + pairInputs(spec[k], k, [240, 500, 900][i]) + '</div>').join('')}</details>
@@ -589,10 +615,62 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
   let original;
   box.onclick = async (e) => {
     const action = e.target.closest('[data-field]')?.dataset.field;
-    if (!action || saving) return;
+    if (!action || saving || designing) return;
     const [k, index, j] = action.split(':'),
       i = +index,
       qs = spec?.questions;
+    if (admin && qs?.length && (k === 'preview' || (k === 'design' && current()))) {
+      designing = true;
+      dirty(true);
+      clearTimeout(timer);
+      const control = e.target.closest('[data-field]');
+      control.disabled = true;
+      const before = control.textContent;
+      control.textContent = t('Chargement…', 'جارٍ التحميل…');
+      try {
+        const endpoint = url + '&design=1';
+        const record = await request(endpoint);
+        if (!box.isConnected) return;
+        const settings = f.settings || {};
+        const icon =
+          p.icon ||
+          'data:image/svg+xml;charset=utf-8,' +
+            encodeURIComponent(window.ResearchModel.emblem({ sector: spec.logo, h: spec.h }));
+        await openStudio({
+          box,
+          lang,
+          t,
+          esc,
+          slug,
+          record,
+          canEdit: current(),
+          tab: k,
+          snapshot: {
+            ...spec,
+            icon,
+            minutes: settings.minutes,
+            once: settings.once,
+            email: settings.email,
+            editable: settings.editAllowed ?? settings.once,
+            until: settings.editUntil,
+          },
+          save: async (payload) => {
+            const saved = await request(endpoint, payload);
+            onDesign?.(saved.appearance);
+            return saved;
+          },
+        });
+      } catch {
+        message(t('Aperçu indisponible. Réessayez.', 'تعذّر تحميل المعاينة. حاول مجددًا.'));
+      } finally {
+        control.disabled = false;
+        control.textContent = before;
+        designing = false;
+        dirty(editing);
+        schedule();
+      }
+      return;
+    }
     if (k === 'reload') return load();
     if (k === 'clear-until' && admin && current()) {
       query('[data-until]').value = '';
