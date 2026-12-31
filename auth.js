@@ -226,5 +226,7 @@
     if (!current) setTimeout(() => { const s = $('lgUser'); if (s && !principal && document.documentElement.classList.contains('auth-locked')) s.focus(); }, 50);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.PaygAuth = { expired: expired, reconnect: lock, logout: logout, user: () => current, isAdmin: () => !!(current && current.admin), client: getClient };
+  // Only the verified session grants export access. MDA retains ordinary project permissions.
+  const canPresent = () => !!current && (current.admin === true || current === byName('MDA'));
+  window.PaygAuth = { expired, reconnect: lock, logout, user: () => current, isAdmin: () => !!(current && current.admin), canPresent, client: getClient };
 })();

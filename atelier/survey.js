@@ -30,8 +30,8 @@
       form,
       'p',
       t(
-        'Étude de fin d’études. Répondez une seule fois. Les questions sont facultatives. Ne saisissez ni nom, ni coordonnées, ni donnée sensible.',
-        'استبيان لمشروع تخرج. شارك مرة واحدة فقط. الإجابة عن الأسئلة اختيارية. لا تكتب اسمك أو بيانات الاتصال أو أي معلومات حساسة.',
+        'Étude de fin d’études. Répondez une seule fois. Les questions sont facultatives.',
+        'استبيان لمشروع تخرج. شارك مرة واحدة فقط. الإجابة عن الأسئلة اختيارية.',
       ),
     );
     const fields = questions.map(({ q, type }, i) => {

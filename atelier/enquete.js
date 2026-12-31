@@ -325,7 +325,7 @@
         ${!demo && (spec.once || allowed()) ? `<p class="mr-policy">${spec.once ? t('Une seule participation. ', 'مشاركة واحدة فقط. ') : ''}${allowed() ? editText() : t('Envoi définitif.', 'الإرسال نهائي.')}</p>` : ''}
         ${spec.email ? `<p class="mr-policy">${t('Votre adresse e-mail sera demandée à la fin et restera confidentielle.', 'سنطلب بريدك الإلكتروني في النهاية ونحافظ على خصوصيته.')}</p>` : ''}
         <button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} <span>${next}</span></button>
-        <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire. Évitez les coordonnées dans les textes libres.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي. تجنّب كتابة بيانات الاتصال في الإجابات النصية.')} ${demo ? '' : t('La durée de participation est mesurée.', 'نقيس مدة المشاركة في الاستبيان.')}</p>`
+        <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي.')}</p>`
         }
         </div>
         <div class="hero-visual">${crest}<div class="visual-card"><button id="projectEntry" type="button" class="visual-icon project-logo-wrap" aria-label="${text(spec.name)}"><img src="${heroIcon}" alt=""></button><div><span>${text(spec.name)}</span><small>${t('Étude de faisabilité · Mauritanie', 'دراسة جدوى · موريتانيا')}</small></div></div></div></section>`;

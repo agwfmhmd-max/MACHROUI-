@@ -70,7 +70,7 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
   root.innerHTML = `<style>${css}</style><dialog id="mr-studio" dir="${lang === 'ar' ? 'rtl' : 'ltr'}" aria-labelledby="studio-title">
  <div class="bar">
   <div class="brand"><strong id="studio-title">${esc(snapshot.name[lang])}</strong>
-   <small>${t('Aperçu privé · Aucune réponse ni durée enregistrée', 'معاينة خاصة · لا تُسجّل الإجابات أو مدّة المشاركة')}</small></div>
+   <small>${t('Aperçu privé · Aucune réponse enregistrée', 'معاينة خاصة · لن تُحتسب إجاباتك')}</small></div>
   ${action('close', t('Fermer', 'إغلاق') + ' ×')}
  </div>
  <div class="tabs">${action('preview', preview)}${canEdit ? action('design', design) + action('thanks', thanks) : ''}</div>

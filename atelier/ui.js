@@ -206,7 +206,9 @@
 
     catalog = { assignments: data.assignments || [], trash: data.trash || [] };
   };
+  const canPresent = () => Boolean(window.PaygAuth?.canPresent?.());
   function setSolar(value) {
+    document.querySelector('[data-export="pptx"]')?.classList.toggle('hidden', !value || !canPresent());
     if (solarAccess === value) return;
     solarAccess = value;
     if (value) {
@@ -1806,7 +1808,10 @@
      .lines.join(' '),
  )}</p></div>${sectionsHTML(O.analytical(p, locale()).filter((s) => s.group === 'finance'))}`;
   }
-  const canPresent = () => Boolean(window.PaygAuth?.isAdmin?.());
+  const presentationButton = () =>
+    canPresent()
+      ? btn('download:slides', t('Télécharger PowerPoint', 'تنزيل PowerPoint'), 'file-powerpoint', 'ppt-download')
+      : '';
   function chapterHTML(items) {
     return items
       .map(
@@ -1826,10 +1831,11 @@
       p.kind === 'solar'
         ? parts.map((item) => ({ heading: item.heading, items: [item] }))
         : O.dossier(p, parts).chapters;
-    return `${administration() ? '<div class="box" id="documentSetup"></div>' : ''}<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
- <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : ''}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
+    return `<div class="box" id="reportDownloads"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
+ <div class="actions">${btn('download:word', 'Word', 'file-word', 'primary')}${presentationButton()}${canPresent() && p.kind !== 'solar' ? btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard') : ''}${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
+ ${administration() ? '<div class="box" id="documentSetup"></div>' : ''}
  <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}">${emblem(p)}<h2>${esc(p.title)}</h2>${previewChapters.map((c, i) => '<details data-chapter="' + i + '" ' + (i ? '' : 'open') + '><summary>' + esc(c.heading) + '</summary><div>' + (i ? '' : chapterHTML(c.items)) + '</div></details>').join('')}</article>`;
   }
 
@@ -2019,6 +2025,7 @@
     previewChapters = [];
     if (!db) return;
     if (!study()) {
+      setSolar(false);
       delete document.documentElement.dataset.studioView;
       document.documentElement.classList.add('other-study', 'studio-detail');
       document.title = 'MACHROUI';
@@ -2070,18 +2077,28 @@
             timeline: t('Trésorerie • 60 mois', 'الخزينة • 60 شهرًا'),
           }
         : {}),
-      output: t('Rapport • Word & PowerPoint', 'التقرير • Word وPowerPoint'),
+      output: canPresent()
+        ? t('Rapport • Word & PowerPoint', 'التقرير • Word وPowerPoint')
+        : t('Rapport • Word & PDF', 'التقرير • Word وPDF'),
     };
     const heading = M.labelsFor(p, locale());
-    const tools = solar
+    const quick = tab === 'home' ? presentationButton() : '';
+    const reports = solar
       ? ''
       : btn(
           'tab:output',
           t('Rapport et export', 'التقرير والتصدير'),
           'file-lines',
           tab === 'output' ? 'selected' : '',
-        ) + btn('tab:manage', names.manage, 'users', tab === 'manage' ? 'selected' : '');
-    host.innerHTML = `<div class="lab-bar">${picker()}${tools}${btn('tab:assistant', t('Nouvelle idée • IA', 'فكرة جديدة • المساعد الذكي'), 'wand-magic-sparkles', 'primary')}</div>
+        );
+    const tools = member
+      ? quick && quick + reports
+      : picker() +
+        quick +
+        reports +
+        (solar ? '' : btn('tab:manage', names.manage, 'users', tab === 'manage' ? 'selected' : '')) +
+        btn('tab:assistant', t('Nouvelle idée • IA', 'فكرة جديدة • المساعد الذكي'), 'wand-magic-sparkles', 'primary');
+    host.innerHTML = `${tools ? `<div class="lab-bar">${tools}</div>` : ''}
  <div id="cloudState" role="status" class="cloud-state"></div>
  ${
    solar
@@ -2099,7 +2116,7 @@
     if (member) {
       host
         .querySelectorAll(
-          '.lab-bar,.library-title + .projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
+          '.library-title + .projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
         )
         .forEach((n) => n.remove());
     }
@@ -2344,8 +2361,8 @@
       if (k === 'pick' && !persist({ ...db, active: Number(v) })) return;
       tab = k === 'tab' ? v : 'home';
       render();
-      const focus = k === 'solar' ? 'module-financials' : tab === 'results' ? 'fieldPanel' : 'atelier';
-      ($(focus) || host).scrollIntoView();
+      const focus = k === 'solar' ? 'module-financials' : { results: 'fieldPanel', output: 'reportDownloads' }[tab];
+      ((focus && $(focus)) || host).scrollIntoView();
       return;
     }
     if (k === 'modules') {
@@ -2653,7 +2670,15 @@
       parts = report(p),
       index = db.active;
     exporting = true;
-    info(t('Préparation du fichier…', 'جارٍ إعداد الملف…'));
+    const button = host.querySelector(`[data-do="download:${type}"]`);
+    const label = button?.innerHTML;
+    const message = t('Préparation du fichier…', 'جارٍ إعداد الملف…');
+    if (button) {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = message;
+    }
+    info(message);
     try {
       const word = type === 'word';
       p = { ...p, documents: await docOptions(p.logoId) };
@@ -2675,7 +2700,7 @@
           : type === 'defense'
             ? await O.slides(p, O.defense(p, parts))
             : await O[type](p, parts);
-      if (token === job) {
+      if (token === job && (word || canPresent())) {
         O.download(
           blob,
           'MACHROUI-' +
@@ -2691,6 +2716,11 @@
       if (token === job) info(t('Export impossible. Réessayez.', 'تعذر التصدير. أعد المحاولة.'), true);
     } finally {
       exporting = false;
+      if (button?.isConnected) {
+        button.innerHTML = label;
+        button.removeAttribute('aria-busy');
+        button.disabled = false;
+      }
     }
   }
   window.addEventListener('beforeunload', (e) => {

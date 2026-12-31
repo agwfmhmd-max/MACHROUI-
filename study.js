@@ -404,8 +404,11 @@
     if (window.PAYG_ASSETS) return Promise.resolve();
     return new Promise((resolve) => { const s = document.createElement('script'); s.src = 'assets.js'; s.onload = () => resolve(); s.onerror = () => resolve(); document.head.appendChild(s); });
   }
+  const solarPresentationAllowed = () =>
+    window.PaygAuth?.canPresent?.() && window.ResearchStudio?.solarAllowed?.();
   async function exportDoc(kind, sheets) {
     if (docBusy) return; docBusy = true;
+    const owner = window.PaygAuth?.user?.();
     let documents;
     const btn = document.querySelector('[data-export="' + kind + '"]'), lbl = btn ? btn.querySelector('span') : null, old = lbl ? lbl.textContent : '';
     if (lbl) lbl.textContent = lang() === 'ar' ? 'جارٍ الإنشاء…' : 'Génération…';
@@ -418,7 +421,11 @@
         download('rapport_etude_faisabilite_payg_' + stamp() + '.docx', new Blob(parts, { type: window.PaygReport.MIME }));
       } else {
         if (!window.PaygPptx) throw new Error('pptx');
-        await window.PaygPptx.write({...docContext(),documents}, 'soutenance_etude_faisabilite_payg_' + stamp() + '.pptx');
+        if (!solarPresentationAllowed() || owner !== window.PaygAuth.user()) return;
+        const { bytes } = await window.PaygPptx.build({...docContext(),documents});
+        if (!solarPresentationAllowed() || owner !== window.PaygAuth.user()) return;
+        download('soutenance_etude_faisabilite_payg_' + stamp() + '.pptx',
+          new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
       }
     } catch (err) {
       console.error('[export-' + kind + ']', err);
@@ -430,6 +437,7 @@
   }
 
   function doExport(kind) {
+    if (kind === 'pptx' && !solarPresentationAllowed()) return;
     recomputeAll();
     const sheets = E.buildExport(state, indicators, results, surveyDate());
     if (kind === 'csv') download('etude_faisabilite_payg_' + stamp() + '.csv', new Blob([E.toCSV(sheets)], { type: 'text/csv;charset=utf-8' }));
@@ -440,7 +448,6 @@
     } else if (kind === 'docx') {
       exportDoc('docx', sheets);
     } else if (kind === 'pptx') {
-      if (!(window.PaygAuth && window.PaygAuth.isAdmin && window.PaygAuth.isAdmin())) return; // PowerPoint : superviseur principal (MDA) uniquement
       exportDoc('pptx', sheets);
     } else if (kind === 'pdf') {
       let h = '<h1 style="font-size:18px;margin:0 0 4px">' + esc(t().printTitle) + '</h1><p style="font-size:11px;margin:0 0 12px">' + esc(E.MODEL_DATE) + ' — ' + esc(lang() === 'ar' ? 'جميع البيانات مصنفة: فعلية / تقدير / فرضية / محاكاة.' : 'chaque donnée est classée : enquête / estimation / hypothèse / simulation.') + '</p>';

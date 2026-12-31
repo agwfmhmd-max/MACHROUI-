@@ -259,6 +259,14 @@ html.light #atelier {
 #atelier button.primary:hover {
   background: #006250;
 }
+#atelier button.ppt-download {
+  border-color: #b43e1c;
+  background: #b43e1c;
+  color: #fff;
+}
+#atelier button.ppt-download:hover {
+  background: #953417;
+}
 #atelier :disabled {
   opacity: 0.77;
   cursor: default;
