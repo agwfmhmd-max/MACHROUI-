@@ -129,67 +129,190 @@
     return 'حوالي ' + minutes + (minutes % 100 >= 3 && minutes % 100 <= 10 ? ' دقائق' : ' دقيقة');
   }
   function progressNote(n) {
-    if (previous) return t('Mise à jour de votre réponse', 'مراجعة إجاباتك');
-    if (idx === n - 1) return t('Dernière question', 'السؤال الأخير');
+    if (previous) return t('Relisez vos réponses à votre rythme', 'راجع إجاباتك على مهلك');
     if (idx === 0) return t('Votre avis compte', 'مرحبًا بيك، رأيك يهمّنا');
-    if (n - idx === 2) return t('Vous y êtes presque', 'اقتربت من النهاية');
-    if (idx / n >= 0.75) return t('Encore un petit effort', 'بقي القليل، شكرًا لك');
-    if (idx === Math.floor(n / 2)) return t('À mi-parcours', 'وصلت إلى المنتصف');
-    if (idx / n > 0.5) return t('Plus de la moitié du parcours', 'تجاوزت منتصف الاستبيان');
-    if (idx / n >= 0.25) return t('Merci pour votre temps', 'يعطيك الصحّة على وقتك');
-    return t('À votre rythme', 'خذ وقتك في الإجابة');
+    if (idx === n - 1) return t('Merci pour votre confiance', 'شكرًا لثقتك بنا');
+    if (idx / n >= 0.75) return t('Merci pour votre temps', 'يعطيك الصحّة على وقتك');
+    if (idx / n >= 0.5) return t('Chaque détail compte', 'كلّ تفصيل يهمّنا');
+    if (idx / n >= 0.25) return t('Votre expérience nous éclaire', 'نتعلّم من تجربتك');
+    return t('Prenez votre temps', 'خذ وقتك في الإجابة');
   }
-  function remaining(n) {
-    const count = n - idx - 1;
-    if (!count) return t('Vérifiez votre réponse avant de terminer', 'راجع إجابتك قبل الإنهاء');
-    if (count === 1) return t('Une dernière question ensuite', 'بعد هذا السؤال يبقى سؤال واحد');
-    const unit = count === 2 ? 'سؤالان' : count < 11 ? count + ' أسئلة' : count + ' سؤالًا';
-    return t(count + ' questions après celle-ci', 'بعد هذا السؤال يتبقّى ' + unit);
+
+  function progressPanel(n, pct) {
+    return `<div class="survey-progress">
+      <div class="mr-flight">
+        <strong>${progressNote(n)}</strong>
+        <svg class="mr-plane" viewBox="0 0 228 80" aria-hidden="true" fill="none">
+          <path d="M2 52C45 92 102 48 84 32S56 59 112 57Q138 56 161 37" stroke="#abe8dc" stroke-width="1.7" stroke-dasharray="4 6" stroke-linecap="round"/>
+          <g fill="#ffdb89"><path d="M123 9q1 9 8 9-7 1-8 9-1-8-8-9 7 0 8-9M203 48q1 6 6 7-5 0-6 6-1-6-6-6 5-1 6-7"/>
+            <circle cx="56" cy="32" r="2"/><circle cx="215" cy="29" r="1.7"/><circle cx="132" cy="68" r="1.5"/></g>
+          <g class="paper-wing" stroke-linejoin="round">
+            <path d="M144 28 207 8 183 65 169 44 152 54 158 36Z" fill="#43b9aa" opacity=".35" transform="translate(1 4)"/>
+            <path d="m144 28 63-20-50 30Z" fill="#fff9e8"/>
+            <path d="m157 38 50-30-54 46Z" fill="#77ccbf"/>
+            <path d="m153 54 12-14 9 6Z" fill="#14877e"/>
+            <path d="m165 40 42-32-24 55Z" fill="#ffd17f"/>
+            <path d="m165 40 42-32-28 40Z" fill="#ffe6a9"/>
+          </g>
+        </svg>
+      </div>
+      <div class="mr-meter">
+        <div class="progress-track" role="progressbar" aria-label="${t('Progression', 'التقدم')}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${idx + 1}" aria-valuetext="${t('Question ', 'السؤال ') + (idx + 1) + t(' sur ', ' من ') + n}">
+          <span style="width:${pct}%"></span>
+        </div>
+        <bdi class="step-rate" dir="ltr" aria-hidden="true">${pct}%</bdi>
+      </div>
+    </div>`;
   }
+
+  // Keep the examples independent of the respondent's answers.
+  function researchNote() {
+    const examples = {
+      'solar-payg': [
+        'Pour une famille qui envisage de s’équiper en énergie solaire, la date à laquelle tombe une mensualité peut compter autant que son montant.',
+        'حين تفكّر أسرة في اقتناء نظام شمسي، قد يكون موعد دفع القسط مهمًا لها بقدر قيمة القسط نفسه.',
+      ],
+      takaful: [
+        'Pour un éleveur touché par la sécheresse, recevoir une aide à temps peut faire toute la différence lorsqu’il faut nourrir le troupeau.',
+        'حين يشتدّ الجفاف، قد يصنع وصول التعويض في الوقت المناسب فرقًا كبيرًا لمربّي ماشية يحتاج إلى شراء العلف.',
+      ],
+      'paiement-qr': [
+        'Au comptoir, comment le client et le commerçant peuvent-ils tous deux avoir la certitude qu’un paiement par QR code a bien abouti ?',
+        'من التفاصيل التي تهمّنا أن يطمئنّ التاجر والزبون معًا إلى نجاح الدفع بالرمز قبل أن يغادر الزبون المحل.',
+      ],
+      'recyclage-plastique': [
+        'Pour une famille prête à trier ses plastiques, un point de collecte sur le chemin du marché peut changer une habitude quotidienne.',
+        'قد يكون وجود نقطة لجمع البلاستيك في الطريق إلى السوق هو ما يجعل فرزه عادة يومية لدى أسرة كاملة.',
+      ],
+      impression: [
+        'Un étudiant qui doit rendre un dossier tôt le matin peut avoir besoin d’une borne accessible avant l’ouverture des boutiques.',
+        'قد يحتاج طالب إلى طباعة بحثه قبل موعد تسليمه صباحًا، فيصبح وقت إتاحة الطباعة مهمًا له بقدر تكلفتها.',
+      ],
+      'achats-groupes': [
+        'Une commande groupée peut réduire le prix d’un produit. Encore faut-il que le lieu de retrait et les quantités conviennent aux familles.',
+        'قد يخفّض الشراء الجماعي سعر السلعة، لكن استفادة الأسرة منه تتوقّف أيضًا على الكمية المطلوبة وقرب مكان الاستلام.',
+      ],
+      'consignes-colis': [
+        'Pour une personne qui travaille toute la journée, pouvoir retirer un colis près de chez elle en rentrant le soir peut être décisif.',
+        'قد تبدأ فائدة خزانة الطرود لشخص يعمل طوال النهار من قدرته على استلام طرده قرب بيته في طريق عودته مساءً.',
+      ],
+      'cuisines-partagees': [
+        'Pour une personne qui prépare ses premières commandes, pouvoir réserver une cuisine au bon moment peut l’aider à tenir ses engagements.',
+        'من يبدأ مشروعًا لإعداد الوجبات قد يحتاج إلى مطبخ مجهّز لبضع ساعات فقط، في توقيت يناسب تسليم طلباته.',
+      ],
+      'parking-vertical': [
+        'À Nouakchott, le temps nécessaire pour récupérer sa voiture peut peser autant que le prix d’une place de stationnement.',
+        'في نواكشوط، قد يهمّ السائق أن يستعيد سيارته بسرعة بقدر ما يهمّه أن يجد موقفًا بسعر مناسب.',
+      ],
+      'centrales-mobiles': [
+        'Sur un chantier éloigné, l’utilité d’une centrale solaire mobile dépend aussi du moment où elle arrive et du temps nécessaire à son installation.',
+        'في موقع عمل بعيد، قد تتوقّف فائدة المحطة الشمسية المتنقلة على سرعة إيصالها وتجهيزها في الوقت الذي يحتاجها فيه الفريق.',
+      ],
+      'chariots-solaires': [
+        'Pour un vendeur ambulant, une bonne journée de travail peut dépendre de la facilité à déplacer le chariot et de son autonomie jusqu’au soir.',
+        'قد تهمّ البائع المتجوّل سهولة تحريك العربة بين الأسواق، وقدرتها على تشغيل معدّاته حتى نهاية يوم العمل.',
+      ],
+      'toitures-reflechissantes': [
+        'Pour les habitants d’une maison, l’intérêt d’un toit réfléchissant se mesure aussi au confort ressenti pendant les heures les plus chaudes.',
+        'عندما تشتدّ حرارة الظهيرة، تظهر قيمة السقف العاكس في الراحة التي يشعر بها أهل البيت داخل غرفهم.',
+      ],
+      'equipements-usage': [
+        'Pour un artisan qui reçoit des commandes irrégulières, pouvoir payer une machine uniquement les jours où il en a besoin peut changer ses choix.',
+        'قد يختلف قرار الحرفي الذي تتفاوت طلباته من أسبوع لآخر عندما تتاح له إمكانية الدفع مقابل أيام استخدام الآلة فقط.',
+      ],
+      'assurance-peche': [
+        'Pour une famille de pêcheurs, plusieurs jours sans sortie en mer peuvent bouleverser le budget de la semaine.',
+        'قد تغيّر بضعة أيام يتعذّر فيها الخروج إلى البحر ميزانية أسرة كاملة تعيش من الصيد التقليدي.',
+      ],
+      'assurance-climat': [
+        'Une même saison de pluies irrégulières peut avoir des conséquences très différentes pour une famille qui cultive la terre et une autre qui élève du bétail.',
+        'قد يختلف أثر تأخّر الأمطار على أسرة تنتظر موسم الزراعة عن أثره على أسرة تنتقل بماشيتها بحثًا عن المرعى.',
+      ],
+      'charbon-actif': [
+        'Entre la récupération des noyaux de dattes et la fabrication de charbon actif, il faut comprendre les besoins de ceux qui utiliseront ce matériau.',
+        'في دراستنا لتحويل نوى التمر إلى كربون منشّط، نحتاج إلى فهم ما ينتظره من سيستخدم هذا المنتج من حيث الجودة والسعر.',
+      ],
+      'isolation-laine': [
+        'Pour choisir un isolant en laine de mouton, les familles peuvent s’intéresser aussi bien au confort dans la maison qu’à la durée de vie des panneaux.',
+        'عند اختيار ألواح العزل من صوف الأغنام، قد تهتمّ الأسرة بمدى الراحة داخل المنزل وبعدد السنوات التي تدوم فيها الألواح.',
+      ],
+      'materiaux-coquilles': [
+        'Pour les personnes qui aménagent une cour ou un trottoir, la résistance d’un pavé à base de coquilles au fil des années est une question concrète.',
+        'حين يختار شخص بلاطًا مصنوعًا من الأصداف لفناء منزله، يهمّه أن يعرف كيف سيصمد أمام الاستخدام اليومي لسنوات.',
+      ],
+    };
+    const entry = Object.hasOwn(examples, slug) ? examples[slug] : null;
+    return entry
+      ? t(...entry)
+      : t(
+          'Un détail de votre quotidien peut nous faire découvrir un besoin auquel nous n’avions pas pensé en préparant cette étude.',
+          'قد يلفت تفصيل من تجربتك اليومية انتباهنا إلى حاجة لم تخطر ببالنا حين بدأنا إعداد هذه الدراسة.',
+        );
+  }
+
   function finish() {
     const heading = demo
       ? t('Merci d’avoir essayé le questionnaire', 'شكرًا لتجربة الاستبيان')
-      : previous
-        ? t('Merci pour votre mise à jour', 'شكرًا لتحديث إجاباتك')
-        : t('Merci d’avoir fait partie de cette expérience ❤️', 'شكراً لأنك كنت جزءاً من هذه التجربة ❤️');
+      : t('Un grand merci de toute notre équipe', 'لك منّا خالص الامتنان');
     const state = demo
       ? t('Aperçu · Aucune réponse enregistrée', 'معاينة تجريبية · لم تُحفظ أي إجابة')
       : previous
         ? t('Modifications enregistrées', 'حُفظت تعديلاتك')
         : t('Réponse enregistrée', 'تم استلام إجاباتك');
-    const note = demo
-      ? t(
-          'Cette démonstration est terminée. Aucune donnée n’a été envoyée à l’équipe.',
-          'انتهت المعاينة دون إرسال أي بيانات إلى فريق البحث.',
-        )
-      : previous
-        ? t(
-            'Vos corrections ont été prises en compte. Votre participation reste comptée une seule fois.',
-            'اعتمدنا التعديلات على ردّك الأصلي. وستُحتسب مشاركتك مرة واحدة فقط.',
-          )
-        : t(
-            'Votre contribution nous aide à mieux comprendre les besoins en Mauritanie et à évaluer la faisabilité de ce projet.',
-            'تساعدنا إجاباتك على فهم احتياجات الناس في موريتانيا وتقييم جدوى هذا المشروع.',
-          );
+    const paragraphs = demo
+      ? [
+          t(
+            'Cette démonstration est terminée. Aucune donnée n’a été envoyée à l’équipe.',
+            'انتهت المعاينة دون إرسال أي بيانات إلى فريق البحث.',
+          ),
+        ]
+      : [
+          previous
+            ? t(
+                'Merci d’avoir pris le temps de relire et de préciser vos réponses. Nous avons bien pris en compte vos corrections et votre participation ne sera comptée qu’une fois.',
+                'نقدّر عودتك لمراجعة إجاباتك وحرصك على دقّتها. حفظنا تعديلاتك على ردّك الأصلي، وستُحتسب مشاركتك مرة واحدة فقط.',
+              )
+            : t(
+                'En préparant notre projet de fin d’études, nous voulions comprendre ce qui compte vraiment pour vous. Merci de nous avoir consacré un peu de votre journée et de nous avoir fait confiance.',
+                'حين بدأنا إعداد مشروع تخرّجنا، أردنا أن نفهم ما يهمّك في حياتك اليومية. شكرًا لأنك خصّصت لنا من وقتك وشاركتنا رأيك بكلّ ثقة.',
+              ),
+          researchNote(),
+          t(
+            'Nous lirons vos réponses avec celles des autres participants pour revoir nos idées et rapprocher notre projet des besoins réels en Mauritanie.',
+            'سنقرأ إجاباتك إلى جانب آراء بقية المشاركين، ونراجع على ضوئها أفكارنا ليكون مشروعنا أقرب إلى احتياجات الناس في موريتانيا.',
+          ),
+        ];
     view.innerHTML = `<section class="surface-card mr-done mr-thanks" aria-labelledby="thanks-heading">
       <div class="thanks-sky" aria-hidden="true">
-      <svg viewBox="0 0 600 132" preserveAspectRatio="none" width="600" height="132">
-        <path fill="#237f81" d="M0 41Q85 37 218 96T600 34V132H0Z"/>
-        <path fill="#eaba73" d="M0 110Q114 63 265 105T600 50V132H0Z"/>
-        <path fill="#155664" d="M0 69Q93 72 230 109T600 75V132H0Z"/>
-        <path fill="var(--panel)" d="M0 92Q300 159 600 92V136H0Z"/>
-      </svg>
-      <svg class="thanks-seal" viewBox="0 0 150 118" width="150" height="118" fill="none" stroke-linecap="round">
-        <g stroke="#ffe0a4" stroke-width="2"><path d="m21 35 6 6m96 0 6-6M46 16l3 7m52 0 3-7M75 9v8M13 69h8m108 0h8"/></g>
-        <circle cx="75" cy="68" r="43" fill="#fbefd8" stroke="#f7c77d" stroke-width="3"/>
-        <circle cx="75" cy="68" r="34" fill="#08766a"/>
-        <path class="thanks-check" d="m58 68 11 11 23-24" stroke="white" stroke-width="6" stroke-linejoin="round" pathLength="1"/>
-      </svg></div>
-      <div class="thanks-copy"><span class="thanks-state" role="status">${state}</span>
-      <h1 tabindex="-1" id="thanks-heading">${heading}</h1><p>${note}</p>
-      ${previous && !demo ? `<p class="mr-gratitude">${t('Merci d’avoir fait partie de cette expérience ❤️', 'شكراً لأنك كنت جزءاً من هذه التجربة ❤️')}</p>` : ''}
-      <div class="thanks-team"><small>${t('Avec la gratitude de l’équipe de recherche', 'مع خالص التقدير من فريق البحث')}</small><strong>${text(spec.name)}</strong></div>
-      ${allowed() && !demo ? `<p class="mr-edit-note">${editText()}</p><button class="button button-primary" id="revise">${t('Modifier mes réponses', 'تعديل إجاباتي')}</button><p id="warn" role="status"></p>` : ''}
+        <svg viewBox="0 0 460 126" class="thanks-letter" fill="none">
+          <g stroke="#91d8cd" stroke-dasharray="3 6" stroke-linecap="round" opacity=".8">
+            <path d="M0 60C86 150 156 6 110 26S133 91 189 61"/>
+            <path d="M270 64C345 18 394 125 361 96S408 31 460 57"/>
+          </g>
+          <g fill="#ffda8d">
+            <path d="M146 26q1 10 10 11-9 1-10 11-2-10-10-11 8-1 10-11M308 57q1 12 11 13-10 1-11 13-2-12-12-13 10-1 12-13M337 23q1 6 6 7-5 0-6 7-1-7-7-7 6-1 7-7M110 80q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8"/>
+            <circle cx="164" cy="72" r="2"/><circle cx="291" cy="34" r="2.4"/><circle cx="83" cy="44" r="2"/><circle cx="323" cy="96" r="1.5"/>
+          </g>
+          <path d="M177 56 225 19Q230 15 235 19L283 56V109H177Z" fill="#d69943"/>
+          <path d="m177 56 51 43 55-43" fill="#b77935"/>
+          <g class="mr-letter-paper">
+            <rect x="190" y="23" width="80" height="79" rx="6" fill="#fffcf2"/>
+            <path d="M230 61C226 58 215 51 215 43a8 8 0 0 1 15-4 8 8 0 0 1 15 4C245 51 234 58 230 61Z" fill="#ec6563"/>
+            <path d="M211 70h38m-31 7h24" stroke="#9accc2" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <path d="M177 56 230 91 283 56V107q0 6-6 6h-94q-6 0-6-6Z" fill="#efb95d"/>
+          <path d="M177 56v51q0 6 6 6h94q6 0 6-6V56l-53 34Z" fill="#ffd989"/>
+          <path d="m179 111 46-34q5-4 10 0l46 34q-1 2-5 2h-93q-3 0-4-2" fill="#fff0bf"/>
+          <path d="M177 56 220 84m63-28-43 28" stroke="#fff2ca" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="thanks-copy">
+        <span class="thanks-state" role="status"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="m6 10 3 3 5-6"/></svg>${state}</span>
+        <h1 tabindex="-1" id="thanks-heading">${heading}</h1>
+        <div class="mr-letter-text">${paragraphs.map((line) => `<p>${line}</p>`).join('')}</div>
+        ${!demo ? `<p class="mr-gratitude">${t('Merci d’avoir fait partie de cette expérience ❤️', 'شكراً لأنك كنت جزءاً من هذه التجربة ❤️')}</p>` : ''}
+        <div class="thanks-team"><small>${t('L’équipe de recherche de l’ISCAE', 'فريق البحث بالمعهد العالي للمحاسبة وإدارة المؤسسات')}</small><strong dir="auto">${text(spec.name)}</strong></div>
+        ${allowed() && !demo ? `<p class="mr-edit-note">${editText()}</p><button class="button button-primary" id="revise">${t('Modifier mes réponses', 'تعديل إجاباتي')}</button><p id="warn" role="status"></p>` : ''}
       </div></section>`;
     if ($('revise')) $('revise').onclick = resume;
   }
@@ -331,19 +454,7 @@
         ? `<label class="mr-revise">${t('Modifier ma réponse', 'تعديل إجاباتي')}
     <select id="jump" aria-label="${t('Aller à une question', 'انتقل إلى سؤال')}">${spec.questions.map((item, j) => `<option value="${j}" ${j === idx ? 'selected' : ''}>${j + 1} · ${text(item)}</option>`).join('')}</select></label>`
         : ''
-    }<div class="survey-progress">
-    <svg class="mr-waves" aria-hidden="true" viewBox="0 0 270 90" fill="none" stroke="currentColor">
-    <path d="M0 85Q130 80 210 10T310 17"/><path d="M0 90Q130 85 210 15T310 22"/><path d="M0 95Q130 90 210 20T310 27"/>
-    <path d="M20 -2Q70 92 218 48T320 30"/><path d="M20 5Q70 99 218 55T320 37"/>
-    </svg>
-    <div class="survey-topline"><div><span class="step-copy">${t('Question', 'السؤال')} <bdi dir="ltr">${idx + 1} / ${n}</bdi></span>
-      <strong>${progressNote(n)}</strong></div><span class="step-rate" dir="ltr">${pct}%</span></div>
-    <div class="progress-track" role="progressbar" aria-label="${t('Progression', 'التقدم')}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${idx + 1}">
-      <span style="width:${pct}%"></span>
-    </div>
-    <div class="mr-remaining"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      ${last ? '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>' : '<path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0"/>'}
-    </svg><span>${remaining(n)}</span></div></div>
+    }${progressPanel(n, pct)}
     <div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question" tabindex="-1">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
  ${last && !demo && needsEmail() ? `<label class="mr-email">${t('Adresse e-mail obligatoire', 'البريد الإلكتروني مطلوب')}<input id="participantEmail" type="email" dir="ltr" autocomplete="off" maxlength="254" required value="${esc(email)}" placeholder="nom@exemple.mr"></label>` : ''}
  <p class="mr-warn" role="alert" id="warn"></p>
