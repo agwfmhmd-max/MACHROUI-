@@ -30,6 +30,23 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
   };
   const current = () => version === f.edition;
   const link = () => location.origin + '/' + slug + '/Enquete';
+  function durationControl() {
+    const automatic = Math.ceil(spec.questions.length / 5.5);
+    return `<fieldset class="mr-duration">
+      <legend>${t('Durée affichée sur l’enquête', 'المدة الظاهرة في الاستبيان')}</legend>
+      <label class="mr-duration-row">${t('Estimation en minutes', 'المدة التقريبية بالدقائق')}
+        <input type="number" data-minutes min="1" max="32767" step="1" inputmode="numeric" dir="ltr" placeholder="${automatic}" value="${f.settings?.minutes ?? ''}">
+      </label>
+      <div class="mr-presets">${[1, 2, 3, 4, 5, ''].map((m) => button('duration:' + m, m === '' ? t('Automatique', 'تلقائي') : String(m))).join('')}</div>
+      <p>${t('Sans limite de temps. Le mode automatique estime la durée selon le nombre de questions.', 'هذه المدة للتقدير فقط. يحسب الوضع التلقائي المدة حسب عدد الأسئلة.')}</p>
+    </fieldset>`;
+  }
+  function reflectDuration() {
+    const input = query('[data-minutes]');
+    if (!input) return;
+    for (const item of box.querySelectorAll('[data-field^="duration:"]'))
+      item.setAttribute('aria-pressed', String(item.dataset.field === 'duration:' + input.value));
+  }
   function header() {
     const saved = !!f.edition;
     return `<div class="eyebrow">ISCAE · ${t('Enquête de terrain', 'الاستبيان الميداني')}</div><h3>${label(spec.name)}</h3>
@@ -44,7 +61,8 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
  ${saved ? `<div class="actions">${version > 1 ? button('prev', t('Version précédente', 'النسخة السابقة')) : ''}${!current() ? button('next', t('Version suivante', 'النسخة التالية')) + button('reload', t('Version actuelle', 'النسخة الحالية')) : ''}</div>` : ''}
  ${
    admin && current()
-     ? `<details class="mr-settings"><summary>${t('Accès et adresse e-mail', 'عدد المشاركات والبريد الإلكتروني')}</summary>
+     ? `<details class="mr-settings"><summary>${t('Durée, participations et e-mail', 'المدة وعدد المشاركات والبريد الإلكتروني')}</summary>
+${durationControl()}
 <label><input type="checkbox" style="width:auto" data-once ${f.settings?.once ? 'checked' : ''}> ${t('Une seule réponse', 'السماح برد واحد فقط')}</label>
 <label><input type="checkbox" style="width:auto" data-mail ${f.settings?.email ? 'checked' : ''}> ${t('Exiger une adresse e-mail', 'طلب البريد الإلكتروني عند الإرسال')}</label>
 <p>${t('Une seule participation par navigateur et, si demandé, par adresse e-mail. Le même navigateur peut modifier sa réponse. Les réponses anonymes antérieures restent distinctes.', 'يُطبّق الحد على المتصفح وعلى البريد أيضًا عند طلبه. يمكن تعديل الرد من المتصفح نفسه. تبقى الردود السابقة التي لم ترتبط بمتصفح منفصلة.')}</p>
@@ -181,6 +199,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       spec.questions.map((q, i) => '<p>' + (i + 1) + '. ' + label(q) + '</p>').join('') +
       '</details>' +
       (mode === 'results' && f.edition ? resultView() : '');
+    reflectDuration();
     // Build the individual response only if the principal actually opens it.
     if (admin)
       box.querySelectorAll('[data-detail]').forEach((node) => {
@@ -385,6 +404,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
   box.addEventListener('input', (e) => {
     const input = e.target,
       key = input.dataset.key;
+    if (input.matches('[data-minutes]')) return reflectDuration();
     if (!key) return;
     if (key === 'slug') {
       slug = input.value;
@@ -420,7 +440,9 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       !f.enabled &&
       query('[data-once]') &&
       (query('[data-once]').checked !== !!f.settings?.once ||
-        query('[data-mail]').checked !== !!f.settings?.email)
+        query('[data-mail]').checked !== !!f.settings?.email ||
+        query('[data-minutes]').value !== String(f.settings?.minutes ?? '') ||
+        !query('[data-minutes]').validity.valid)
     ) {
       query('.mr-settings').open = true;
       message(t('Appliquez les réglages avant de publier.', 'اضغط «تطبيق» لحفظ الإعدادات قبل النشر.'));
@@ -489,7 +511,14 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       i = +index,
       qs = spec?.questions;
     if (k === 'reload') return load();
+    if (k === 'duration' && admin && current()) {
+      query('[data-minutes]').value = index;
+      reflectDuration();
+      return;
+    }
     if (k === 'settings' && admin && current()) {
+      const duration = query('[data-minutes]');
+      if (!duration.reportValidity()) return;
       if (
         !f.edition &&
         !confirm(
@@ -500,7 +529,11 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         )
       )
         return;
-      const settings = { once: query('[data-once]').checked, email: query('[data-mail]').checked };
+      const settings = {
+        once: query('[data-once]').checked,
+        email: query('[data-mail]').checked,
+        minutes: duration.value === '' ? null : duration.valueAsNumber,
+      };
       saving = true;
       box.inert = true;
       clearTimeout(timer);
@@ -510,6 +543,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         await request(url, { prior: f.edition || 1, settings });
         saving = false;
         await load();
+        const summary = query('.mr-settings');
+        if (summary) summary.open = true;
         message(t('Paramètres enregistrés', 'حُفظت الإعدادات'));
       } catch {
         message(t('Échec. Actualisez la page.', 'تعذر الحفظ، حدّث الصفحة.'));

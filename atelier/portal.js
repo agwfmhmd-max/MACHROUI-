@@ -3,7 +3,7 @@ const config = require('../site-config');
 require('./plots');
 require('./editor');
 let sdk;
-window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec }) {
+window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onDuration }) {
   const $ = (id) => document.getElementById(id);
   const body = $('portalBody');
   let client,
@@ -91,7 +91,10 @@ window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec }) {
         dirty: (value) => (dirty = value),
         request,
         mode: 'results',
-        onCount: () => {},
+        onCount: (record) => {
+          if (admin && record.settings && !closed && record.version === record.edition)
+            onDuration?.(record.settings.minutes ?? null);
+        },
       });
     } catch {
       if (client) await client.auth.signOut({ scope: 'local' }).catch(() => {});

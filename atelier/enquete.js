@@ -75,6 +75,76 @@
       if ($('revise')) $('revise').disabled = false;
     }
   }
+  function durationLabel() {
+    const minutes = spec.minutes ?? Math.ceil(spec.questions.length / 5.5);
+    if (lang !== 'ar') return 'Environ ' + minutes + ' min';
+    if (minutes === 1) return 'حوالي دقيقة واحدة';
+    if (minutes === 2) return 'حوالي دقيقتين';
+    return 'حوالي ' + minutes + (minutes % 100 >= 3 && minutes % 100 <= 10 ? ' دقائق' : ' دقيقة');
+  }
+  function progressNote(n) {
+    if (previous) return t('Mise à jour de votre réponse', 'مراجعة إجاباتك');
+    if (idx === n - 1) return t('Dernière question', 'السؤال الأخير');
+    if (idx === 0) return t('Votre avis compte', 'رأيك يهمّنا');
+    if (n - idx === 2) return t('Encore deux questions', 'بقي سؤالان فقط');
+    if (idx / n >= 0.75) return t('Vous y êtes presque', 'اقتربت من النهاية');
+    if (idx === Math.floor(n / 2)) return t('À mi-parcours', 'وصلت إلى المنتصف');
+    if (idx / n > 0.5) return t('Plus de la moitié du parcours', 'تجاوزت منتصف الاستبيان');
+    if (idx / n >= 0.25) return t('Merci pour votre temps', 'شكرًا على وقتك');
+    return t('À votre rythme', 'خذ وقتك في الإجابة');
+  }
+  function finish() {
+    const heading = demo
+      ? t('Merci d’avoir essayé le questionnaire', 'شكرًا لتجربة الاستبيان')
+      : previous
+        ? t('Merci pour votre mise à jour', 'شكرًا لتحديث إجاباتك')
+        : t('Merci pour votre participation', 'شكرًا لوقتك ومشاركتك');
+    const state = demo
+      ? t('Aperçu · Aucune réponse enregistrée', 'معاينة تجريبية · لم تُحفظ أي إجابة')
+      : previous
+        ? t('Modifications enregistrées', 'حُفظت تعديلاتك')
+        : t('Réponse enregistrée', 'تم استلام إجاباتك');
+    const note = demo
+      ? t(
+          'Cette démonstration est terminée. Aucune donnée n’a été envoyée à l’équipe.',
+          'انتهت المعاينة دون إرسال أي بيانات إلى فريق البحث.',
+        )
+      : previous
+        ? t(
+            'Vos corrections ont été prises en compte. Votre participation reste comptée une seule fois.',
+            'اعتمدنا التعديلات على ردّك الأصلي. وستُحتسب مشاركتك مرة واحدة فقط.',
+          )
+        : t(
+            'Votre contribution nous aide à mieux comprendre les besoins en Mauritanie et à évaluer la faisabilité de ce projet.',
+            'تساعدنا إجاباتك على فهم احتياجات الناس في موريتانيا وتقييم جدوى هذا المشروع.',
+          );
+    view.innerHTML = `<section class="surface-card mr-done mr-thanks" aria-labelledby="thanks-heading">
+      <div class="thanks-sky" aria-hidden="true">
+      <svg viewBox="0 0 600 132" preserveAspectRatio="none" width="600" height="132">
+        <path fill="#237f81" d="M0 41Q85 37 218 96T600 34V132H0Z"/>
+        <path fill="#eaba73" d="M0 110Q114 63 265 105T600 50V132H0Z"/>
+        <path fill="#155664" d="M0 69Q93 72 230 109T600 75V132H0Z"/>
+        <path fill="var(--panel)" d="M0 92Q300 159 600 92V136H0Z"/>
+      </svg>
+      <svg class="thanks-seal" viewBox="0 0 150 118" width="150" height="118" fill="none" stroke-linecap="round">
+        <g stroke="#ffe0a4" stroke-width="2"><path d="m21 35 6 6m96 0 6-6M46 16l3 7m52 0 3-7M75 9v8M13 69h8m108 0h8"/></g>
+        <circle cx="75" cy="68" r="43" fill="#fbefd8" stroke="#f7c77d" stroke-width="3"/>
+        <circle cx="75" cy="68" r="34" fill="#08766a"/>
+        <path class="thanks-check" d="m58 68 11 11 23-24" stroke="white" stroke-width="6" stroke-linejoin="round" pathLength="1"/>
+      </svg></div>
+      <div class="thanks-copy"><span class="thanks-state" role="status">${state}</span>
+      <h1 tabindex="-1" id="thanks-heading">${heading}</h1><p>${note}</p>
+      <div class="thanks-team"><small>${t('Avec la gratitude de l’équipe de recherche', 'مع خالص التقدير من فريق البحث')}</small><strong>${text(spec.name)}</strong></div>
+      ${spec.once && !demo ? `<button class="button button-primary" id="revise">${t('Modifier mes réponses', 'تعديل إجاباتي')}</button><p id="warn" role="status"></p>` : ''}
+      </div></section>`;
+    if ($('revise')) $('revise').onclick = resume;
+  }
+  function showReceipt() {
+    done = true;
+    render();
+    window.scrollTo(0, 0);
+    $('thanks-heading').focus({ preventScroll: true });
+  }
   function render() {
     const ar = lang === 'ar',
       dir = ar ? 'rtl' : 'ltr';
@@ -126,27 +196,7 @@
     const n = spec.questions.length,
       next = t('→', '←'),
       prev = t('←', '→');
-    if (done) {
-      view.innerHTML =
-        '<section class="surface-card mr-done"><div class="visual-icon">✓</div><h1>' +
-        (previous
-          ? t('Modifications enregistrées', 'حُفظت تعديلاتك')
-          : t('Merci pour votre participation !', 'شكرًا لمشاركتك')) +
-        '</h1><p>' +
-        (demo
-          ? t('Aucune réponse enregistrée · ', 'لم تُحفظ أي إجابة · ')
-          : t('Vos réponses ont été enregistrées pour ', 'حُفظت إجاباتك لمشروع ')) +
-        text(spec.name) +
-        '</p>' +
-        (spec.once
-          ? '<button class="button button-primary" id="revise">' +
-            t('Modifier mes réponses', 'تعديل إجاباتي') +
-            '</button><p id="warn" role="status"></p>'
-          : '') +
-        '</section>';
-      if ($('revise')) $('revise').onclick = resume;
-      return;
-    }
+    if (done) return finish();
     if (idx < 0) {
       const returning = spec.once && spec.previous;
       const heroIcon = spec.logo === 'solar' ? '/atelier/iscae-solar-payg-logo.svg' : esc(spec.icon);
@@ -172,7 +222,7 @@
         <button id="revise" class="button button-primary hero-cta">${t('Modifier mes réponses', 'تعديل إجاباتي')} ${next}</button><p id="warn" role="status"></p>`
             : `<p class="hero-subtitle">${text(spec.intro)}</p>
         <div class="hero-meta"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h14M8 12h14M8 19h14M2 5h2M2 12h2M2 19h2"/></svg>${n} ${t('questions', 'سؤالًا')}</span>
-        <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>${t('Environ', 'حوالي')} ${Math.ceil(n / 5.5)} ${t('min', 'دقائق')}</span></div>
+        <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><bdi id="estimatedTime">${durationLabel()}</bdi></span></div>
         ${spec.once ? `<p class="mr-policy">${t('Une seule réponse, modifiable dans ce navigateur grâce à un cookie.', 'مشاركة واحدة فقط. يتيح لك ملف ارتباط تعديل إجاباتك من هذا المتصفح.')}</p>` : ''}
         ${spec.email ? `<p class="mr-policy">${t('E-mail requis à la fin, visible uniquement du superviseur principal.', 'البريد الإلكتروني مطلوب في النهاية ويظهر للمشرف الرئيسي فقط.')}</p>` : ''}
         <button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} <span>${next}</span></button>
@@ -208,7 +258,7 @@
             q.options
               .map(
                 (o, i) =>
-                  `<button class="choice-card" data-choice="${i}" style="--order:${Math.min(5, i)}"><span class="choice-indicator"></span><span class="choice-label">${text(o)}</span></button>`,
+                  `<button class="choice-card ${multi ? 'is-multi' : ''}" data-choice="${i}" style="--order:${Math.min(5, i)}"><span class="choice-indicator"></span><span class="choice-label">${text(o)}</span></button>`,
               )
               .join('') +
             '</div>';
@@ -220,10 +270,22 @@
         ? `<label class="mr-revise">${t('Modifier ma réponse', 'تعديل إجاباتي')} <bdi>· V${originalEdition}</bdi>
     <select id="jump" aria-label="${t('Aller à une question', 'انتقل إلى سؤال')}">${spec.questions.map((item, j) => `<option value="${j}" ${j === idx ? 'selected' : ''}>${j + 1} · ${text(item)}</option>`).join('')}</select></label>`
         : ''
-    }<div class="survey-topline"><div><span class="eyebrow">${t('Question', 'السؤال')} <bdi dir='ltr'>${idx + 1} / ${n}</bdi></span><strong>${pct}%</strong></div><span>${t('Progression', 'التقدم')}</span></div><div class="progress-track"><span style="width:${pct}%"></span></div><div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
+    }<div class="survey-progress">
+    <svg class="mr-waves" aria-hidden="true" viewBox="0 0 270 90" fill="none" stroke="currentColor">
+    <path d="M0 85Q130 80 210 10T310 17"/><path d="M0 90Q130 85 210 15T310 22"/><path d="M0 95Q130 90 210 20T310 27"/>
+    <path d="M20 -2Q70 92 218 48T320 30"/><path d="M20 5Q70 99 218 55T320 37"/>
+    </svg>
+    <div class="survey-topline"><div><span class="step-copy">${t('Question', 'السؤال')} <bdi dir="ltr">${idx + 1} / ${n}</bdi></span>
+      <strong>${progressNote(n)}</strong></div><span class="step-rate" dir="ltr">${pct}%</span></div>
+    <div class="progress-track" role="progressbar" aria-label="${t('Progression', 'التقدم')}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${idx + 1}">
+      <span style="width:${pct}%"></span>
+    </div></div>
+    <div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question" tabindex="-1">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
  ${last && !demo && needsEmail() ? `<label class="mr-email">${t('Adresse e-mail obligatoire · visible uniquement du superviseur principal', 'البريد الإلكتروني مطلوب ويظهر للمشرف الرئيسي فقط')}<input id="participantEmail" type="email" dir="ltr" autocomplete="off" maxlength="254" required value="${esc(email)}" placeholder="nom@exemple.mr"></label>` : ''}
  <p class="mr-warn" role="alert" id="warn"></p>
  <div class="survey-navigation"><button class="button button-secondary" id="back">${prev} ${t('Précédent', 'السابق')}</button><button class="button button-primary" id="next">${last ? (demo ? t('Terminer', 'إنهاء') : previous ? t('Enregistrer', 'حفظ التعديلات') : t('Envoyer ✓', 'إرسال ✓')) : t('Suivant', 'التالي') + ' ' + next}</button></div>${previous && !last ? `<button id="saveRevision" class="button button-primary">${needsEmail() ? t('Compléter et enregistrer', 'إكمال البيانات والحفظ') : t('Enregistrer les modifications', 'حفظ التعديلات')}</button>` : ''}<p class="privacy-note">${t('Participation volontaire · Aucune connexion requise', 'المشاركة طوعية ولا تتطلب تسجيل الدخول')}</p></section>`;
+    // A language or theme change should not replay movement from the previous question.
+    previousIndex = idx;
     const buttons = view.querySelectorAll('[data-choice]');
     function paint() {
       buttons.forEach((b, i) => {
@@ -243,6 +305,11 @@
           a[idx] = multi ? (v.includes(i) ? v.filter((j) => j !== i) : v.concat(i)) : i;
           paint();
           warn('');
+          if (!multi && !last && !previous && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+            $('next').animate?.(
+              [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }],
+              { duration: 270, easing: 'ease-out' },
+            );
         }),
     );
     if ($('answer'))
@@ -268,12 +335,7 @@
         return warn(t('Veuillez répondre à cette question.', 'يرجى الإجابة عن السؤال.'));
       a[idx] = v !== null && q.type === 'number' ? Number(v) : v;
       if (!last && !save) return move(idx + 1);
-      if (demo) {
-        done = true;
-        render();
-        window.scrollTo(0, 0);
-        return;
-      }
+      if (demo) return showReceipt();
       if (needsEmail() && !$('participantEmail').reportValidity()) return;
       // A jump during revision can leave a field without pressing Next.
       for (const [j, item] of spec.questions.entries()) {
@@ -329,12 +391,10 @@
             ),
           );
         if (!r.ok || !(await r.json()).ok) throw Error();
-        done = true;
         spec.previous = spec.once;
         email = '';
         a.length = 0;
-        render();
-        window.scrollTo(0, 0);
+        showReceipt();
       } catch {
         warn(
           t(
@@ -361,7 +421,7 @@
       }
       render();
       window.scrollTo(0, 0);
-      view.focus({ preventScroll: true });
+      ($('question') || view).focus({ preventScroll: true });
     }
   }
   let members = [];
@@ -449,7 +509,20 @@
         document.head.append(script);
       });
       await portalReady;
-      if (panel.open) window.fieldPortal({ principal, slug, lang, t, esc, panel, spec });
+      if (panel.open)
+        window.fieldPortal({
+          principal,
+          slug,
+          lang,
+          t,
+          esc,
+          panel,
+          spec,
+          onDuration(minutes) {
+            spec.minutes = minutes;
+            if ($('estimatedTime')) $('estimatedTime').textContent = durationLabel();
+          },
+        });
     } catch {
       portalReady = null;
       $('portalBody').textContent = t('Connexion indisponible', 'تعذر فتح تسجيل الدخول');

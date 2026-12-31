@@ -43,7 +43,11 @@ async function run() {
     let state, proof, record, version;
     const call = async (path, method, args) => {
       if (path.startsWith('machroui_projects?')) return [{ id }];
-      if (path.startsWith('machroui_fields?')) return state ? [state] : [];
+      if (path.startsWith('machroui_fields?')) {
+        if (method === 'PATCH') Object.assign(state, args);
+        return state ? [state] : [];
+      }
+      if (path.startsWith('machroui_editions?')) return [{ spec: version, replies: state.total }];
       if (path.startsWith('machroui_returns?')) return [record];
       if (path === 'rpc/machroui_field_edit') {
         state = {
@@ -58,7 +62,9 @@ async function run() {
         return;
       }
       if (path === 'rpc/machroui_field_public')
-        return state.enabled ? { code: state.code, edition: state.edition, spec: version } : null;
+        return state.enabled
+          ? { code: state.code, edition: state.edition, spec: version, minutes: state.estimated_minutes }
+          : null;
       if (path === 'rpc/machroui_field_submit') {
         assert.equal(args.signature, proof);
         assert(!JSON.stringify(args.sealed).includes('confidential'));
@@ -72,6 +78,30 @@ async function run() {
     await field(call, true, id, {}, body, keys);
     const publicSpec = await respond(call, slug, null, keys);
     assert.equal(publicSpec.edition, 1);
+    assert.equal(publicSpec.minutes, null);
+    const setMinutes = (admin, minutes) =>
+      field(
+        call,
+        admin,
+        id,
+        {},
+        {
+          prior: 1,
+          settings: { once: false, email: false, minutes },
+        },
+        keys,
+      );
+    await assert.rejects(setMinutes(false, 3), { code: 403 });
+    for (const invalid of [0, -1, 1.5, 32768, '3', true])
+      await assert.rejects(setMinutes(true, invalid), { code: 400 });
+    await setMinutes(true, 2);
+    await setMinutes(true, undefined);
+    assert.equal((await respond(call, slug, null, keys)).minutes, 2);
+    assert.equal((await field(call, true, id, {}, null, keys)).settings.minutes, 2);
+    assert.equal((await field(call, false, id, {}, null, keys)).settings, undefined);
+    assert.equal(state.edition, 1);
+    await setMinutes(true, null);
+    assert.equal((await respond(call, slug, null, keys)).minutes, null);
     assert(!publicSpec.code && !publicSpec.proof);
     const answers = spec.questions.map(
       (q) => ({ single: 0, multiple: [0, 1], text: 'confidential', number: 23 })[q.type],

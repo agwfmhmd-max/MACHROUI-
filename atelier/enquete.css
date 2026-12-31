@@ -770,3 +770,73 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
  @keyframes mr-slide{from{opacity:.35;transform:translateX(var(--from))}}
  @keyframes mr-pop{0%{transform:scale(.82)}55%{transform:scale(1.14)}}
 }
+
+/* Keep the progress panel stable as the question changes. */
+.survey-progress{isolation:isolate;position:relative;overflow:hidden;margin:0 0 16px;border-radius:22px;padding:19px 24px 23px;color:white;background:linear-gradient(115deg,#092e42 0%,#0e5762 70%,#096c69);box-shadow:0 12px 23px -18px #082f48b3}
+[dir=rtl] .survey-progress{background:linear-gradient(-115deg,#092e42 0%,#0e5762 70%,#096c69)}
+.mr-waves{position:absolute;width:270px;height:90px;inset-inline-end:0;top:0;z-index:-1;pointer-events:none;color:#8ee8d73d}
+[dir=rtl] .mr-waves{transform:scaleX(-1)}
+#view .survey-progress .survey-topline{color:#d5f9ee;align-items:center;margin-bottom:15px}
+#view .survey-progress .survey-topline>div{display:grid;gap:5px;line-height:1.35}
+#view .survey-progress .step-copy{color:#b5ede4;font-size:12px;font-weight:650}
+#view .survey-progress .step-copy bdi{font-variant-numeric:tabular-nums;padding-inline:3px}
+#view .survey-progress strong{font-size:clamp(16px,2.4vw,20px);color:white;letter-spacing:0}
+.step-rate{font-size:clamp(22px,4vw,28px);font-weight:780;color:#ffe1a2;font-variant-numeric:tabular-nums}
+#view .survey-progress .progress-track{position:relative;background:#ffffff2e;height:7px;overflow:visible;margin:0;border-radius:18px}
+#view .survey-progress .progress-track span{position:relative;min-width:2px;background:linear-gradient(90deg,#5ce4c6,#ffda89)}
+[dir=rtl] #view .survey-progress .progress-track span{background:linear-gradient(270deg,#5ce4c6,#ffda89)}
+#view .survey-progress .progress-track span::after{content:'';position:absolute;inset-inline-end:-6px;top:-3px;width:13px;height:13px;box-sizing:border-box;border-radius:50%;background:#ffdb8d;border:2px solid #fffae8;box-shadow:0 0 0 5px #ffdb8d25,0 0 14px #ffdb8d66}
+#view :is(#question,#thanks-heading):focus{outline:none}
+#view .is-multi .choice-indicator{border-radius:6px}
+#view .question-card{position:relative;transform-origin:50% 30%}
+#view .question-kicker{overflow-wrap:anywhere}
+#view .question-card-head>div{min-width:0}
+#view .survey-navigation{margin-top:16px}
+#view .survey-navigation .button{min-width:130px;gap:13px}
+#view .survey-navigation .button:active,#view .choice-card:active{transform:scale(.985)}
+#view .mr-warn:empty{margin:0}
+#view .mr-thanks{padding:0;overflow:hidden;background:var(--panel);border:1px solid var(--edge);margin:2vh auto;box-shadow:0 26px 62px -32px #0b3d545e;border-radius:28px}
+.thanks-sky{display:grid;position:relative;place-items:center;height:148px;background:radial-gradient(ellipse at 50% -25%,#20817d,#09344a)}
+.thanks-sky>svg:first-child{position:absolute;inset:0;width:100%;height:101%}
+.thanks-seal{position:relative;margin-top:-10px;filter:drop-shadow(0 7px 8px #082f4852)}
+.thanks-copy{padding:17px clamp(22px,6vw,58px) 36px}
+.thanks-state{display:inline-block;color:var(--sea);background:var(--wash);padding:5px 14px;border-radius:50px;font-size:13px;font-weight:700}
+#view .mr-thanks h1{font-size:clamp(25px,4vw,35px);line-height:1.35;margin:17px auto 12px;text-wrap:balance;letter-spacing:-.025em}
+[dir=rtl] #view .mr-thanks h1{letter-spacing:0;line-height:1.6}
+#view .mr-thanks p{color:var(--muted);line-height:1.85;font-size:16px;margin:0 auto;text-wrap:pretty}
+.thanks-team{display:grid;gap:5px;padding-top:19px;margin-top:23px;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.thanks-team small{color:var(--muted);font-size:14px}
+.thanks-team strong{font-size:17px;color:var(--sea);text-wrap:balance}
+.mr-thanks #revise{margin-top:24px;padding-inline:24px}
+@media(min-width:901px){.page-wrap:has(.survey-flow,.mr-thanks){padding-top:32px}}
+@media(max-width:640px){
+ .survey-progress{border-radius:17px;padding:15px 18px 19px;margin-bottom:12px}
+ #view .survey-progress .survey-topline{margin-bottom:13px;gap:6px}
+ #view .survey-navigation .button{min-width:0;padding-inline:6px}
+ #view .survey-flow .question-card-head{margin-bottom:14px}
+ #view .survey-flow h2{margin-bottom:16px}
+ .thanks-sky{height:128px}
+ .thanks-seal{width:134px}
+ #view .mr-thanks p{font-size:15px}
+ .thanks-copy{padding-bottom:27px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #view .survey-flow .question-card{animation:mr-sweep .31s cubic-bezier(.18,.84,.24,1) backwards}
+ #view .survey-flow .progress-track span{animation:mr-fill .43s cubic-bezier(.22,.8,.2,1)}
+ #view .survey-progress strong{animation:mr-note .29s ease-out}
+ #view .question-card-head .question-number{animation:mr-number .34s ease-out backwards}
+ #view .choices-grid .choice-card{animation:mr-choice .24s cubic-bezier(.23,.78,.3,1) calc(22ms*var(--order)) backwards}
+ .thanks-seal{animation:mr-stamp .48s cubic-bezier(.2,.9,.23,1.15) backwards}
+ .thanks-check{stroke-dasharray:1;animation:mr-check .39s ease-out .23s backwards}
+ .thanks-copy>*{animation:mr-rise .4s ease-out .12s backwards}
+ .thanks-copy .thanks-team{animation-delay:.23s}
+ @keyframes mr-sweep{from{opacity:.3;transform:translate3d(calc(var(--from)*1.5),6px,0) scale(.985)}}
+ @keyframes mr-choice{from{opacity:.28;transform:translate3d(0,9px,0)}}
+ @keyframes mr-number{from{opacity:.4;transform:translateY(4px) scale(.9)}}
+ @keyframes mr-note{from{opacity:.5;transform:translateY(4px)}}
+ @keyframes mr-stamp{from{opacity:0;transform:translateY(9px) scale(.56)}}
+ @keyframes mr-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
+@media(prefers-reduced-motion:reduce){
+ #view *,#view *::before,#view *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

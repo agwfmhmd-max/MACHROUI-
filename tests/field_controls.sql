@@ -6,10 +6,19 @@ select machroui_save('[{"id":"controls-01","rev":1,"prior":0,"kind":"custom","pa
 insert into machroui_assignments values('member','controls-01') on conflict(member) do update set project_id=excluded.project_id;
 select machroui_field_edit('controls-01',0,'controls','6dd46861-805a-42bc-bb33-8229e0bb11b8','{"questions":[{"q":"test"}]}',repeat('x',64),true);
 update machroui_fields set single_reply=true,email_required=true where pid='controls-01';
+update machroui_fields set estimated_minutes=3 where pid='controls-01';
+do $$begin
+ if (select edition from machroui_fields where pid='controls-01')<>1 then raise exception 'duration changed edition'; end if;
+ begin
+  update machroui_fields set estimated_minutes=0 where pid='controls-01';
+  raise exception 'accepted zero minutes';
+ exception when check_violation then null;end;
+end$$;
 insert into machroui_reports(pid,options) values ('controls-01','{"size":14}');
 set local role anon;
 do $$declare t uuid:=gen_random_uuid();
 begin
+ if public.machroui_field_public('controls')->>'minutes' is distinct from '3' then raise exception 'public display time';end if;
  if machroui_field_send('controls',1,t,repeat('x',64),'{}') then raise exception 'old route'; end if;
  if machroui_field_submit('controls',1,t,repeat('x',64),'{}',null,repeat('b',64))<>'stale' then raise exception 'missing email'; end if;
  for i in 1..2 loop
@@ -21,6 +30,8 @@ set local role authenticated;
 set local app.person='member';
 do $$begin
  if exists(select seq from machroui_return_info) then raise exception 'member saw private data';end if;
+ update machroui_fields set estimated_minutes=1 where pid='controls-01';
+ if found then raise exception 'member modified duration';end if;
  update machroui_fields set single_reply=false where pid='controls-01';
  if found then raise exception 'member changed collection';end if;
  update machroui_reports set options='{}' where pid='controls-01';

@@ -122,6 +122,7 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
       : 'star';
     return {
       ...spec,
+      minutes: f.minutes ?? null,
       previous: !!(f.once && browser && (await mine(false))),
       once: f.once === true,
       email: f.email === true,
@@ -233,11 +234,18 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   if (body?.settings !== undefined) {
     check(admin, 403);
     check(f && body.prior === f.edition, 409);
-    const { once, email } = body.settings || {};
+    const { once, email, minutes } = body.settings || {};
+    check(
+      minutes === undefined ||
+        minutes === null ||
+        (Number.isInteger(minutes) && minutes > 0 && minutes <= 32767),
+    );
     check(typeof once === 'boolean' && typeof email === 'boolean');
     const [saved] = await call('machroui_fields?pid=eq.' + id + '&edition=eq.' + f.edition, 'PATCH', {
       single_reply: once,
       email_required: email,
+      // Older clients can still change the other controls without clearing this one.
+      ...(minutes === undefined ? {} : { estimated_minutes: minutes }),
     });
     check(saved, 409);
     return { ok: true };
@@ -300,7 +308,15 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   check(e, 409);
   return {
     edition: f.edition,
-    ...(admin ? { settings: { once: !!f.single_reply, email: !!f.email_required } } : {}),
+    ...(admin
+      ? {
+          settings: {
+            once: !!f.single_reply,
+            email: !!f.email_required,
+            minutes: f.estimated_minutes ?? null,
+          },
+        }
+      : {}),
     version: v,
     slug: f.slug,
     enabled: f.enabled,
