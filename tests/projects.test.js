@@ -99,6 +99,38 @@ const run = (user, body) =>
   assert.deepEqual((await run(one)).rows, []);
   await run(owner, { action: 'assign', id: added[1].id, member: one.name });
   assert.deepEqual((await run(one)).rows, [added[1]]);
+  // Two people assigned to the same project can use the same named sets after collection.
+  const sample = structuredClone(added[1]);
+  const baseQuestions = structuredClone(sample.study.questions);
+  sample.study.answers = [baseQuestions.map((q) => (q.type === 'binary' ? 1 : null))];
+  await run(one, { changes: [sample] });
+  const draft = (await run(one)).rows[0];
+  draft.study.marketSets = [
+    {
+      name: 'Test A',
+      note: 'Pilot',
+      indicators: [{ index: 0, question: baseQuestions[0].q, label: 'Demand', threshold: 68 }],
+    },
+  ];
+  draft.study.financialSets = [{ name: 'Plan A', params: draft.study.params, plan: M.plan(draft.study) }];
+  await run(one, { changes: [draft] });
+  assert.deepEqual((await run(two)).rows, []);
+  await run(owner, { action: 'assign', id: sample.id, member: two.name });
+  const shared = (await run(two)).rows[0];
+  assert.deepEqual(shared.study.questions, baseQuestions);
+  assert.deepEqual(shared.study.answers, sample.study.answers);
+  assert.equal(M.withHypotheses(shared.study).questions[0].threshold, 68);
+  assert.equal(shared.study.financialSets[0].name, 'Plan A');
+  shared.study.marketSets[0].indicators[0].threshold = 75;
+  await run(two, { changes: [shared] });
+  assert.equal(M.withHypotheses((await run(one)).rows[0].study).questions[0].threshold, 75);
+  await assert.rejects(run(one, { changes: [draft] }), { code: 409 });
+  const bad = structuredClone(shared.study);
+  bad.marketSets[0].indicators[0].threshold = 101;
+  assert(!M.valid(bad));
+  assert(
+    !M.valid({ ...shared.study, financialSets: [{ name: 'bad', plan: { shock: -5 }, params: bad.params }] }),
+  );
   console.log(
     '14 ideas, signed-in administrator, translations, idempotence, simulation, trash and access OK',
   );

@@ -1011,6 +1011,7 @@
   }
 
   function sections(p, solar, team = []) {
+    p = M.withHypotheses(p);
     const t = tr(p.lang),
       data = M.stats(p),
       sc = M.scenarios(p),
@@ -1088,6 +1089,8 @@
     );
     add(
       t('Hypothèses et indicateurs', 'الفرضيات والمؤشرات'),
+      p.marketSets?.[0]?.name,
+      p.marketSets?.[0]?.note,
       ...(hypothesis.length
         ? hypothesis
         : [t('Ajouter une question binaire pour définir un seuil.', 'أضف سؤالًا ثنائيًا لتعريف عتبة.')]),

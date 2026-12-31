@@ -64,3 +64,7 @@
 .mr-duration-track meter::-webkit-meter-optimum-value{background:#0a937f}
 .mr-duration-track bdi,.mr-ticks bdi{white-space:nowrap;direction:ltr}
 .mr-duration-track meter{flex:1}
+:is(#portal,#atelier) .mr-chart-header [data-field=xlsx].mr-excel{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:#fff;background:#087653;border:1px solid #0a865e;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px -6px #08765366}
+:is(#portal,#atelier) .mr-chart-header [data-field=xlsx].mr-excel::before{content:'X';display:grid;place-items:center;box-sizing:border-box;width:19px;height:20px;font:700 13px/1 system-ui;border:1.5px solid #d6f8e7;border-radius:4px;box-shadow:3px 0 0 -1px #8fe0b4}
+:is(#portal,#atelier) .mr-chart-header [data-field=xlsx].mr-excel:hover{background:#066547}
+:is(#portal,#atelier) .mr-chart-header [data-field=xlsx].mr-excel:disabled{opacity:.7;cursor:wait}

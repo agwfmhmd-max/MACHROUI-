@@ -74,7 +74,7 @@
   const isAdmin = () => { try { return !!(window.PaygAuth && window.PaygAuth.isAdmin && window.PaygAuth.isAdmin()); } catch (e) { return false; } };
   async function deleteProfile() {
     const P = readP(); if (!P.active) return;
-    if (!isAdmin()) { alert(L('Seul le superviseur principal (MDA-Dv) peut supprimer un jeu d’hypothèses.', 'المشرف الرئيسي (MDA-Dv) وحده يمكنه حذف مجموعة فرضيات.')); return; }
+    if (!isAdmin()) { alert(L('Suppression non autorisée.', 'الحذف غير مسموح.')); return; }
     if (!confirm(L('Supprimer le jeu « ' + P.active + ' » ?', 'حذف المجموعة «' + P.active + '»؟'))) return;
     const name = P.active;
     const r = window.HypDB && window.HypDB.deleteProfile ? await window.HypDB.deleteProfile(name) : { ok: false, offline: true };
@@ -83,7 +83,7 @@
       try { localStorage.setItem(PK, JSON.stringify({ list, active: null })); } catch (e) { /* ignore */ }
       sig = ''; renderBar(); return;
     }
-    if (r.denied) { alert(L('Suppression refusée : seul le superviseur principal (MDA-Dv) peut supprimer un jeu d’hypothèses.', 'تم رفض الحذف: المشرف الرئيسي (MDA-Dv) وحده يمكنه حذف مجموعة فرضيات.')); return; }
+    if (r.denied) { alert(L('Suppression non autorisée.', 'الحذف غير مسموح.')); return; }
     alert(L('Suppression impossible : la base de données est injoignable. Réessayez lorsque la connexion est rétablie.', 'تعذر الحذف: قاعدة البيانات غير متاحة. أعد المحاولة عند عودة الاتصال.'));
   }
   /* Export / import : permet à l'équipe d'échanger ses jeux d'hypothèses par fichier */

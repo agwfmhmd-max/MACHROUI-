@@ -4,6 +4,8 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const M = (global.ResearchModel = require('../atelier/model'));
 require('../atelier/stories');
 const template = require('../atelier/templates');
+const { workbook } = require('../atelier/workbook');
+const JSZip = require('../vendor/jszip.min.js');
 const { field, respond, validate } = require('../server/field');
 const projects = [
   ...Object.keys(M.presets).map((k) => M.create(k, 'fr')),
@@ -49,7 +51,9 @@ async function run() {
         return state ? [state] : [];
       }
       if (path.startsWith('machroui_editions?')) {
-        const v = Number(new URLSearchParams(path.split('?')[1]).get('edition')?.slice(3));
+        const requested = new URLSearchParams(path.split('?')[1]).get('edition');
+        if (requested === 'in.(1)') return [{ edition: 1, spec: editions[1] }];
+        const v = Number(requested?.slice(3));
         return [{ spec: editions[v], replies: state.total }];
       }
       if (path.startsWith('machroui_returns?')) return [record];
@@ -73,7 +77,7 @@ async function run() {
       if (path === 'rpc/machroui_field_submit') {
         assert.equal(args.signature, proof);
         assert(!JSON.stringify(args.sealed).includes('confidential'));
-        record = { nonce: args.token, box: args.sealed };
+        record = { edition: state.edition, nonce: args.token, box: args.sealed };
         return 'ok';
       }
       assert.fail(path);
@@ -155,12 +159,46 @@ async function run() {
     assert.deepEqual((await field(call, true, id, { offset: '0', edition: '1' }, null, keys)).answers, [
       answers.slice(1),
     ]);
+    for (const query of [{ history: '1' }, { edition: '1' }, { edition: '1', offset: '0', info: '1' }])
+      await assert.rejects(field(call, false, id, query, null, keys), { code: 403 });
+    state.total = 1;
+    const active = await field(call, false, id, { results: '1', info: '1' }, null, keys);
+    assert.equal(active.version, 2);
+    assert.equal(active.replies, 1);
+    assert.equal(active.spec.questions.length, 20);
+    assert.deepEqual(active.first, { answers: [answers.slice(1).reverse()] });
+    assert.equal(active.settings, undefined);
     assert.equal(editions[1].questions.length, 21);
     assert.equal(editions[1].questions[1].uid, editions[2].questions.at(-1).uid);
     assert.equal((await field(call, true, id, { edition: 1 }, null, keys)).spec.questions.length, 20);
     await assert.rejects(field(call, true, id, {}, body, keys), { code: 409 });
   }
   assert.equal(slugs.size, 18);
+  const pair = (text) => ({ ar: text, fr: text });
+  const questions = Array.from({ length: 60 }, (_, i) => ({
+    ...pair('Q' + i),
+    type: 'text',
+    options: [],
+  }));
+  questions[0] = { ...pair('A&B'), type: 'multiple', options: [pair('نعم'), pair('Non')] };
+  questions[1].type = 'number';
+  const example = [
+    [[1, 0], 0, '=123 & <x>', '0008'],
+    [null, 2, null, undefined],
+  ];
+  for (const lang of ['ar', 'fr']) {
+    const data = await workbook(JSZip, { name: pair('Test'), questions }, example, lang);
+    const file = await JSZip.loadAsync(data, { checkCRC32: true });
+    const read = (i) => file.file('xl/worksheets/sheet' + i + '.xml').async('string');
+    const first = await read(1);
+    assert(first.includes('rightToLeft="' + (lang === 'ar' ? '1' : '0') + '"'));
+    assert(first.includes('autoFilter ref="A1:BI3"'));
+    assert(first.includes('Non | نعم') && first.includes('A&amp;B'));
+    assert(first.includes('=123 &amp; &lt;x&gt;') && !first.includes('<f>'));
+    assert(first.includes('>0008</t>') && first.includes('<v>0</v>'));
+    assert.match(await read(2), /r="C5"[^>]*><v>1<[/]v>/);
+    assert.match(await read(3), /r="F2"[^>]*><v>1<[/]v>/);
+  }
   const { publicTeam, documentSettings } = require('../server/field');
   const people = await publicTeam(async () => [
     { id: 'p', active: true, name_ar: 'عضو', image_url: 'https://example.invalid/image', email: 'private' },

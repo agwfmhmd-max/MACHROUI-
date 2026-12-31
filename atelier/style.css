@@ -1119,3 +1119,16 @@ html.light #atelier .project-title h2 {color:#945508}
 
 #atelier .module-nav button[data-do="tab:film"]{grid-column:1/-1!important;color:var(--green);background:color-mix(in srgb,var(--green) 9%,transparent);border-color:var(--green)}
 #atelier #film [data-caption]{white-space:pre-line;overflow-wrap:anywhere;max-height:13rem;overflow:auto}
+
+#atelier .shared-sets{display:grid;gap:12px;padding:16px;margin:12px 0 18px;background:var(--input);border:1px solid #349d9255;border-radius:16px}
+#atelier .shared-sets h4,#atelier .shared-sets label,#atelier .indicator-row label{margin:0}
+#atelier .shared-sets small{line-height:1.65}
+#atelier .sets-list{display:grid;gap:8px;max-height:260px;overflow:auto}
+#atelier .sets-list>div{display:flex;align-items:center;gap:9px;justify-content:space-between;border-bottom:1px solid #72b9ba47;padding:4px 0 9px}
+#atelier .sets-list bdi{overflow-wrap:anywhere;font-weight:650}
+#atelier .sets-list span{color:var(--green);font-size:.85rem;flex:none}
+#atelier .sets-list button{margin:0;flex:none}
+#atelier .indicator-row{display:grid;gap:12px;align-items:center;grid-template-columns:40px 1fr 140px;padding:14px 0;border-bottom:1px solid #72b9ba47}
+#atelier .indicator-row span{font-weight:750;text-align:center;border-radius:11px;background:#29bc9a20;color:var(--green);padding:9px 3px}
+#atelier .indicator-row label,#atelier .shared-sets label{min-width:0}
+@media(max-width:590px){#atelier .indicator-row{grid-template-columns:38px minmax(0,1fr)}#atelier .indicator-row label:last-child{grid-column:2}#atelier .shared-sets{padding:12px}}

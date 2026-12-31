@@ -38,7 +38,7 @@
     formChanged = false;
   const activeForm = () => forms.find((f) => f.project_id === db?.sync?.[db.active]?.id);
   function presented() {
-    const p = study(),
+    const p = M.withHypotheses(study()),
       f = activeForm(),
       rows = f?.rows || [];
     return {
@@ -156,21 +156,23 @@
         box.textContent = t('Éditeur indisponible. Réessayez.', 'تعذر تحميل المحرر، أعد المحاولة.');
       });
   }
-  function sample(p) {
+  function sample() {
+    return fieldBox;
+  }
+  function manualTools(p) {
     const f = activeForm(),
       count = p.answers.length;
     return (
-      fieldBox +
-      `<details class="box"><summary>${t('Questionnaire des hypothèses · liens existants et saisie manuelle', 'استبيان الفرضيات · الروابط القديمة والإدخال اليدوي')}</summary><div class="box"><h3>${t('Échantillon et diffusion', 'العينة والنشر')}</h3>
+      `<details class="box"><summary>${t('Outils de saisie et liens existants', 'أدوات الإدخال والروابط القائمة')}</summary><div class="box"><h3>${t('Suivi des saisies', 'متابعة الإدخالات')}</h3>
     <p dir="auto">${esc(p.audience)}</p><strong class="big">${count} / ${p.sample}</strong>
     <progress max="${p.sample}" value="${count}"></progress>
     <p>${t('En ligne', 'عبر الرابط')} · ${p.onlineCount} &nbsp; / &nbsp; ${t('Saisie manuelle', 'إدخال يدوي')} · ${count - p.onlineCount} &nbsp; / &nbsp; ${t('Objectif restant', 'المتبقي')} · ${Math.max(0, p.sample - count)}</p>
     <p>${t('La cible est indicative. Le questionnaire reste ouvert jusqu’à sa suspension. Évitez de ressaisir une réponse reçue en ligne.', 'العدد المستهدف إرشادي. يستمر استقبال الردود حتى إيقاف النشر. تجنب إدخال الردود الإلكترونية يدويًا مرة أخرى.')}</p>
-    <div class="actions">${btn('tab:edit', t('Ajuster la cible', 'تعديل العدد المستهدف'), 'pen')}${btn('tab:questions', t('Voir les questions', 'مراجعة الأسئلة'), 'list-check')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}${btn('sync', t('Actualiser', 'تحديث'), 'arrows-rotate')}</div></div>
+    <div class="actions">${btn('tab:edit', t('Ajuster la cible', 'تعديل العدد المستهدف'), 'pen')}${btn('tab:hypotheses', t('Hypothèses', 'الفرضيات'), 'list-check')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}${btn('sync', t('Actualiser', 'تحديث'), 'arrows-rotate')}</div></div>
     <div class="box"><h3>${!f ? t('Non publié', 'غير منشور') : f.enabled ? t('Collecte ouverte', 'استقبال الإجابات مفتوح') : t('Collecte suspendue', 'الاستقبال متوقف')}</h3>
-    <p>${t('Le lien donne accès au titre, au logo et aux questions. Il ne donne pas accès aux réponses. La version publiée est figée. Pour modifier les questions, créez une copie.', 'يتيح الرابط الاطلاع على عنوان الدراسة وشعارها وأسئلتها فقط. تُثبّت النسخة عند النشر. لتغيير الأسئلة أنشئ نسخة جديدة.')}</p>
+    <p>${t('Seuls le titre, le logo et les questions sont publics. Les réponses restent privées.', 'يعرض الرابط عنوان الدراسة وشعارها وأسئلتها فقط. تبقى الإجابات خاصة.')}</p>
     ${f?.enabled ? `<input aria-label="URL" readonly id="surveyURL" dir="ltr" value="${esc(surveyLink(f))}"><div class="actions">${btn('copyLink', t('Copier le lien', 'نسخ الرابط'), 'copy')}<a href="${esc(surveyLink(f))}" target="_blank" rel="noopener noreferrer">${t('Ouvrir le formulaire', 'فتح الاستبيان')}</a></div>` : ''}
-    <div class="actions">${administration() ? (!f ? btn('publish', t('Publier le questionnaire', 'نشر الاستبيان'), 'share-nodes', 'primary') : f.enabled ? btn('pause', t('Suspendre', 'إيقاف النشر'), 'pause') : btn('resume', t('Reprendre la collecte', 'استئناف الاستقبال'), 'play', 'primary')) : t('Publication réservée au superviseur principal.', 'النشر متاح للمشرف الرئيسي فقط.')}</div></div></details>`
+    <div class="actions">${administration() ? (!f ? btn('publish', t('Publier le questionnaire', 'نشر الاستبيان'), 'share-nodes', 'primary') : f.enabled ? btn('pause', t('Suspendre', 'إيقاف النشر'), 'pause') : btn('resume', t('Reprendre la collecte', 'استئناف الاستقبال'), 'play', 'primary')) : ''}</div></div></details>`
     );
   }
   setInterval(() => {
@@ -273,8 +275,8 @@
           if (!row)
             return waiting(
               t(
-                'Aucun projet attribué par le superviseur principal.',
-                'لم يحدد المشرف الرئيسي مشروعًا لك بعد.',
+                'Aucun projet ne vous a encore été attribué.',
+                'لم يُسند إليك أي مشروع بعد.',
               ),
             );
           key = 'machroui.assigned.' + email + '.' + activeId;
@@ -1338,7 +1340,7 @@
         'تمرين مستقل عن التوقعات ولا ينفذ أي تحويل حقيقي. تغيير قيمة يعيد تشغيل التجربة.',
       ) +
       '</p>' +
-      btn('tab:plan', t('Hypothèses', 'الفرضيات'), 'calculator') +
+      btn('tab:plan', t('Hypothèses financières', 'الفرضيات المالية'), 'calculator') +
       '</div></div>' +
       workflowEditor(p)
     );
@@ -1369,13 +1371,13 @@
    <aside><h4>${t('Résultats de la simulation', 'نتائج المحاكاة')}</h4><div id="pilotMetrics" aria-live="polite">${pilotMetrics(test)}</div></aside>
    </form><p>${esc(test.market)}</p></section>
    <div class="lab-grid analysis"><div class="box"><h3>${t('Flux annuels • scénario central', 'التدفقات السنوية • السيناريو الأساسي')}</h3>${chart(central.years.map((v, i) => [t('Année ', 'السنة ') + (i + 1), v]))}<h4>${t('VAN par scénario', 'صافي القيمة حسب السيناريو')}</h4>${chart(cases.map((v, i) => [[t('Prudent', 'متحفظ'), t('Central', 'أساسي'), t('Favorable', 'متفائل')][i], v.npv]))}<p class="help">${t('Seuil d’exploitation annuel', 'عتبة التشغيل السنوية')} · ${central.breakEven ?? t('Inaccessible', 'غير ممكن')}</p></div>
-   <div class="box"><h3>${t('Plan du pilote', 'خطة التجربة الميدانية')}</h3><ol class="milestones">${test.steps.map((x) => '<li>' + esc(x) + '</li>').join('')}</ol><h4>${t('Risques à contrôler', 'المخاطر التي تستدعي المراجعة')}</h4><p dir="auto">${esc(p.risk)}</p><div class="actions">${btn('tab:questions', t('Questionnaire', 'الاستبيان'), 'list-check')}${btn('tab:output', t('Rapport', 'التقرير'), 'file-lines')}</div></div></div>`;
+   <div class="box"><h3>${t('Plan du pilote', 'خطة التجربة الميدانية')}</h3><ol class="milestones">${test.steps.map((x) => '<li>' + esc(x) + '</li>').join('')}</ol><h4>${t('Risques à contrôler', 'المخاطر التي تستدعي المراجعة')}</h4><p dir="auto">${esc(p.risk)}</p><div class="actions">${btn('tab:hypotheses', t('Hypothèses', 'الفرضيات'), 'list-check')}${btn('tab:output', t('Rapport', 'التقرير'), 'file-lines')}</div></div></div>`;
   }
   function home(p) {
     const solar = p.kind === 'solar';
     return `<div class="actions">${btn('tab:film', t('Découvrir le projet en 3D', 'شاهد شرح المشروع ثلاثي الأبعاد'), 'circle-play', 'primary')}${btn('tab:sample', t('Enquête de terrain', 'الاستبيان الميداني'), 'clipboard-list')}</div>${solar ? '' : dashboard(p)}<div class="box auto-study"><div><h3>${t('Assistant de recherche', 'مساعد البحث')}</h3><p class="help">${consentText()}</p></div>${btn('enrich', member ? t('Préparer un aperçu IA', 'إعداد معاينة ذكية') : t('Étudier ce projet dans une copie', 'إعداد دراسة لهذا المشروع في نسخة'), 'wand-magic-sparkles', 'primary')}</div><div class="lab-grid"><div class="box"><h3>${t('Cadre de recherche', 'إطار البحث')}</h3><h4>${t('Question de départ', 'الإشكالية')}</h4><p dir="auto">${esc(p.problem)}</p><h4>${t('Objectif', 'الهدف')}</h4><p dir="auto">${esc(p.objective)}</p>
  <div class="actions">${btn('tab:edit', t('Modifier l’étude', 'تعديل الدراسة'), 'pen')}${solar ? btn('modules', t('Simulateur solaire', 'محاكي الطاقة الشمسية'), 'solar-panel', 'primary') : btn('tab:simulator', t('Essayer le prototype', 'تجربة المحاكي'), 'play', 'primary') + btn('tab:finance', t('Simuler les coûts', 'محاكاة التكاليف'), 'calculator')}</div></div>
- <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${counts.find((x) => x.pid === p.logoId)?.total || 0} / ${p.sample}</strong><p>${t('Réponses de terrain • toutes versions', 'ردود ميدانية • جميع النسخ')}</p><h4>${t('Questionnaire des hypothèses', 'استبيان الفرضيات')}</h4><strong class="big">${p.answers.length} <small>/ ${p.sample}</small></strong><progress max="${p.sample}" value="${p.answers.length}"></progress><p>${p.answers.length ? t('Réponses de cette version du questionnaire.', 'إجابات هذه النسخة من الاستبيان.') : t('Aucune réponse. Prétestez le questionnaire avant la collecte.', 'لا توجد إجابات. اختبر الاستبيان قبل جمع البيانات.')}</p><div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
+ <div class="box"><h3>${t('Enquête du projet', 'استبيان المشروع')}</h3><strong class="big">${counts.find((x) => x.pid === p.logoId)?.total || 0} / ${p.sample}</strong><p>${administration() ? t('Réponses de terrain • toutes versions', 'ردود ميدانية • جميع النسخ') : t('Réponses recueillies', 'الردود المستلمة')}</p>${p.answers.length ? `<p>${t('Saisies complémentaires', 'الإدخالات الإضافية')} · ${p.answers.length}</p>` : ''}${p.marketSets?.length ? `<p>${t('Hypothèses', 'الفرضيات')} · <bdi>${esc(p.marketSets[0].name)}</bdi></p>` : ''}<div class="actions">${btn('tab:sample', t('Échantillon', 'العينة والنشر'), 'share-nodes')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'plus')}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></div></div>
  <h3 class="library-title">${t('Bibliothèque de projets', 'مكتبة المشاريع')}</h3><div class="projects">${(member
    ? []
    : library().items
@@ -1434,9 +1436,64 @@
     number: t('Nombre positif ou nul', 'عدد غير سالب'),
     text: t('Texte', 'نص'),
   });
-  function questions(p) {
-    const locked = p.published || p.answers.length > 0;
-    return `<form id="questions" class="box"><h3>${t('Questionnaire et hypothèses', 'الاستبيان والفرضيات')}</h3><p>${locked ? t('Version figée après publication ou première réponse. Dupliquez pour modifier sans déplacer les réponses.', 'تُثبّت النسخة بعد النشر أو أول إجابة. أنشئ نسخة للتعديل دون نقل الإجابات.') : t('Chaque hypothèse mesure la part minimale de réponses « Oui ». Fixez les seuils avant la collecte.', 'تقيس كل فرضية أدنى نسبة للإجابات بنعم. حدد العتبات قبل الجمع.')}</p>
+  // Named sets are part of the shared project and use its existing revision checks.
+  function setTools(p, financial = false) {
+    const sets = (financial ? p.financialSets : p.marketSets) || [];
+    const action = financial ? 'useFinance' : 'useMarket';
+    const selected = sets[0];
+    const active = selected && (!financial || (Object.keys(p.params).every(k => p.params[k] === selected.params[k]) &&
+      Object.entries(M.plan(p)).every(([k,v]) => selected.plan[k] === v)));
+    return `<section class="shared-sets"><h4>${t('Jeux partagés avec l’équipe', 'المجموعات المشتركة مع الفريق')}</h4>
+      ${sets.length ? `<div class="sets-list">${sets.map((s,i) => `<div><bdi>${esc(s.name)}</bdi>${!i && active ? `<span>${icon('check')} ${t('En cours', 'قيد الاستخدام')}</span>` : btn(action+':'+i, t('Appliquer','تطبيق'), 'rotate')}</div>`).join('')}</div>` : ''}
+      <label>${t('Nom du jeu d’hypothèses', 'اسم مجموعة الفرضيات')}
+      <input name="setName" dir="auto" maxlength="100" value="${esc(active ? selected.name : '')}" placeholder="${t('Test de lancement', 'تجربة الإطلاق')}" ${financial ? '' : 'required'}></label>
+      <small>${t('Choisissez un autre nom pour conserver les deux jeux. Les membres de ce projet pourront les consulter et les modifier.', 'اكتب اسمًا آخر للاحتفاظ بالمجموعتين. يمكن لأعضاء هذا المشروع الاطلاع على المجموعات وتعديلها.')}</small>
+      ${financial ? `<div class="actions"><button type="submit" value="share">${icon('layer-group')} ${t('Enregistrer ce jeu', 'حفظ المجموعة')}</button></div>` : ''}
+    </section>`;
+  }
+  function hypotheses(p) {
+    const fields = p.questions.map((q,i) => q.type !== 'binary' ? '' :
+      `<div class="indicator-row"><span dir="ltr">H${i+1}</span>
+      <label>${t('Nom de l’hypothèse', 'اسم الفرضية')}<input dir="auto" required maxlength="200" name="indicator${i}" value="${esc(q.label)}"></label>
+      ${num('minimum'+i, t('Seuil (%)','العتبة (%)'), q.threshold,[0,100])}</div>`).join('');
+    return `<form class="box" id="hypotheses">
+      <h3>${t('Hypothèses de marché', 'فرضيات السوق')}</h3>
+      ${setTools(p)}
+      ${fields ? `<p>${t('Le seuil est la part minimale de « Oui » attendue pour chaque indicateur de la saisie manuelle. Les seuils et les noms sont repris dans l’analyse et le rapport.', 'العتبة هي أدنى نسبة متوقعة للإجابات بنعم لكل مؤشر في الإدخال اليدوي. تظهر الأسماء والعتبات في التحليل والتقرير.')}</p>${fields}` : ''}
+      ${field('setNote',t('Justification des hypothèses','مبررات الفرضيات'), p.marketSets?.[0]?.note || '',600,!fields)}
+      <div class="actions">${save()}${btn('tab:'+(p.kind === 'solar' ? 'finance' : 'plan'),t('Hypothèses financières', 'الفرضيات المالية'),'calculator')}</div>
+      </form>`;
+  }
+  function saveSet(p, data, financial) {
+    const key = financial ? 'financialSets' : 'marketSets';
+    const sets = p[key] || [];
+    const name = data.setName;
+    if (!name) return info(t('Donnez un nom au jeu.', 'أدخل اسم المجموعة.'), true);
+    const index = sets.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+    if (index >= 0 && !confirm(t('Mettre à jour le jeu partagé « '+name+' » ?', 'تحديث المجموعة المشتركة «'+name+'»؟'))) return;
+    const next = financial ? { name, plan: M.plan(p), params: { ...p.params } } : {
+      name, note: data.setNote,
+      indicators: p.questions.flatMap((q,i) => q.type === 'binary'
+          ? [{index:i,question:q.q,label:data['indicator'+i],threshold:Number(data['minimum'+i])}]
+          : []),
+    };
+    commit({ ...p, [key]: [next,...sets.filter((_, i) => i !== index)] });
+  }
+  function applySet(p, index, financial) {
+    const key = financial ? 'financialSets' : 'marketSets';
+    const sets = p[key], selected = sets?.[index];
+    if (!selected || !canLeave() || !confirm(t(
+      'Appliquer « '+selected.name+' » à ce projet pour toute l’équipe ?',
+      'تطبيق «'+selected.name+'» على المشروع لجميع أعضاء الفريق؟',
+    ))) return;
+    commit({
+      ...p, [key]: [selected, ...sets.filter((_,i) => i !== index)],
+      ...(financial ? {plan: {...selected.plan}, params: {...selected.params}} : {}),
+    });
+  }
+  function manualDesign(p) {
+    const locked = !!activeForm() || p.answers.length > 0;
+    return `<details id="manualDesign" class="box"><summary>${t('Configurer la grille de saisie manuelle', 'إعداد خانات الإدخال اليدوي')}</summary><form id="questions"><p>${locked ? t('La grille est conservée pour préserver les réponses reçues.', 'تبقى الخانات ثابتة لحماية الردود المحفوظة.') : t('Ces champs servent uniquement aux saisies complémentaires.', 'هذه الخانات خاصة بالإدخالات الإضافية.')}</p>
  ${p.questions
    .map(
      (
@@ -1451,7 +1508,7 @@
  <div ${x.type === 'binary' ? '' : 'hidden'}>${num('threshold' + i, t('Seuil (%)', 'العتبة (%)'), x.threshold, [0, 100])}</div>${!locked && p.questions.length > 1 ? btn('remove:' + i, t('Retirer', 'إزالة'), 'minus') : ''}</div></fieldset>`,
    )
    .join('')}
- <div class="actions">${locked ? '' : (p.questions.length < 60 ? btn('add', t('Ajouter une question', 'إضافة سؤال'), 'plus') : '') + save()}${btn('copy', t('Nouvelle version vierge', 'نسخة جديدة دون إجابات'), 'copy')}${btn('tab:collect', t('Saisir une réponse', 'إدخال إجابة'), 'clipboard-list')}</div></form>`;
+ <div class="actions">${locked ? '' : (p.questions.length < 60 ? btn('add', t('Ajouter une question', 'إضافة سؤال'), 'plus') : '') + save()}${btn('copy', t('Nouvelle grille vierge', 'نموذج إدخال فارغ'), 'copy')}</div></form></details>`;
   }
   function readQuestions() {
     const form = $('questions');
@@ -1461,9 +1518,9 @@
     });
   }
   function collect(p) {
-    return `<form class="box" id="collect"><h3>${t('Nouvelle réponse anonyme', 'إجابة مجهولة جديدة')}</h3><p>${t('Participation volontaire. Ne saisissez aucun identifiant. Laissez vide en cas de non-réponse.', 'المشاركة طوعية. لا تدخل معلومات تعريفية. اترك الحقل فارغًا عند عدم الإجابة.')}</p>
+    return `<form class="box" id="collect"><h3>${t('Saisie manuelle', 'إدخال يدوي')}</h3><p>${t('Participation volontaire. Ne saisissez aucun identifiant. Laissez vide en cas de non-réponse.', 'المشاركة طوعية. لا تدخل معلومات تعريفية. اترك الحقل فارغًا عند عدم الإجابة.')}</p>
  ${p.questions.map(({ type, q }, i) => `<label class="answer">Q${i + 1} · ${esc(q)}${type === 'binary' ? `<select name="a${i}"><option value="">—</option><option value="1">${t('Oui', 'نعم')}</option><option value="0">${t('Non', 'لا')}</option></select>` : type === 'number' ? `<input type="number" min="0" max="1000000000000" step="any" name="a${i}">` : `<textarea dir="auto" maxlength="400" name="a${i}"></textarea>`}</label>`).join('')}
- <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>`;
+ <label class="consent"><input type="checkbox" required> ${t('La personne a donné son consentement.', 'وافق المشارك على جمع الإجابة.')}</label><div class="actions">${save()}${btn('tab:results', t('Résultats', 'النتائج'), 'chart-simple')}</div></form>${manualTools(p)}${manualDesign(study())}`;
   }
   function hypothesisPlot(p,s,i) {
     if (!s.n) return '';
@@ -1475,14 +1532,15 @@
     return charts.participation(s.n,p.answers.length,t);
   }
   function results(p) {
+    if (!p.answers.length) return fieldBox;
     return (
       fieldBox +
-      `<div class="box"><h3>${t('Résultats des hypothèses', 'نتائج استبيان الفرضيات')} · ${p.answers.length}</h3>${M.stats(
+      `<div class="box"><h3>${t('Analyse des saisies complémentaires', 'تحليل الإدخالات الإضافية')} · ${p.answers.length}</h3>${M.stats(
         p,
       )
         .map(
           (s, i) =>
-            `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b><p>${esc(O.result(p, s, p.questions[i]))}</p>${hypothesisPlot(p,s,i)}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
+            `<div class="answer"><b>Q${i + 1} · ${esc(p.questions[i].q)}</b>${p.questions[i].type === 'binary' ? '<p>' + esc(p.questions[i].label) + ' · ' + p.questions[i].threshold + '%</p>' : ''}<p>${esc(O.result(p, s, p.questions[i]))}</p>${hypothesisPlot(p,s,i)}${p.questions[i].type === 'text' ? p.answers.map((r) => (r[i] ? '<p>' + esc(r[i]) + '</p>' : '')).join('') : ''}</div>`,
         )
         .join('')}${btn('tab:collect', t('Nouvelle réponse', 'إجابة جديدة'), 'plus')}</div>`
     );
@@ -1586,7 +1644,7 @@
         'Les charges saisies ici s’ajoutent aux coûts de base de l’onglet Finances. Les valeurs initiales sont des illustrations. Montants en MRU.',
         'تضاف المصاريف هنا إلى التكاليف الأساسية في قسم المالية. القيم الأولية توضيحية والأرقام بالأوقية.',
       ) +
-      '</p><div id="planPreview">' +
+      '</p>' + setTools(p, true) + '<div id="planPreview">' +
       metricsHTML(p) +
       '</div>' +
       [
@@ -1769,7 +1827,7 @@
         ? parts.map((item) => ({ heading: item.heading, items: [item] }))
         : O.dossier(p, parts).chapters;
     return `${administration() ? '<div class="box" id="documentSetup"></div>' : ''}<div class="box"><h3>${t('Rapport et soutenance', 'التقرير والمناقشة')}</h3><p>${t('Dossier de recherche dans la langue du contenu. Vérifiez les références et les hypothèses avant diffusion.', 'يصدر الملف بلغة المحتوى. تحقق من المراجع والفرضيات قبل النشر.')}</p>
- <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : '<small>' + t('PowerPoint réservé au superviseur principal (MDA).', 'عرض PowerPoint مخصص للمشرف الرئيسي (MDA).') + '</small>'}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
+ <div class="actions">${btn('logo', t('Logo SVG', 'الشعار SVG'), 'download')}${btn('download:word', 'Word', 'file-word', 'primary')}${canPresent() ? btn('download:slides', 'PowerPoint', 'file-powerpoint') + (p.kind === 'solar' ? '' : btn('download:defense', t('PowerPoint · Soutenance', 'PowerPoint · المناقشة'), 'person-chalkboard')) : ''}${btn('print', t('Imprimer / PDF', 'طباعة / PDF'), 'print')}</div>
  ${p.kind === 'solar' ? `<h4>${t('Étude solaire complète avec modules historiques', 'الدراسة الشمسية الكاملة مع الوحدات الأصلية')}</h4><div class="actions">${btn('full:docx', 'Word · PAYG', 'file-word')}${canPresent() ? btn('full:pptx', 'PowerPoint · PAYG', 'file-powerpoint') : ''}</div>` : ''}
  <div class="actions">${btn('backup', t('Copie avec réponses (.json)', 'نسخة بالإجابات (.json)'), 'download')}${btn('import', t('Importer une copie', 'استيراد نسخة'), 'upload')}<input type="file" id="restore" accept=".json" hidden></div></div>
  <article class="box" dir="${p.lang === 'ar' ? 'rtl' : 'ltr'}">${emblem(p)}<h2>${esc(p.title)}</h2>${previewChapters.map((c, i) => '<details data-chapter="' + i + '" ' + (i ? '' : 'open') + '><summary>' + esc(c.heading) + '</summary><div>' + (i ? '' : chapterHTML(c.items)) + '</div></details>').join('')}</article>`;
@@ -1815,7 +1873,7 @@
         5,
         t('Étude de marché (Enquête)', 'دراسة السوق والاستبيان'),
         'square-poll-vertical',
-        ['edit', 'questions', 'sample', 'collect', 'results'],
+        ['edit', 'hypotheses', 'sample', 'collect', 'results'],
       ],
       [6, t('Équipe du projet', 'فريق المشروع'), 'users', ['team']],
       [7, t('Méthodes et sensibilité', 'المنهجية والحساسية'), 'diagram-project', ['strategy', 'sensitivity']],
@@ -1950,7 +2008,7 @@
     home,
     assistant,
     edit,
-    questions,
+    hypotheses,
     sample,
     collect,
     results,
@@ -1994,15 +2052,15 @@
         ? { assistant: t('Assistant IA', 'مساعد ذكي'), manage: t('Administration', 'الإدارة') }
         : {}),
       edit: t('Étude', 'الدراسة'),
-      questions: t('Questionnaire & hypothèses', 'الاستبيان والفرضيات'),
+      hypotheses: t('Hypothèses', 'الفرضيات'),
       sample: t('Échantillon', 'العينة والنشر'),
-      collect: t('Collecte', 'الجمع'),
+      collect: t('Saisie manuelle', 'الإدخال اليدوي'),
       results: t('Résultats et graphiques', 'النتائج والرسوم البيانية'),
       ...(!solar
         ? {
             simulator: t('Simulateur • prototype', 'محاكي المشروع'),
             strategy: t('PESTEL & SWOT', 'PESTEL وSWOT'),
-            plan: t('Hypothèses', 'الفرضيات'),
+            plan: t('Hypothèses financières', 'الفرضيات المالية'),
           }
         : {}),
       finance: solar ? t('Finances', 'المالية') : t('Finances • VAN & TRI', 'المالية • VAN وTRI'),
@@ -2028,27 +2086,22 @@
  ${
    solar
      ? ` <div class="lab-hero"><div style="float:inline-end;margin-inline-start:10px">${emblem(p)}</div><div class="eyebrow">MACHROUI &nbsp; / &nbsp; ISCAE &nbsp; / &nbsp; 2027 &nbsp; · &nbsp; ${p.lang.toUpperCase()} &nbsp; · &nbsp; ${t('Projet de fin d’études', 'مشروع التخرج')}</div>
- <h2 dir="auto">${esc(heading.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
+ <h2 dir="auto">${esc(heading.title)}</h2><div class="lab-meta">${icon('list-check')} ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</div></div>
  <nav aria-label="${t('Étude', 'الدراسة')}">${Object.entries(names)
    .map(([k, v]) =>
      btn('tab:' + k, v, k === 'assistant' ? 'wand-magic-sparkles' : '', k === tab ? 'selected' : ''),
    )
    .join('')}</nav>
 `
-     : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.length} ${t('questions', 'أسئلة')} · ${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
+     : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
  }
- <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${tab === 'pricing' ? costLab(p) : ''}${views[tab](p)}</div>
- <div class="help">${icon('lock')} ${t('Les membres ne voient que leur projet attribué. Une copie locale est conservée pour les interruptions de connexion.', 'يرى كل عضو مشروعه المسند فقط. تُحفظ نسخة محلية عند انقطاع الاتصال.')}</div>`;
+ <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${tab === 'pricing' ? costLab(p) : ''}${views[tab](p)}</div>`;
     if (member) {
       host
         .querySelectorAll(
           '.lab-bar,.library-title + .projects,.library-title,[data-do="variant"],[data-do="copy"],[data-do="import"],#restore',
         )
         .forEach((n) => n.remove());
-      host.querySelector(':scope > .help').textContent = t(
-        'Projet partagé • modifications synchronisées avec l’équipe.',
-        'مشروع مشترك، تتم مزامنة التعديلات مع الفريق.',
-      );
     }
     paintAI();
     loadField(p);
@@ -2247,6 +2300,8 @@
         });
       return;
     }
+    if (k === 'useMarket' && tab === 'hypotheses') return applySet(p, +v, false);
+    if (k === 'useFinance' && tab === 'plan') return applySet(p, +v, true);
     if (k === 'resetSim') return commit({ ...p, simulation: { stage: 0 } });
     if (k === 'variant') {
       const form = $('plan');
@@ -2309,7 +2364,8 @@
       const qs = readQuestions();
       if (k === 'add') qs.push({ type: 'binary', q: '', threshold: 50, label: '' });
       else qs.splice(+v, 1);
-      $('labView').innerHTML = questions({ ...p, questions: qs });
+      $('manualDesign').outerHTML = manualDesign({ ...p, questions: qs });
+      $('manualDesign').open = true;
       dirty = true;
       if (k === 'add') $('questions').elements['q' + (qs.length - 1)].focus();
     }
@@ -2317,7 +2373,7 @@
       commit(
         { ...p, name: p.name.slice(0, 220) + ' · v' + (db.items.length + 1), answers: [] },
         true,
-        'questions',
+        'collect',
       );
     if (k === 'backup')
       O.download(
@@ -2465,7 +2521,12 @@
       return commit({ ...p, simulation: { ...values, stage } });
     }
     if (f.id === 'strategy') return commit({ ...p, strategy: data });
-    if (f.id === 'plan') return commit(planFrom(f, p));
+    if (f.id === 'hypotheses') return saveSet(p, data, false);
+    if (f.id === 'plan') {
+      const candidate = planFrom(f,p);
+      const named = data.setName && data.setName !== p.financialSets?.[0]?.name;
+      return (e.submitter?.value === 'share' || named) ? saveSet(candidate, data, true) : commit(candidate);
+    }
     if (f.id === 'sensitivity') return commit({ ...p, plan: { ...M.plan(p), shock: Number(data.shock) } });
     if (f.id === 'pilot') {
       commit({ ...p, pilot: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)])) });
@@ -2485,7 +2546,7 @@
         }
       commit({ ...p, ...data, ...(p.research ? { research: extra } : {}), sample: +data.sample });
     }
-    if (f.id === 'questions' && !activeForm()) commit({ ...p, questions: readQuestions() });
+    if (f.id === 'questions' && !activeForm() && !p.answers.length) commit({ ...p, questions: readQuestions() });
     if (f.id === 'pricing') return commit(withPrices(p, f));
     if (f.id === 'finance')
       commit({ ...p, params: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, +v])) });
@@ -2526,7 +2587,7 @@
         base.sample = p.sample;
         for (const k of ['pilot', 'plan', 'strategy', 'checks']) if (p[k]) base[k] = structuredClone(p[k]);
       }
-      if (e.submitter?.value === 'template') return commit(base, true, 'questions');
+      if (e.submitter?.value === 'template') return commit(base, true, 'hypotheses');
       const token = ++job;
       const busy = (v) => f.querySelectorAll('button,textarea').forEach((x) => (x.disabled = v));
       busy(true);
@@ -2541,7 +2602,7 @@
                 );
             })
           : ResearchAI.dossier({ ...data, kind: base.kind, lang: base.lang }, same ? base : null));
-        if (token === job) commit(candidate, true, local ? 'questions' : 'edit');
+        if (token === job) commit(candidate, true, local ? 'hypotheses' : 'edit');
       } catch (error) {
         if (token === job) {
           if (error.reason === 'revoked') {
@@ -2572,8 +2633,8 @@
                       )
                     : error.reason === 'configuration' || error.reason === 'gateway-402'
                       ? t(
-                          'Service IA à configurer par l’administrateur.',
-                          'خدمة الذكاء الاصطناعي تحتاج إلى مراجعة المسؤول.',
+                          'Le service IA est indisponible pour le moment.',
+                          'خدمة الذكاء الاصطناعي غير متاحة حاليًا.',
                         )
                       : t(
                           'Le service ne répond pas. Votre saisie est conservée. Réessayez ou créez une trame sans IA.',

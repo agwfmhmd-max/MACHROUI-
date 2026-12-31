@@ -217,7 +217,7 @@
     };
   }
   function stats(p) {
-    return p.questions.map(({ type, threshold }, i) => {
+    return withHypotheses(p).questions.map(({ type, threshold }, i) => {
       const a = p.answers.map((row) => row[i]).filter((v) => v !== null),
         n = a.length;
       if (!n || type === 'text') return { n };
@@ -521,6 +521,19 @@
     }
     return p;
   }
+  // The first market set is active. Never rewrite a published question or its answers.
+  function withHypotheses(p) {
+    const active = p.marketSets?.[0];
+    if (!active) return p;
+    return {
+      ...p,
+      questions: p.questions.map((q, index) => {
+        if (q.type !== 'binary') return q;
+        const item = active.indicators.find(x => x.index === index && x.question === q.q);
+        return item ? { ...q, label: item.label, threshold: item.threshold } : q;
+      }),
+    };
+  }
   function valid(p) {
     const str = (s, max = 3000) => typeof s === 'string' && s.length <= max;
     const range = (v, [a, b]) => Number.isFinite(v) && v >= a && v <= b;
@@ -556,6 +569,22 @@
     )
       return false;
     if (!validPlan(p)) return false;
+    const named = (sets, validSet) => sets === undefined || (
+      Array.isArray(sets) &&
+      sets.every(s => s && str(s.name, 100) && s.name.trim() && validSet(s)) &&
+      new Set(sets.map(s => s.name.trim().toLowerCase())).size === sets.length
+    );
+    if (!named(p.marketSets, s => str(s.note, 600) && Array.isArray(s.indicators) &&
+      s.indicators.length <= 60 &&
+      s.indicators.every(x => x && Number.isInteger(x.index) && x.index >= 0 && x.index < 60 &&
+        str(x.question, 600) && str(x.label, 200) && x.label.trim() && range(x.threshold, [0,100])) &&
+      new Set(s.indicators.map(x => x.index)).size === s.indicators.length
+    )) return false;
+    if (!named(p.financialSets, s => s.plan && validPlan({ plan: s.plan }) &&
+      s.params && Number.isInteger(s.params.units) &&
+      Object.keys(s.params).length === Object.keys(p.params).length &&
+      Object.keys(p.params).every(k => Object.hasOwn(limits,k) && range(s.params[k],limits[k]))
+    )) return false;
     if (
       p.idea !== undefined &&
       !['name', 'arName', 'title', 'arTitle', 'offer', 'arOffer', 'code'].every(
@@ -1291,6 +1320,7 @@
   }
   const api = {
     normalizeTitle,
+    withHypotheses,
     labelsFor,
     identity,
     emblem,

@@ -840,20 +840,13 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
 @media(prefers-reduced-motion:reduce){
  #view *,#view *::before,#view *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
-/* Five illustrated stops from the coast to the river. */
-#view .survey-progress{padding-bottom:17px}
-#view .survey-progress .survey-topline{margin-bottom:0;position:relative;z-index:2}
-.mr-journey{display:flex;align-items:flex-end;justify-content:space-between;position:relative;height:33px;margin-bottom:6px}
-.mr-journey span{font-size:12px;font-weight:600;color:#ffdc99;line-height:1.45;margin-bottom:2px}
-.mr-journey svg{width:128px;height:auto;position:absolute;inset-inline-end:0;bottom:-6px;mask-image:linear-gradient(90deg,transparent,#000 22%,#000 93%,transparent)}
-[dir=rtl] .mr-journey svg{transform:scaleX(-1)}
-#view .survey-progress .step-rate{font-size:20px;align-self:flex-start}
-#view .survey-progress .survey-topline>div{max-width:calc(100% - 94px)}
+/* Progress and next step */
+#view .survey-progress{padding-bottom:14px}
+#view .survey-progress .step-rate{font-size:18px;line-height:1.45;letter-spacing:.02em;color:#ffe1a2;background:#092e426b;border:1px solid #ffe1a24a;border-radius:14px;padding:5px 12px}
+.mr-remaining{display:flex;align-items:center;gap:7px;margin-top:13px;color:#dcf7f1;font-size:13px;line-height:1.5;font-weight:550}
+.mr-remaining svg{flex:none;color:#ffda89}
 #view .mr-thanks .mr-edit-note{font-size:14px;margin-top:18px}
 #view .mr-thanks #revise{margin-top:12px}
-@media(max-width:520px){.mr-journey svg{width:96px}.mr-journey{height:27px}.mr-journey span{font-size:11px}#view .survey-progress strong{font-size:15px}}
-@media(prefers-reduced-motion:no-preference){
- .mr-journey svg{animation:mr-horizon .42s ease-out backwards}
- .mr-journey span{animation:mr-note .45s ease-out backwards}
- @keyframes mr-horizon{from{opacity:.2;translate:0 5px}}
-}
+@media(max-width:520px){#view .survey-progress strong{font-size:15px}#view .survey-progress .step-rate{font-size:16px;padding:5px 9px}.mr-remaining{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){.mr-remaining{animation:mr-note .32s ease-out backwards}}
+#view .mr-thanks .mr-gratitude{color:var(--sea);font-weight:700;margin-top:12px;text-wrap:balance}

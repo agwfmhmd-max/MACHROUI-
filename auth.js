@@ -10,7 +10,7 @@
       login: 'Se connecter', loading: 'Connexion…', logout: 'Déconnexion', lang: 'العربية',
       needUser: 'Veuillez choisir votre nom.', needPwd: 'Veuillez saisir votre mot de passe.',
       bad: 'Mot de passe incorrect. Vérifiez-le et réessayez.', net: 'Connexion impossible : vérifiez votre accès Internet et réessayez.',
-      unconf: 'Compte non configuré : renseignez l’e-mail de ce superviseur dans APP_CONFIG.AUTH_USERS (index.html).',
+      unconf: 'Ce compte n’est pas encore configuré.',
       nolib: 'Service d’authentification indisponible (Supabase non chargé). Vérifiez votre connexion Internet puis rechargez la page.',
       unconfirmed: 'Ce compte n’est pas encore confirmé dans Supabase.', other: 'Connexion refusée. Réessayez.', welcome: 'Connecté :'
     },
@@ -20,7 +20,7 @@
       login: 'تسجيل الدخول', loading: 'جارٍ الدخول…', logout: 'تسجيل الخروج', lang: 'Français',
       needUser: 'الرجاء اختيار اسمك.', needPwd: 'الرجاء إدخال كلمة المرور.',
       bad: 'كلمة المرور غير صحيحة. تحقق منها وأعد المحاولة.', net: 'تعذر الاتصال: تحقق من الإنترنت وأعد المحاولة.',
-      unconf: 'الحساب غير مهيأ: أدخل بريد هذا المشرف في APP_CONFIG.AUTH_USERS (ملف index.html).',
+      unconf: 'هذا الحساب غير مهيأ بعد.',
       nolib: 'خدمة المصادقة غير متاحة (لم يتم تحميل Supabase). تحقق من الإنترنت ثم أعد تحميل الصفحة.',
       unconfirmed: 'هذا الحساب غير مؤكد بعد في Supabase.', other: 'تم رفض الدخول. أعد المحاولة.', welcome: 'متصل:'
     }
@@ -74,8 +74,8 @@
     $('lgBack').hidden=!principal;
     set('lgBack',AR()?'العودة إلى الأعضاء':'Retour aux membres');
     if(principal){
-      set('lgTitle',AR()?'دخول المشرف الرئيسي':'Connexion du superviseur principal');
-      set('lgSub','MDA-Dv');
+      set('lgTitle',AR()?'دخول آمن':'Connexion sécurisée');
+      set('lgSub','MACHROUI');
     }
     const sel = $('lgUser');
     if (sel) {

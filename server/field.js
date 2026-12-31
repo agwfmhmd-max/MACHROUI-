@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID, createHmac, createHash } = require('node:crypto');
 const { privateKey, seal, unseal } = require('./studies');
+const remap = require('../atelier/remap');
 function check(test, code = 400) {
   if (!test) throw Object.assign(Error('field'), { code });
 }
@@ -362,6 +363,7 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   }
   if (!f) return { edition: 0, total: 0 };
   const v = Number(query.edition || f.edition);
+  check(admin || (v === f.edition && query.history === undefined), 403);
   check(Number.isSafeInteger(v) && v >= 1 && v <= f.edition);
   const path = '?pid=eq.' + id + '&edition=eq.' + v;
   const edition = async (num) => {
@@ -416,10 +418,51 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
       }),
     };
   }
+  // Members receive only current questions and compatible answers. Earlier labels,
+  // deleted values and individual metadata never enter this response.
+  const rollup = !admin && f.edition > 1;
   const paging = query.offset !== undefined;
+  const active = rollup ? edition(v) : null;
+  async function memberPage(offset) {
+    check(Number.isSafeInteger(offset) && offset >= 0 && offset < 1e6);
+    const [rows, k, latest] = await Promise.all([
+      call(
+        'machroui_returns?pid=eq.' +
+          id +
+          '&select=edition,nonce,box&order=edition.asc,seq.asc&offset=' +
+          offset +
+          '&limit=80',
+      ),
+      keyFor('field-' + f.code, false),
+      active,
+    ]);
+    const old = [...new Set(rows.map((r) => r.edition).filter((n) => n !== v))];
+    check(
+      old.every((n) => Number.isSafeInteger(n) && n > 0 && n < v),
+      409,
+    );
+    const versions = old.length
+      ? await call(
+          'machroui_editions?pid=eq.' + id + '&select=edition,spec&edition=in.(' + old.join(',') + ')',
+        )
+      : [];
+    const project = new Map(versions.map((e) => [e.edition, remap(keyed(e.spec), latest.spec)]));
+    const excluded = [];
+    const answers = rows.map((r, i) => {
+      const original = unseal(r.box, k, scope(f.code, r.edition, r.nonce));
+      if (r.edition === v) return original;
+      check(project.has(r.edition), 409);
+      const values = project.get(r.edition)(original);
+      const columns = values.flatMap((val, j) => (val === undefined ? [j] : []));
+      if (columns.length) excluded.push([i, columns]);
+      return values;
+    });
+    return { answers, ...(excluded.length ? { excluded } : {}) };
+  }
+  const readPage = rollup ? memberPage : page;
   const [e, first] = await Promise.all([
-    paging && !archived ? null : view(),
-    paging ? page(Number(query.offset)) : query.results === '1' && f.total ? page(0) : null,
+    active || (paging && !archived ? null : view()),
+    paging ? readPage(Number(query.offset)) : query.results === '1' && f.total ? readPage(0) : null,
   ]);
   if (first && archived) first.answers = first.answers.map((row) => e.slots.map((i) => row[i]));
   if (paging) return first;
@@ -441,7 +484,7 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     enabled: f.enabled,
     total: f.total,
     edits: f.edits || 0,
-    replies: e.replies,
+    replies: rollup ? f.total : e.replies,
     ...(first ? { first } : {}),
     timing: {
       count: Number(f.timed_count || 0),

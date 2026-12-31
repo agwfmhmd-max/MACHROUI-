@@ -1,3 +1,5 @@
+const remap = require('./remap');
+const { exportExcel } = require('./workbook');
 const template = require('./templates');
 window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, request, mode, onCount }) {
   const plots = window.MrPlots;
@@ -79,15 +81,14 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
   function header() {
     const saved = !!f.edition;
     return `<div class="eyebrow">ISCAE · ${t('Enquête de terrain', 'الاستبيان الميداني')}</div><h3>${label(spec.name)}</h3>
- <div class="field-summary"><b>${spec.questions.length} ${t('questions', 'سؤالًا')}</b><span>${t('Version', 'النسخة')} ${version || 1}</span><span>${f.enabled ? t('Collecte ouverte', 'الاستبيان منشور') : t('Non diffusé', 'غير منشور')}</span></div>
- ${p.sample ? `<strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress>` : `<strong class="big">${f.total}</strong>`}<p>${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b></p>
+ <div class="field-summary"><b>${spec.questions.length} ${t('questions', 'سؤالًا')}</b><span>${admin ? t('Version', 'النسخة') + ' ' + (version || 1) : t('Version actuelle', 'النسخة الحالية')}</span><span>${f.enabled ? t('Collecte ouverte', 'الاستبيان منشور') : t('Non diffusé', 'غير منشور')}</span></div>
+ ${p.sample ? `<strong class="big">${f.total} / ${p.sample}</strong><progress max="${p.sample}" value="${f.total}"></progress>` : `<strong class="big">${f.total}</strong>`}<p>${admin ? `${t('Réponses toutes versions confondues', 'إجمالي الردود لكل النسخ')} · ${t('Version affichée', 'النسخة المعروضة')} <b>${f.replies || 0}</b>` : t('Réponses recueillies', 'الردود المستلمة')}</p>
  ${f.enabled ? `<input dir="ltr" readonly id="fieldURL" aria-label="URL" value="${esc(link())}"><div class="actions">${button('copy', t('Copier le lien', 'نسخ الرابط'))}<a href="${esc(link())}" target="_blank" rel="noopener noreferrer">${t('Ouvrir l’enquête', 'فتح الاستبيان')} ↗</a></div>` : ''}
  <div class="actions">${current() ? button('edit', t('Modifier les questions', 'تعديل الأسئلة'), 'primary') : ''}
  ${saved ? button('results', t('Résultats et graphiques', 'النتائج والرسوم البيانية'), 'primary') : ''}
  ${admin && current() ? button('publish', f.enabled ? t('Suspendre', 'إيقاف الاستقبال') : t('Publier l’enquête', 'نشر الاستبيان'), 'primary') : ''}
  ${!saved ? button('save', t('Enregistrer le modèle', 'حفظ النموذج')) : ''}</div>
- ${!admin ? t('La diffusion est contrôlée par le superviseur principal.', 'يتحكم المشرف الرئيسي في النشر.') : ''}
- ${saved ? `<div class="actions">${version > 1 ? button('prev', t('Version précédente', 'النسخة السابقة')) : ''}${!current() ? button('next', t('Version suivante', 'النسخة التالية')) + button('reload', t('Version actuelle', 'النسخة الحالية')) : ''}</div>` : ''}
+ ${admin && saved ? `<div class="actions">${version > 1 ? button('prev', t('Version précédente', 'النسخة السابقة')) : ''}${!current() ? button('next', t('Version suivante', 'النسخة التالية')) + button('reload', t('Version actuelle', 'النسخة الحالية')) : ''}</div>` : ''}
  ${
    admin && current()
      ? `<details class="mr-settings"><summary>${t('Durée, réponses, modification et e-mail', 'المدة والمشاركات والتعديل والبريد الإلكتروني')}</summary>
@@ -115,7 +116,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       ['أقل من دقيقة', 'من دقيقة إلى أقل من 3', 'من 3 إلى أقل من 5', '5 دقائق فأكثر'],
     );
     return `<section class="mr-timing">
-    <div class="mr-clock"><div><strong>${t('Temps moyen de réponse', 'متوسط وقت الإجابة')}</strong><small>${t('Toutes les versions · h / min / s', 'كل النسخ · ساعة / دقيقة / ثانية')}</small></div>
+    <div class="mr-clock"><div><strong>${t('Temps moyen de réponse', 'متوسط وقت الإجابة')}</strong><small>${admin ? t('Toutes les versions · h / min / s', 'كل النسخ · ساعة / دقيقة / ثانية') : t('h / min / s', 'ساعة / دقيقة / ثانية')}</small></div>
     <bdi dir="ltr">${stats.count ? elapsed(stats.ms / stats.count) : '—'}</bdi></div>
     <p>${t('Durées mesurées', 'الردود ذات المدة المسجّلة')} · ${stats.count} / ${f.total}. ${t('Du début au premier envoi, pauses comprises. Les durées inconnues sont exclues.', 'من البدء إلى أول إرسال، بما في ذلك فترات التوقف. يُستبعد كل رد لا يُعرف وقت بدئه.')}</p>
     ${stats.count ? `<div class="mr-time-bands">${stats.bands.map((v, i) => plots.bar(esc(labels[i]), v, stats.count, i)).join('')}</div>` : `<small>${t('Le graphique apparaîtra dès la première durée mesurée.', 'يظهر الرسم البياني عند تسجيل أول مدة إجابة.')}</small>`}</section>`;
@@ -153,14 +154,14 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     return `<div class="mr-overview" tabindex="-1">
       ${slots ? plots.ring([completed, slots - completed], t('Complété', 'الاكتمال'), rate + '%') : ''}
       <div><span class="mr-total">${t('Graphiques des réponses', 'الرسوم البيانية للإجابات')}</span>
-      <b>${t('Réponses', 'الردود')} · ${n}</b> &nbsp; ${current() && version > 1 && !historyFailed ? t('Toutes versions · réponses compatibles', 'كل النسخ · الإجابات المتوافقة') : t('Version', 'النسخة') + ' ' + version}
+      <b>${t('Réponses', 'الردود')} · ${n}</b> &nbsp; ${!admin ? '' : current() && version > 1 && !historyFailed ? t('Toutes versions · réponses compatibles', 'كل النسخ · الإجابات المتوافقة') : t('Version', 'النسخة') + ' ' + version}
       ${
         slots
           ? `<div>${completed} / ${slots} ${t('champs remplis', 'خانة مُعبأة')}</div>
       <select class="mr-picker" aria-label="${t('Graphique par question', 'الرسم حسب السؤال')}"><option value="">${t('Choisir une question', 'اختر رسم سؤال')}</option>
       ${spec.questions.map((q, i) => `<option value="${i}">${i + 1} · ${label(q)}</option>`).join('')}</select>`
-          : `<p>${t('Les graphiques apparaîtront dès la première réponse à cette version.', 'تظهر الرسوم فور ورود أول رد على هذه النسخة.')}</p>
-      ${version > 1 && f.total ? button('prev', t('Voir la version précédente', 'عرض النسخة السابقة')) : ''}`
+          : `<p>${t('Les graphiques apparaîtront dès la première réponse.', 'تظهر الرسوم فور ورود أول رد.')}</p>
+      ${admin && version > 1 && f.total ? button('prev', t('Voir la version précédente', 'عرض النسخة السابقة')) : ''}`
       }
       </div></div>`;
   }
@@ -170,7 +171,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       '<div class="mr-chart-header"><h3>' +
       t('Distribution par question', 'توزيع الإجابات حسب السؤال') +
       '</h3>' +
-      button('csv', t('Exporter en CSV', 'تصدير CSV')) +
+      (historyFailed ? '' : button('xlsx', t('Exporter vers Excel', 'تصدير إلى Excel'), 'mr-excel')) +
       '</div>' +
       activity() +
       spec.questions
@@ -211,37 +212,6 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         })
         .join('')
     );
-  }
-  function csv() {
-    const cell = (v) =>
-      '"' +
-      String(v ?? '')
-        .replace(/^(?=\s*[=+@-])/, "'")
-        .replaceAll('"', '""') +
-      '"';
-    const lines = [
-      spec.questions.map((q) => q[lang]),
-      ...rows.map((row) =>
-        row.map((v, i) => {
-          const q = spec.questions[i];
-          return v != null && q.options.length
-            ? [v]
-                .flat()
-                .map((j) => q.options[j][lang])
-                .join(' | ')
-            : v;
-        }),
-      ),
-    ];
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(
-      new Blob(['\ufeff' + lines.map((row) => row.map(cell).join(';')).join('\r\n')], {
-        type: 'text/csv;charset=utf-8',
-      }),
-    );
-    a.download = slug + '-v' + version + '.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   function show() {
     box.innerHTML =
@@ -295,26 +265,12 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         picker.value = '';
       };
   }
-  // Merge results by question and option keys. Missing questions are not skipped answers.
-  function remap(from, to) {
-    const keys = new Map(from.questions.map((q, i) => [q.uid, i]));
-    const map = to.questions.map((q) => {
-      const i = keys.get(q.uid);
-      const original = from.questions[i];
-      if (!original || original.type !== q.type) return () => undefined;
-      if (!q.options.length) return (row) => row[i];
-      const opts = original.options.map((a) => q.options.findIndex((o) => o.uid === a.uid));
-      return (row) => {
-        const v = row[i];
-        if (v == null) return v;
-        const match = [v]
-          .flat()
-          .map((j) => opts[j])
-          .filter((j) => j >= 0);
-        return match.length ? (Array.isArray(v) ? match : match[0]) : undefined;
-      };
-    });
-    return (row) => map.map((read) => read(row));
+  function readAnswers(page) {
+    // JSON turns undefined into null. Restore inapplicable slots for chart denominators.
+    const answers = page?.answers || [];
+    for (const [row, indices] of page?.excluded || [])
+      for (const column of indices) answers[row][column] = undefined;
+    return answers;
   }
   async function mergeHistory(data, list, log) {
     let after = 0;
@@ -360,7 +316,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         JSON.stringify(data.settings) !== JSON.stringify(f.settings)
       ) {
         const next = data.spec ? data : template(p);
-        const list = data.first?.answers.slice(0, data.replies) || [],
+        const list = readAnswers(data.first).slice(0, data.replies),
           log = data.first?.details?.slice(0, data.replies) || [];
         if (mode === 'results')
           while (list.length < (data.replies || 0)) {
@@ -370,10 +326,11 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
             if (!box.isConnected || editing || saving) return;
             if (!page.answers?.length) throw Error('missing answers');
             if (admin && page.details) log.push(...page.details.slice(0, data.replies - list.length));
-            list.push(...page.answers.slice(0, data.replies - list.length));
+            list.push(...readAnswers(page).slice(0, data.replies - list.length));
           }
         historyFailed = false;
         if (
+          admin &&
           mode === 'results' &&
           data.version === data.edition &&
           data.version > 1 &&
@@ -495,7 +452,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     clearTimeout(timer);
     editing = true;
     dirty(true);
-    box.innerHTML = `<h3>${t('Modifier l’enquête', 'تحرير الاستبيان')}</h3><p>${t('Chaque modification enregistrée crée une version. Le lien reste le même. Les statistiques suivent les questions conservées. Une question retirée est masquée dans toutes les versions. Pour changer de sujet, ajoutez une nouvelle question.', 'يُنشئ الحفظ نسخة جديدة على الرابط نفسه، وتُحفظ نتائج الأسئلة الباقية. يختفي السؤال المحذوف من عرض كل النسخ. إذا تغيّر معنى السؤال، أضف سؤالًا جديدًا.')}</p>
+    box.innerHTML = `<h3>${t('Modifier l’enquête', 'تحرير الاستبيان')}</h3><p>${!admin ? t('Le lien reste le même et les résultats des questions conservées restent disponibles. Pour changer de sujet, ajoutez une question.', 'يبقى الرابط كما هو وتظل نتائج الأسئلة الباقية متاحة. إذا تغيّر موضوع السؤال، أضف سؤالًا جديدًا.') : t('Chaque modification enregistrée crée une version. Le lien reste le même. Les statistiques suivent les questions conservées. Une question retirée est masquée dans toutes les versions. Pour changer de sujet, ajoutez une nouvelle question.', 'يُنشئ الحفظ نسخة جديدة على الرابط نفسه، وتُحفظ نتائج الأسئلة الباقية. يختفي السؤال المحذوف من عرض كل النسخ. إذا تغيّر معنى السؤال، أضف سؤالًا جديدًا.')}</p>
  <div class="field-message" role="alert"></div>
  ${!f.edition ? '<label>' + t('Adresse du projet', 'اسم المشروع في الرابط') + '<input dir="ltr" required maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{1,79}" data-key="slug" value="' + esc(slug) + '"></label>' : ''}
  <details><summary>${t('Titre et introduction', 'العنوان والمقدمة')}</summary>${['name', 'title', 'intro'].map((k, i) => '<h4>' + [t('Nom', 'الاسم'), t('Titre', 'العنوان'), t('Offre', 'العرض')][i] + '</h4><div class="lab-grid">' + pairInputs(spec[k], k, [240, 500, 900][i]) + '</div>').join('')}</details>
@@ -590,7 +547,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
                 'Publier le titre, la présentation, les questions et l’équipe sélectionnée sur le lien public ?',
                 'نشر العنوان والتقديم والأسئلة والفريق المحدد عبر الرابط العام؟',
               )
-          : t('Appliquer cette version sur le lien public ?', 'اعتماد هذه النسخة على الرابط العام؟'),
+          : t('Appliquer les modifications sur le lien public ?', 'تطبيق التعديلات على الرابط العام؟'),
       )
     )
       return;
@@ -618,8 +575,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       message(
         e.status === 409
           ? t(
-              'Cette adresse est prise ou la version a changé. Vérifiez le lien ou rechargez.',
-              'الرابط مستخدم أو تغيرت النسخة. تحقق من الرابط أو أعد التحميل.',
+              'Cette adresse est prise ou l’enquête a changé. Vérifiez le lien ou rechargez.',
+              'الرابط مستخدم أو تغيّر الاستبيان. تحقق من الرابط أو أعد التحميل.',
             )
           : t(
               'Échec de l’enregistrement. Vérifiez les deux langues, les doublons et la connexion.',
@@ -688,14 +645,29 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       }
       return;
     }
-    if (k === 'prev' || k === 'next') return load(version + (k === 'prev' ? -1 : 1));
+    if (k === 'prev' || k === 'next') return admin && load(version + (k === 'prev' ? -1 : 1));
     if (k === 'results') {
       mode = 'results';
-      await load(version);
+      await load(admin ? version : undefined);
       query('.mr-overview')?.scrollIntoView({ block: 'start' });
       return;
     }
-    if (k === 'csv') return csv();
+    if (k === 'xlsx' && rows.length && !historyFailed) {
+      const control = query('[data-field="xlsx"]');
+      const title = control.textContent;
+      control.disabled = true;
+      control.textContent = t('Préparation…', 'جارٍ التجهيز…');
+      try {
+        await exportExcel(spec, rows, lang, slug + (admin ? '-v' + version : '') + '-resultats');
+      } catch {
+        message(t('Export impossible. Réessayez.', 'تعذّر تصدير النتائج، أعد المحاولة.'));
+        query('.field-message')?.scrollIntoView({ block: 'center' });
+      } finally {
+        control.disabled = false;
+        control.textContent = title;
+      }
+      return;
+    }
     if (k === 'copy') {
       try {
         await navigator.clipboard.writeText(link());
@@ -724,10 +696,15 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     if (k === 'remove') {
       if (
         !confirm(
-          t(
-            'Masquer cette question dans toutes les versions après enregistrement ? Les données restent archivées.',
-            'إخفاء هذا السؤال من كل النسخ بعد الحفظ؟ ستبقى البيانات الأصلية محفوظة.',
-          ),
+          !admin
+            ? t(
+                'Retirer cette question après enregistrement ? Les autres résultats seront conservés.',
+                'إزالة السؤال بعد الحفظ؟ ستبقى نتائج الأسئلة الأخرى محفوظة.',
+              )
+            : t(
+                'Masquer cette question dans toutes les versions après enregistrement ? Les données restent archivées.',
+                'إخفاء هذا السؤال من كل النسخ بعد الحفظ؟ ستبقى البيانات الأصلية محفوظة.',
+              ),
         )
       )
         return;
