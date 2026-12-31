@@ -56,7 +56,7 @@ module.exports = async (req, res) => {
     return res.json(await field(call, user.admin, req.query.id, req.query, body));
   } catch (e) {
     return res
-      .status([400, 401, 403, 404, 409, 413, 422, 428, 429].includes(e.code) ? e.code : 503)
+      .status([400, 401, 403, 404, 409, 413, 422, 423, 428, 429].includes(e.code) ? e.code : 503)
       .json({ error: e.code === 401 ? 'revoked' : 'field' });
   }
 };

@@ -93,7 +93,7 @@ window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onD
         mode: 'results',
         onCount: (record) => {
           if (admin && record.settings && !closed && record.version === record.edition)
-            onDuration?.(record.settings.minutes ?? null);
+            onDuration?.(record.settings.minutes ?? null, record.settings);
         },
       });
     } catch {

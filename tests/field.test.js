@@ -41,13 +41,17 @@ async function run() {
       key = randomBytes(32),
       keys = async () => key;
     let state, proof, record, version;
+    const editions = [];
     const call = async (path, method, args) => {
       if (path.startsWith('machroui_projects?')) return [{ id }];
       if (path.startsWith('machroui_fields?')) {
         if (method === 'PATCH') Object.assign(state, args);
         return state ? [state] : [];
       }
-      if (path.startsWith('machroui_editions?')) return [{ spec: version, replies: state.total }];
+      if (path.startsWith('machroui_editions?')) {
+        const v = Number(new URLSearchParams(path.split('?')[1]).get('edition')?.slice(3));
+        return [{ spec: editions[v], replies: state.total }];
+      }
       if (path.startsWith('machroui_returns?')) return [record];
       if (path === 'rpc/machroui_field_edit') {
         state = {
@@ -58,6 +62,7 @@ async function run() {
           total: 0,
         };
         version = args.snapshot;
+        editions[state.edition] = version;
         proof = args.signature;
         return;
       }
@@ -101,6 +106,30 @@ async function run() {
     assert.equal((await field(call, false, id, {}, null, keys)).settings, undefined);
     assert.equal(state.edition, 1);
     await setMinutes(true, null);
+    const policy = (editAllowed, editUntil) =>
+      field(
+        call,
+        true,
+        id,
+        {},
+        {
+          prior: 1,
+          settings: { once: false, email: false, editAllowed, editUntil },
+        },
+        keys,
+      );
+    await assert.rejects(policy('yes', null), { code: 400 });
+    await assert.rejects(policy(true, '2027-02-30T18:30:00.000Z'), { code: 400 });
+    await policy(true, '2027-01-01T18:30:00.000Z');
+    await setMinutes(true, 3);
+    assert.equal(state.edit_until, '2027-01-01T18:30:00.000Z');
+    await policy(false, null);
+    assert.equal(state.edit_allowed, false);
+    assert.equal(state.edit_until, null);
+    const start = await respond(call, slug, { action: 'start', edition: 1, token: randomUUID() }, keys);
+    assert(start.stamp && Number.isSafeInteger(start.ms));
+    assert.equal((await respond(call, slug, null, keys)).minutes, 3);
+    await setMinutes(true, null);
     assert.equal((await respond(call, slug, null, keys)).minutes, null);
     assert(!publicSpec.code && !publicSpec.proof);
     const answers = spec.questions.map(
@@ -117,18 +146,18 @@ async function run() {
       await assert.rejects(respond(call, slug, { ...ballot, ...patch }, keys));
     await respond(call, slug, ballot, keys);
     assert.deepEqual((await field(call, false, id, { offset: '0' }, null, keys)).answers, [answers]);
-    await field(
-      call,
-      false,
-      id,
-      {},
-      { prior: 1, spec: { ...spec, questions: spec.questions.slice(1) } },
-      keys,
-    );
+    const updated = structuredClone(editions[1]);
+    updated.questions.shift();
+    updated.questions[0].fr += ' (clarification)';
+    updated.questions.reverse();
+    await field(call, false, id, {}, { prior: 1, spec: updated }, keys);
     await assert.rejects(respond(call, slug, ballot, keys), { code: 409 });
     assert.deepEqual((await field(call, true, id, { offset: '0', edition: '1' }, null, keys)).answers, [
-      answers,
+      answers.slice(1),
     ]);
+    assert.equal(editions[1].questions.length, 21);
+    assert.equal(editions[1].questions[1].uid, editions[2].questions.at(-1).uid);
+    assert.equal((await field(call, true, id, { edition: 1 }, null, keys)).spec.questions.length, 20);
     await assert.rejects(field(call, true, id, {}, body, keys), { code: 409 });
   }
   assert.equal(slugs.size, 18);

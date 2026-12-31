@@ -2,6 +2,7 @@ const template = require('./templates');
 window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, request, mode, onCount }) {
   const plots = window.MrPlots;
   const url = 'field?id=' + encodeURIComponent(id);
+  let historyFailed = false;
   let f,
     spec,
     slug,
@@ -47,6 +48,34 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
     for (const item of box.querySelectorAll('[data-field^="duration:"]'))
       item.setAttribute('aria-pressed', String(item.dataset.field === 'duration:' + input.value));
   }
+  const localDeadline = () =>
+    f.settings?.editUntil ? new Date(f.settings.editUntil).toISOString().slice(0, 16) : '';
+  const canChange = () => f.settings?.editAllowed ?? !!f.settings?.once;
+  function revisionControl() {
+    return `<fieldset class="mr-duration mr-revision">
+      <legend>${t('Modification après envoi', 'تعديل الإجابات بعد الإرسال')}</legend>
+      <label><input type="checkbox" data-allow-edit style="width:auto" ${canChange() ? 'checked' : ''}> ${t('Autoriser la modification', 'السماح بتعديل الإجابات')}</label>
+      <label>${t('Clôture facultative · heure de Nouakchott (UTC)', 'موعد إيقاف التعديل اختياري · توقيت نواكشوط (UTC)')}
+        <input type="datetime-local" data-until dir="ltr" min="2000-01-01T00:00" max="2099-12-31T23:59" value="${localDeadline()}">
+      </label>
+      <div class="mr-presets">${button('clear-until', t('Sans échéance', 'بلا موعد نهائي'))}</div>
+      <strong data-policy-status role="status"></strong>
+      <p>${t('Décochez et appliquez pour fermer immédiatement. La collecte reste ouverte. En mode multiple, chaque réponse se modifie depuis sa page de confirmation.', 'للإيقاف الفوري أزل علامة السماح واضغط «تطبيق». يستمر استقبال الردود. عند السماح بعدة مشاركات، يُعدّل كل رد من صفحة تأكيده.')}</p>
+    </fieldset>`;
+  }
+  function reflectPolicy() {
+    const input = query('[data-until]');
+    if (!input) return;
+    const open = query('[data-allow-edit]').checked;
+    input.disabled = !open;
+    query('[data-policy-status]').textContent = !open
+      ? t('Modification désactivée', 'التعديل معطّل')
+      : !input.value
+        ? t('Autorisé sans échéance', 'مسموح دون موعد إيقاف')
+        : input.valueAsNumber <= Date.now()
+          ? t('Échéance dépassée · modification fermée', 'انقضى الموعد · التعديل مغلق')
+          : t('Fermeture programmée', 'إيقاف مجدول') + ' · ' + input.value.replace('T', ' ') + ' UTC';
+  }
   function header() {
     const saved = !!f.edition;
     return `<div class="eyebrow">ISCAE · ${t('Enquête de terrain', 'الاستبيان الميداني')}</div><h3>${label(spec.name)}</h3>
@@ -61,16 +90,38 @@ window.openField = async function ({ box, p, id, admin, lang, esc, t, dirty, req
  ${saved ? `<div class="actions">${version > 1 ? button('prev', t('Version précédente', 'النسخة السابقة')) : ''}${!current() ? button('next', t('Version suivante', 'النسخة التالية')) + button('reload', t('Version actuelle', 'النسخة الحالية')) : ''}</div>` : ''}
  ${
    admin && current()
-     ? `<details class="mr-settings"><summary>${t('Durée, participations et e-mail', 'المدة وعدد المشاركات والبريد الإلكتروني')}</summary>
+     ? `<details class="mr-settings"><summary>${t('Durée, réponses, modification et e-mail', 'المدة والمشاركات والتعديل والبريد الإلكتروني')}</summary>
 ${durationControl()}
 <label><input type="checkbox" style="width:auto" data-once ${f.settings?.once ? 'checked' : ''}> ${t('Une seule réponse', 'السماح برد واحد فقط')}</label>
 <label><input type="checkbox" style="width:auto" data-mail ${f.settings?.email ? 'checked' : ''}> ${t('Exiger une adresse e-mail', 'طلب البريد الإلكتروني عند الإرسال')}</label>
-<p>${t('Une seule participation par navigateur et, si demandé, par adresse e-mail. Le même navigateur peut modifier sa réponse. Les réponses anonymes antérieures restent distinctes.', 'يُطبّق الحد على المتصفح وعلى البريد أيضًا عند طلبه. يمكن تعديل الرد من المتصفح نفسه. تبقى الردود السابقة التي لم ترتبط بمتصفح منفصلة.')}</p>
+${revisionControl()}
 ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
      : ''
  }
  <div class="field-message" role="status"></div>`;
   }
+  function elapsed(ms) {
+    if (ms == null || !Number.isFinite(ms) || ms < 0) return '—';
+    if (ms > 0 && ms < 1000) return t('&lt; 1 s', 'أقل من ثانية');
+    const seconds = Math.round(ms / 1000);
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map((x) => String(x).padStart(2, '0'))
+      .join(':');
+  }
+  function timing() {
+    const stats = f.timing || { count: 0 };
+    const labels = t(
+      ['< 1 min', '1 à < 3 min', '3 à < 5 min', '5 min ou plus'],
+      ['أقل من دقيقة', 'من دقيقة إلى أقل من 3', 'من 3 إلى أقل من 5', '5 دقائق فأكثر'],
+    );
+    return `<section class="mr-timing">
+    <div class="mr-clock"><div><strong>${t('Temps moyen de réponse', 'متوسط وقت الإجابة')}</strong><small>${t('Toutes les versions · h / min / s', 'كل النسخ · ساعة / دقيقة / ثانية')}</small></div>
+    <bdi dir="ltr">${stats.count ? elapsed(stats.ms / stats.count) : '—'}</bdi></div>
+    <p>${t('Durées mesurées', 'الردود ذات المدة المسجّلة')} · ${stats.count} / ${f.total}. ${t('Du début au premier envoi, pauses comprises. Les durées inconnues sont exclues.', 'من البدء إلى أول إرسال، بما في ذلك فترات التوقف. يُستبعد كل رد لا يُعرف وقت بدئه.')}</p>
+    ${stats.count ? `<div class="mr-time-bands">${stats.bands.map((v, i) => plots.bar(esc(labels[i]), v, stats.count, i)).join('')}</div>` : `<small>${t('Le graphique apparaîtra dès la première durée mesurée.', 'يظهر الرسم البياني عند تسجيل أول مدة إجابة.')}</small>`}</section>`;
+  }
+  const stamp = (value) => (value ? new Date(value).toISOString().slice(0, 19).replace('T', ' ') : '—');
+  const msFor = (m) => (m.start && m.time ? new Date(m.time) - new Date(m.start) : null);
   function activity() {
     if (!admin || !metadata.length) return '';
     const counts = new Map();
@@ -79,27 +130,30 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         const day = entry.time.slice(0, 10);
         counts.set(day, (counts.get(day) || 0) + 1);
       }
+    const longest = metadata.reduce((max, m) => Math.max(max, msFor(m) || 0), 1);
     return `<details class="mr-settings mr-log"><summary>${t('Statistiques de participation et coordonnées', 'إحصائيات المشاركة ومعلومات المجيبين')} · UTC</summary>
     ${[...counts].map(([day, n]) => plots.bar(esc(day), n, metadata.length)).join('')}
+    <h4>${t('Temps par réponse · Nouakchott', 'المدة لكل رد · نواكشوط')}</h4>
     ${metadata
       .map(
-        (
-          m,
-          i,
-        ) => `<details><summary><bdi>#${m.seq} · ${m.time ? new Date(m.time).toISOString().slice(0, 19).replace('T', ' ') : t('Heure non enregistrée', 'التوقيت غير مسجل')}</bdi> ${esc(m.email || '')}</summary>
-    <div data-detail="${i}"></div></details>`,
+        (m, i) => `<details class="mr-person-time"><summary>
+      <bdi>V${m.edition || version} · #${m.seq}</bdi> ${esc(m.email || '')}
+      <span class="mr-ticks"><span>${t('Début', 'البدء')} <bdi>${stamp(m.start)}</bdi></span><span>${t('Fin', 'الانتهاء')} <bdi>${stamp(m.time)}</bdi></span></span>
+      <span class="mr-duration-track">${msFor(m) != null ? `<meter min="0" max="${longest}" value="${msFor(m)}" aria-label="${t('Durée', 'المدة')}"></meter>` : ''}
+      <bdi>${msFor(m) != null ? elapsed(msFor(m)) : t('Durée inconnue', 'المدة غير متاحة')}</bdi></span>
+      </summary><div data-detail="${i}"></div></details>`,
       )
       .join('')}</details>`;
   }
   function overview() {
     const n = rows.length;
     const completed = rows.reduce((sum, row) => sum + row.filter((a) => a != null).length, 0);
-    const slots = n * spec.questions.length;
+    const slots = rows.reduce((sum, row) => sum + row.filter((x) => x !== undefined).length, 0);
     const rate = slots ? Math.round((completed * 1000) / slots) / 10 : 0;
     return `<div class="mr-overview" tabindex="-1">
       ${slots ? plots.ring([completed, slots - completed], t('Complété', 'الاكتمال'), rate + '%') : ''}
       <div><span class="mr-total">${t('Graphiques des réponses', 'الرسوم البيانية للإجابات')}</span>
-      <b>${t('Réponses', 'الردود')} · ${n}</b> &nbsp; ${t('Version', 'النسخة')} ${version}
+      <b>${t('Réponses', 'الردود')} · ${n}</b> &nbsp; ${current() && version > 1 && !historyFailed ? t('Toutes versions · réponses compatibles', 'كل النسخ · الإجابات المتوافقة') : t('Version', 'النسخة') + ' ' + version}
       ${
         slots
           ? `<div>${completed} / ${slots} ${t('champs remplis', 'خانة مُعبأة')}</div>
@@ -111,7 +165,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       </div></div>`;
   }
   function resultView() {
-    if (!f.replies) return '';
+    if (!rows.length) return '';
     return (
       '<div class="mr-chart-header"><h3>' +
       t('Distribution par question', 'توزيع الإجابات حسب السؤال') +
@@ -147,7 +201,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
           } else if (q.type === 'number') body = plots.histogram(valid, t, lang);
           else
             body =
-              plots.participation(n, rows.length, t) +
+              plots.participation(n, rows.filter((row) => row[i] !== undefined).length, t) +
               '<details><summary>' +
               t('Lire les réponses', 'قراءة الردود') +
               '</summary>' +
@@ -191,7 +245,10 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
   }
   function show() {
     box.innerHTML =
-      (mode === 'results' && f.edition ? overview() : '') +
+      (historyFailed
+        ? `<p role="alert">${t('Historique indisponible. Seule la version active est affichée.', 'تعذّر جلب السجل. تُعرض ردود النسخة الحالية فقط.')} ${button('reload', t('Réessayer', 'إعادة المحاولة'))}</p>`
+        : '') +
+      (mode === 'results' && f.edition ? overview() + timing() : '') +
       header() +
       '<details><summary>' +
       t('Aperçu des questions', 'معاينة الأسئلة') +
@@ -200,6 +257,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       '</details>' +
       (mode === 'results' && f.edition ? resultView() : '');
     reflectDuration();
+    reflectPolicy();
     // Build the individual response only if the principal actually opens it.
     if (admin)
       box.querySelectorAll('[data-detail]').forEach((node) => {
@@ -237,6 +295,52 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
         picker.value = '';
       };
   }
+  // Merge results by question and option keys. Missing questions are not skipped answers.
+  function remap(from, to) {
+    const keys = new Map(from.questions.map((q, i) => [q.uid, i]));
+    const map = to.questions.map((q) => {
+      const i = keys.get(q.uid);
+      const original = from.questions[i];
+      if (!original || original.type !== q.type) return () => undefined;
+      if (!q.options.length) return (row) => row[i];
+      const opts = original.options.map((a) => q.options.findIndex((o) => o.uid === a.uid));
+      return (row) => {
+        const v = row[i];
+        if (v == null) return v;
+        const match = [v]
+          .flat()
+          .map((j) => opts[j])
+          .filter((j) => j >= 0);
+        return match.length ? (Array.isArray(v) ? match : match[0]) : undefined;
+      };
+    });
+    return (row) => map.map((read) => read(row));
+  }
+  async function mergeHistory(data, list, log) {
+    let after = 0;
+    const info = admin ? '&info=1' : '';
+    while (list.length < data.total) {
+      const index = await request(url + '&history=1&after=' + after);
+      if (!index.editions?.length || index.edition !== data.edition) throw Error('history');
+      for (const old of index.editions) {
+        if (!box.isConnected || saving || editing) return;
+        if (old.edition <= after) throw Error('order');
+        after = old.edition;
+        const path = url + '&edition=' + after + info;
+        const source = await request(path + '&results=1');
+        if (source.edition !== data.edition) throw Error('changed');
+        const project = remap(source.spec, data.spec);
+        let offset = 0;
+        while (offset < source.replies) {
+          const page = offset ? await request(path + '&offset=' + offset) : source.first;
+          if (!page?.answers?.length) throw Error('page');
+          list.push(...page.answers.map(project));
+          if (admin && page.details) log.push(...page.details);
+          offset += page.answers.length;
+        }
+      }
+    }
+  }
   async function load(v, background = false) {
     clearTimeout(timer);
     if (!background) box.innerHTML = '<p>' + t('Chargement…', 'جارٍ التحميل…') + '</p>';
@@ -248,6 +352,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       if (!box.isConnected || editing || saving || (background && query('.mr-settings[open]'))) return;
       if (
         !background ||
+        historyFailed ||
         data.total !== f.total ||
         data.edits !== f.edits ||
         data.edition !== f.edition ||
@@ -267,6 +372,24 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
             if (admin && page.details) log.push(...page.details.slice(0, data.replies - list.length));
             list.push(...page.answers.slice(0, data.replies - list.length));
           }
+        historyFailed = false;
+        if (
+          mode === 'results' &&
+          data.version === data.edition &&
+          data.version > 1 &&
+          data.total > list.length
+        ) {
+          const size = list.length,
+            infoSize = log.length;
+          try {
+            await mergeHistory(data, list, log);
+          } catch {
+            list.length = size;
+            log.length = infoSize;
+            historyFailed = true;
+          }
+        }
+        if (!box.isConnected || editing || saving) return;
         f = data;
         onCount(data);
         spec = next.spec;
@@ -372,7 +495,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     clearTimeout(timer);
     editing = true;
     dirty(true);
-    box.innerHTML = `<h3>${t('Modifier l’enquête', 'تحرير الاستبيان')}</h3><p>${t('Chaque modification enregistrée crée une version. Le lien reste le même. Les réponses précédentes sont conservées séparément.', 'يُنشئ الحفظ نسخة جديدة على الرابط نفسه، وتظل الردود السابقة محفوظة في نسختها.')}</p>
+    box.innerHTML = `<h3>${t('Modifier l’enquête', 'تحرير الاستبيان')}</h3><p>${t('Chaque modification enregistrée crée une version. Le lien reste le même. Les statistiques suivent les questions conservées. Une question retirée est masquée dans toutes les versions. Pour changer de sujet, ajoutez une nouvelle question.', 'يُنشئ الحفظ نسخة جديدة على الرابط نفسه، وتُحفظ نتائج الأسئلة الباقية. يختفي السؤال المحذوف من عرض كل النسخ. إذا تغيّر معنى السؤال، أضف سؤالًا جديدًا.')}</p>
  <div class="field-message" role="alert"></div>
  ${!f.edition ? '<label>' + t('Adresse du projet', 'اسم المشروع في الرابط') + '<input dir="ltr" required maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{1,79}" data-key="slug" value="' + esc(slug) + '"></label>' : ''}
  <details><summary>${t('Titre et introduction', 'العنوان والمقدمة')}</summary>${['name', 'title', 'intro'].map((k, i) => '<h4>' + [t('Nom', 'الاسم'), t('Titre', 'العنوان'), t('Offre', 'العرض')][i] + '</h4><div class="lab-grid">' + pairInputs(spec[k], k, [240, 500, 900][i]) + '</div>').join('')}</details>
@@ -404,6 +527,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
   box.addEventListener('input', (e) => {
     const input = e.target,
       key = input.dataset.key;
+    if (input.matches('[data-allow-edit],[data-until]')) return reflectPolicy();
     if (input.matches('[data-minutes]')) return reflectDuration();
     if (!key) return;
     if (key === 'slug') {
@@ -442,6 +566,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       (query('[data-once]').checked !== !!f.settings?.once ||
         query('[data-mail]').checked !== !!f.settings?.email ||
         query('[data-minutes]').value !== String(f.settings?.minutes ?? '') ||
+        query('[data-allow-edit]').checked !== canChange() ||
+        query('[data-until]').value !== localDeadline() ||
         !query('[data-minutes]').validity.valid)
     ) {
       query('.mr-settings').open = true;
@@ -511,6 +637,11 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       i = +index,
       qs = spec?.questions;
     if (k === 'reload') return load();
+    if (k === 'clear-until' && admin && current()) {
+      query('[data-until]').value = '';
+      reflectPolicy();
+      return;
+    }
     if (k === 'duration' && admin && current()) {
       query('[data-minutes]').value = index;
       reflectDuration();
@@ -518,7 +649,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     }
     if (k === 'settings' && admin && current()) {
       const duration = query('[data-minutes]');
-      if (!duration.reportValidity()) return;
+      const until = query('[data-until]');
+      if (!duration.reportValidity() || !until.reportValidity()) return;
       if (
         !f.edition &&
         !confirm(
@@ -532,6 +664,8 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
       const settings = {
         once: query('[data-once]').checked,
         email: query('[data-mail]').checked,
+        editAllowed: query('[data-allow-edit]').checked,
+        editUntil: until.value ? new Date(until.valueAsNumber).toISOString() : null,
         minutes: duration.value === '' ? null : duration.valueAsNumber,
       };
       saving = true;
@@ -587,7 +721,18 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
     }
     if (k === 'option') qs[i].options.push({ ar: '', fr: '' });
     if (k === 'minus') qs[i].options.splice(+j, 1);
-    if (k === 'remove') qs.splice(i, 1);
+    if (k === 'remove') {
+      if (
+        !confirm(
+          t(
+            'Masquer cette question dans toutes les versions après enregistrement ? Les données restent archivées.',
+            'إخفاء هذا السؤال من كل النسخ بعد الحفظ؟ ستبقى البيانات الأصلية محفوظة.',
+          ),
+        )
+      )
+        return;
+      qs.splice(i, 1);
+    }
     if (k === 'up' || k === 'down') {
       const dest = i + (k === 'up' ? -1 : 1);
       qs.splice(dest, 0, qs.splice(i, 1)[0]);

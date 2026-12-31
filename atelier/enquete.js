@@ -33,6 +33,52 @@
     $('warn').textContent = m;
   }
   const needsEmail = () => spec.email && !savedEmail;
+  let startRequest,
+    expiryTimer,
+    clockOffset = 0,
+    receiptActive = false;
+  const receipt = crypto.randomUUID();
+  const allowed = () =>
+    (!done || spec.once || receiptActive) &&
+    !!(spec.editable ?? spec.once) &&
+    (!spec.until || Date.parse(spec.until) > Date.now() + clockOffset);
+  const editText = () =>
+    t(
+      'Vous pouvez modifier vos réponses sans ajouter de nouvelle participation.',
+      'يمكنك تعديل إجاباتك دون إضافة رد جديد.',
+    );
+  const closedText = () =>
+    t('Votre réponse est enregistrée. La modification est fermée.', 'حُفظت إجاباتك وانتهت إمكانية تعديلها.');
+  function lockEditing() {
+    spec.editable = false;
+    if (previous && !done) {
+      a.length = 0;
+      email = '';
+      spec.questions = originalQuestions;
+      previous = null;
+      savedEmail = false;
+      idx = -1;
+      spec.previous = true;
+      done = false;
+    }
+    if (done || idx < 0) render();
+  }
+  function setPolicy(data) {
+    if (data.now) clockOffset = data.now - Date.now();
+    if (typeof data.editable === 'boolean') spec.editable = data.editable;
+    if ('until' in data) spec.until = data.until;
+    clearTimeout(expiryTimer);
+    if (spec.until && spec.editable) {
+      const check = () => {
+        const left = Date.parse(spec.until) - Date.now() - clockOffset;
+        if (left <= 0) {
+          if (busy) expiryTimer = setTimeout(check, 500);
+          else lockEditing();
+        } else expiryTimer = setTimeout(check, Math.min(left + 10, 2147483646));
+      };
+      check();
+    }
+  }
   const data = () => ({ edition: spec.edition, once: !!spec.once, emailRequired: !!spec.email });
   const post = (body) =>
     fetch(url, {
@@ -48,11 +94,13 @@
     $('revise').disabled = true;
     warn(t('Chargement…', 'جارٍ استرجاع إجاباتك…'));
     try {
-      const r = await post({ action: 'resume' });
+      const r = await post({ action: 'resume', receipt });
+      if (r.status === 423) return lockEditing();
       if (!r.ok) throw Error();
       const entry = await r.json();
       if (!entry.previous || !entry.questions?.length || entry.questions.length !== entry.answers?.length)
         throw Error();
+      setPolicy(entry);
       previous = entry.previous;
       originalEdition = entry.original;
       savedEmail = entry.hasEmail;
@@ -85,13 +133,38 @@
   function progressNote(n) {
     if (previous) return t('Mise à jour de votre réponse', 'مراجعة إجاباتك');
     if (idx === n - 1) return t('Dernière question', 'السؤال الأخير');
-    if (idx === 0) return t('Votre avis compte', 'رأيك يهمّنا');
+    if (idx === 0) return t('Bienvenue à bord', 'مرحبًا بيك، رأيك يهمّنا');
     if (n - idx === 2) return t('Encore deux questions', 'بقي سؤالان فقط');
-    if (idx / n >= 0.75) return t('Vous y êtes presque', 'اقتربت من النهاية');
+    if (idx / n >= 0.75) return t('Encore un petit effort', 'ما بقى إلّا اشويّ');
     if (idx === Math.floor(n / 2)) return t('À mi-parcours', 'وصلت إلى المنتصف');
     if (idx / n > 0.5) return t('Plus de la moitié du parcours', 'تجاوزت منتصف الاستبيان');
-    if (idx / n >= 0.25) return t('Merci pour votre temps', 'شكرًا على وقتك');
+    if (idx / n >= 0.25) return t('Merci de prendre le temps', 'يعطيك الصحّة على وقتك');
     return t('À votre rythme', 'خذ وقتك في الإجابة');
+  }
+  function landscape(n) {
+    const i = Math.min(4, Math.floor((idx * 5) / n));
+    const name = [
+      t('La côte de Nouakchott', 'شاطئ نواكشوط'),
+      t('Les dunes de l’Adrar', 'كثبان آدرار'),
+      t('Les palmiers de Terjit', 'نخيل ترجيت'),
+      t('La vieille ville de Chinguetti', 'شنقيط القديمة'),
+      t('Le fleuve à Rosso', 'ضفة النهر في روصو'),
+    ][i];
+    const palm =
+      '<path d="M100 63Q103 47 97 29M97 29Q84 19 77 34Q89 26 97 29Q102 14 114 19Q103 21 97 29Q110 23 119 36Q106 28 97 29Q90 28 88 42Q93 32 97 29Q112 31 109 43Q105 35 97 29Q85 15 89 13Q96 15 97 29" fill="#213e40" stroke="#213e40" stroke-width="2"/>';
+    const boat =
+      '<path d="M45 51Q77 56 113 47L103 58H56Z" fill="#c75e3b"/><path d="M50 54Q79 58 109 51" stroke="#ffce75" fill="none" stroke-width="2"/><path d="M84 50V16L63 47Z" fill="#fff0bd"/><path d="M86 49V23L100 45Z" fill="#e7b060"/>';
+    const tower =
+      '<path fill="#d88d46" d="M56 60V42H77V14H80V17H85V14H89V17H94V14H98V45H120V64Z"/><path d="M97 17L106 22V60H97ZM76 42H98V45H76Z" fill="#97502c"/><path d="M85 27V34M90 27V34M86 61V52Q88 48 90 52V61" stroke="#613e2e" stroke-width="3"/>';
+    const water = i === 0 || i === 4;
+    return `<div class="mr-journey"><span>${name}</span><svg viewBox="0 0 148 74" aria-hidden="true">
+      <circle cx="${112 - 14 * i}" cy="${21 + Math.abs(i - 2) * 5}" r="14" fill="#ffce75"/>
+      <path d="M0 64Q34 27 77 43T154 25V76H0" fill="#439a8b"/>
+      ${water ? '<path fill="#52b6b1" d="M0 49Q37 46 85 49T150 41V74H0Z"/>' : '<path fill="#edbc72" d="M0 70Q35 57 84 43Q121 27 150 51V76H0Z"/>'}
+      ${[boat, '<path fill="#be7447" d="M24 71Q64 52 85 30Q113 52 149 48V74Z"/><path fill="#ffdc93" d="M0 65Q47 50 85 30Q78 38 63 66Z"/>', palm + '<g transform="translate(-10,21) scale(.68)">' + palm + '</g>', tower, '<g transform="translate(70,13) scale(.7)">' + palm + '</g><g transform="translate(-10 19) scale(.74)">' + boat + '</g>'][i]}
+      <path fill="${water ? '#218889' : '#b86b3f'}" d="M0 70Q56 51 94 61T155 54V76H0Z"/>
+      <path d="M36 24q5 -2 8 2q2 -5 7 -5m-26 9q4 -2 6 1q1 -4 5 -4" fill="none" stroke="#fff2d3" stroke-width="1.5" stroke-linecap="round"/>
+      </svg></div>`;
   }
   function finish() {
     const heading = demo
@@ -135,7 +208,7 @@
       <div class="thanks-copy"><span class="thanks-state" role="status">${state}</span>
       <h1 tabindex="-1" id="thanks-heading">${heading}</h1><p>${note}</p>
       <div class="thanks-team"><small>${t('Avec la gratitude de l’équipe de recherche', 'مع خالص التقدير من فريق البحث')}</small><strong>${text(spec.name)}</strong></div>
-      ${spec.once && !demo ? `<button class="button button-primary" id="revise">${t('Modifier mes réponses', 'تعديل إجاباتي')}</button><p id="warn" role="status"></p>` : ''}
+      ${allowed() && !demo ? `<p class="mr-edit-note">${editText()}</p><button class="button button-primary" id="revise">${t('Modifier mes réponses', 'تعديل إجاباتي')}</button><p id="warn" role="status"></p>` : ''}
       </div></section>`;
     if ($('revise')) $('revise').onclick = resume;
   }
@@ -198,7 +271,7 @@
       prev = t('←', '→');
     if (done) return finish();
     if (idx < 0) {
-      const returning = spec.once && spec.previous;
+      const returning = spec.previous;
       const heroIcon = spec.logo === 'solar' ? '/atelier/iscae-solar-payg-logo.svg' : esc(spec.icon);
       const crest = `<svg class="mr-landscape" viewBox="0 0 480 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <circle cx="390" cy="93" r="34" fill="#ffd285"/>
@@ -218,15 +291,15 @@
         ${
           returning
             ? `<div class="mr-return"><b>✓ ${t('Réponse déjà enregistrée', 'سبق أن أرسلت إجاباتك')}</b>
-        <p>${t('Une seule participation est autorisée. Vous pouvez uniquement modifier vos réponses depuis ce navigateur.', 'يُسمح بمشاركة واحدة فقط. يمكنك تعديل إجاباتك من هذا المتصفح دون إضافة رد جديد.')}</p></div>
-        <button id="revise" class="button button-primary hero-cta">${t('Modifier mes réponses', 'تعديل إجاباتي')} ${next}</button><p id="warn" role="status"></p>`
+        <p>${allowed() ? editText() : closedText()}</p></div>
+        ${allowed() ? `<button id="revise" class="button button-primary hero-cta">${t('Modifier mes réponses', 'تعديل إجاباتي')} ${next}</button><p id="warn" role="status"></p>` : ''}`
             : `<p class="hero-subtitle">${text(spec.intro)}</p>
         <div class="hero-meta"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h14M8 12h14M8 19h14M2 5h2M2 12h2M2 19h2"/></svg>${n} ${t('questions', 'سؤالًا')}</span>
         <span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><bdi id="estimatedTime">${durationLabel()}</bdi></span></div>
-        ${spec.once ? `<p class="mr-policy">${t('Une seule réponse, modifiable dans ce navigateur grâce à un cookie.', 'مشاركة واحدة فقط. يتيح لك ملف ارتباط تعديل إجاباتك من هذا المتصفح.')}</p>` : ''}
+        ${!demo && (spec.once || allowed()) ? `<p class="mr-policy">${spec.once ? t('Une seule participation. ', 'مشاركة واحدة فقط. ') : ''}${allowed() ? editText() : t('Envoi définitif.', 'الإرسال نهائي.')}</p>` : ''}
         ${spec.email ? `<p class="mr-policy">${t('E-mail requis à la fin, visible uniquement du superviseur principal.', 'البريد الإلكتروني مطلوب في النهاية ويظهر للمشرف الرئيسي فقط.')}</p>` : ''}
         <button type="button" class="button button-primary hero-cta" id="start">${t('Commencer le questionnaire', 'ابدأ الاستبيان')} <span>${next}</span></button>
-        <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire. Évitez les coordonnées dans les textes libres.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي. تجنّب كتابة بيانات الاتصال في الإجابات النصية.')}</p>`
+        <p class="hero-intro">${t('Cette étude évalue la demande en Mauritanie. Vos réponses servent à la recherche universitaire. Évitez les coordonnées dans les textes libres.', 'تساعدنا إجاباتك في دراسة الطلب في موريتانيا لأغراض البحث الأكاديمي. تجنّب كتابة بيانات الاتصال في الإجابات النصية.')} ${demo ? '' : t('La durée de participation est mesurée.', 'نقيس مدة المشاركة في الاستبيان.')}</p>`
         }
         </div>
         <div class="hero-visual">${crest}<div class="visual-card"><button id="projectEntry" type="button" class="visual-icon project-logo-wrap" aria-label="${text(spec.name)}"><img src="${heroIcon}" alt=""></button><div><span>${text(spec.name)}</span><small>${t('Étude de faisabilité · Mauritanie', 'دراسة جدوى · موريتانيا')}</small></div></div></div></section>`;
@@ -241,8 +314,15 @@
           access(true);
         }
       };
-      if (returning) $('revise').onclick = resume;
-      else $('start').onclick = () => move(0);
+      if ($('revise')) $('revise').onclick = resume;
+      if ($('start'))
+        $('start').onclick = () => {
+          if (!demo && spec.now && !startRequest)
+            startRequest = post({ action: 'start', token })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null);
+          move(0);
+        };
       return;
     }
     const q = spec.questions[idx],
@@ -277,6 +357,7 @@
     </svg>
     <div class="survey-topline"><div><span class="step-copy">${t('Question', 'السؤال')} <bdi dir="ltr">${idx + 1} / ${n}</bdi></span>
       <strong>${progressNote(n)}</strong></div><span class="step-rate" dir="ltr">${pct}%</span></div>
+    ${landscape(n)}
     <div class="progress-track" role="progressbar" aria-label="${t('Progression', 'التقدم')}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${idx + 1}">
       <span style="width:${pct}%"></span>
     </div></div>
@@ -357,11 +438,27 @@
       document.querySelectorAll('button,input,textarea,select').forEach((b) => (b.disabled = true));
       warn(t('Envoi…', 'جارٍ الإرسال…'));
       try {
-        const r = await post({ answers: a, token, previous, ...(needsEmail() ? { email } : {}) });
+        const start = previous
+          ? null
+          : await Promise.race([
+              startRequest,
+              new Promise((resolve) => setTimeout(() => resolve(null), 1800)),
+            ]);
+        const r = await post({
+          answers: a,
+          token,
+          previous,
+          start,
+          receipt,
+          ...(needsEmail() ? { email } : {}),
+        });
+        if (r.status === 423) return lockEditing();
         if (r.status === 429) {
           // A second tab may have submitted first. Only a valid cookie offers revision.
           const current = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-          if (current.ok && (await current.json()).previous) {
+          const active = current.ok ? await current.json() : null;
+          if (active?.previous) {
+            setPolicy(active);
             spec.previous = true;
             busy = false;
             move(-1);
@@ -369,16 +466,16 @@
           }
           return warn(
             t(
-              'Une réponse est déjà enregistrée pour cette adresse. Utilisez votre navigateur initial pour la modifier.',
-              'سبق تسجيل رد بهذا البريد. استخدم المتصفح الأصلي لتعديل إجاباتك.',
+              'Une réponse a déjà été enregistrée pour cette adresse.',
+              'سبق تسجيل رد بهذا البريد. شكرًا لمشاركتك.',
             ),
           );
         }
         if (r.status === 428)
           return warn(
             t(
-              'Autorisez les cookies et rechargez le questionnaire.',
-              'اسمح بملفات الارتباط ثم حدّث الاستبيان.',
+              'Impossible de confirmer votre participation. Rechargez la page.',
+              'تعذّر تأكيد المشاركة. أعد تحميل الصفحة وحاول مجددًا.',
             ),
           );
         if (r.status === 422)
@@ -390,7 +487,10 @@
               'تغيّر الاستبيان أو توقف الاستقبال. أعد تحميل الصفحة قبل المحاولة من جديد.',
             ),
           );
-        if (!r.ok || !(await r.json()).ok) throw Error();
+        const saved = r.ok ? await r.json() : null;
+        if (!saved?.ok) throw Error();
+        if (!previous) receiptActive = !!saved.editable;
+        setPolicy(saved);
         spec.previous = spec.once;
         email = '';
         a.length = 0;
@@ -413,6 +513,7 @@
       previousIndex = idx;
       idx = i;
       if (idx < 0 && previous) {
+        if (!spec.once) spec.previous = true;
         spec.questions = originalQuestions;
         a.length = 0;
         previous = null;
@@ -518,9 +619,12 @@
           esc,
           panel,
           spec,
-          onDuration(minutes) {
+          onDuration(minutes, settings) {
             spec.minutes = minutes;
-            if ($('estimatedTime')) $('estimatedTime').textContent = durationLabel();
+            spec.once = settings.once;
+            spec.email = settings.email;
+            setPolicy({ editable: settings.editAllowed ?? settings.once, until: settings.editUntil || null });
+            if (idx < 0 || done) render();
           },
         });
     } catch {
@@ -528,6 +632,25 @@
       $('portalBody').textContent = t('Connexion indisponible', 'تعذر فتح تسجيل الدخول');
     }
   }
+  async function refreshPolicy() {
+    if (document.hidden || busy || !spec || demo || !(done || previous || idx < 0)) return;
+    try {
+      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!r.ok || busy) return;
+      const next = await r.json();
+      if (next.edition !== spec.edition || busy || next.once !== spec.once) return;
+      const before = allowed();
+      setPolicy(next);
+      if (!allowed() && previous && !done) lockEditing();
+      else if (before !== allowed() && (done || idx < 0)) render();
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', refreshPolicy);
+  // Manual closure reaches a receipt left open. The database always enforces the current rule.
+  setInterval(() => {
+    if (!demo && spec && (done || previous || (idx < 0 && spec.previous)) && !$('portal').open)
+      refreshPolicy();
+  }, 45000);
   $('memberEntry').onclick = () => access(false);
   addEventListener('pagehide', () => {
     if ($('portal').open) $('portal').close();
@@ -545,6 +668,7 @@
       if (!s.questions?.length) throw Error();
       spec = s;
       originalQuestions = s.questions;
+      setPolicy(s);
       render();
       loadTeam();
     })

@@ -1,5 +1,5 @@
 'use strict';
-const { randomUUID, createHmac } = require('node:crypto');
+const { randomUUID, createHmac, createHash } = require('node:crypto');
 const { privateKey, seal, unseal } = require('./studies');
 function check(test, code = 400) {
   if (!test) throw Object.assign(Error('field'), { code });
@@ -11,6 +11,41 @@ const clean = (s, n) => {
 };
 function pair(o, max = 180) {
   return { ar: clean(o?.ar, max), fr: clean(o?.fr, max) };
+}
+// Keys belong to the survey, not the array position. Pre-upgrade editions are read
+// without rewriting historical JSON or changing the encryption context.
+function keyed(raw, previous) {
+  const spec = validate(raw);
+  function keys(items, source, before) {
+    const used = new Set();
+    const legacy = !source.some((x) => x.uid);
+    for (const [i, item] of items.entries()) {
+      const incoming = source[i].uid;
+      const old = before?.find((q) =>
+        incoming ? q.uid === incoming : legacy && q.fr === item.fr && q.ar === item.ar,
+      );
+      const uid =
+        previous !== undefined
+          ? old?.uid || randomUUID()
+          : typeof incoming === 'string' && /^[0-9a-z-]{1,50}$/.test(incoming)
+            ? incoming
+            : 'legacy-' +
+              createHash('sha256')
+                .update(JSON.stringify([item.fr, item.ar]))
+                .digest('hex')
+                .slice(0, 32);
+      check(!used.has(uid));
+      used.add(uid);
+      item.uid = uid;
+      if (item.options) keys(item.options, source[i].options, old?.options);
+    }
+  }
+  keys(spec.questions, raw.questions, previous?.questions);
+  return spec;
+}
+function visibleSlots(spec, live) {
+  const ids = new Set(live.questions.map((q) => q.uid));
+  return spec.questions.flatMap((q, i) => (ids.has(q.uid) ? [i] : []));
 }
 function validate(spec) {
   check(Array.isArray(spec?.questions) && spec.questions.length > 0 && spec.questions.length <= 60);
@@ -72,10 +107,14 @@ const proof = (id, v, k) =>
     .update(scope(id, v, 'send'))
     .digest('hex');
 async function respond(call, slug, body, keyFor = privateKey, browser) {
+  const receivedAt = Date.now();
   check(validSlug(slug));
   const f = await call('rpc/machroui_field_public', 'POST', { handle: slug });
   check(f, 404);
-  const spec = validate(f.spec);
+  const spec = keyed(f.spec);
+  const editable = f.editable ?? !!f.once;
+  const uuid = (s) => typeof s === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
+  const receipt = !f.once && uuid(body?.receipt) ? body.receipt : null;
   const key = () => keyFor('field-' + f.code, false);
   const tag = (k, kind, value) =>
     createHmac('sha256', k)
@@ -85,10 +124,10 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
     handle: slug,
     version_no: f.edition,
     signature: proof(f.code, f.edition, k),
-    visitor: tag(k, 'browser', browser),
+    visitor: f.once ? tag(k, 'browser', browser) : tag(k, 'receipt', receipt),
   });
   const mine = async (with_data) => {
-    check(f.once && browser, 409);
+    check(f.once ? browser : receipt, 409);
     return call('rpc/machroui_field_mine', 'POST', { ...signed(await key()), with_data });
   };
   if (body === null) {
@@ -123,6 +162,9 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
     return {
       ...spec,
       minutes: f.minutes ?? null,
+      editable,
+      until: f.until || null,
+      now: Date.now(),
       previous: !!(f.once && browser && (await mine(false))),
       once: f.once === true,
       email: f.email === true,
@@ -135,15 +177,31 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
   if (f.once) check(!!browser, 428);
   const { token, answers, previous = null } = body;
   const resume = body.action === 'resume';
-  const uuid = (s) => typeof s === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
+  if (body.action === 'start') {
+    check(uuid(token));
+    const ms = receivedAt;
+    return { ms, stamp: tag(await key(), 'start', [token, f.edition, ms]) };
+  }
+  if (resume || previous) check(editable, 423);
   check(previous === null || uuid(previous));
   const prior = resume || previous ? await mine(true) : null;
   if (resume || previous) check(prior, 409);
   const original = prior?.edition ?? f.edition;
-  const questions = prior?.spec ? validate(prior.spec).questions : spec.questions;
+  const source = prior?.spec ? keyed(prior.spec) : spec;
+  const slots = visibleSlots(source, spec);
+  const questions = slots.map((i) => source.questions[i]);
+  const previousValues = prior ? unseal(prior.box, await key(), scope(f.code, original, prior.nonce)) : null;
   if (resume) {
-    const values = unseal(prior.box, await key(), scope(f.code, original, prior.nonce));
-    return { questions, answers: values, previous: prior.nonce, original, hasEmail: !!prior.contact };
+    check(slots.length > 0, 423);
+    return {
+      questions,
+      answers: slots.map((i) => previousValues[i]),
+      previous: prior.nonce,
+      original,
+      hasEmail: !!prior.contact,
+      until: f.until || null,
+      now: Date.now(),
+    };
   }
   check(
     body.consent !== false && uuid(token) && Array.isArray(answers) && answers.length === questions.length,
@@ -152,8 +210,13 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
     if (token === prior.nonce) return { ok: true }; // retry after a lost acknowledgement
     check(false, 409);
   }
-  const values = questions.map((q, i) => answer(q, answers[i]));
-  check(values.some((v) => v !== null));
+  // An edit must not erase values of hidden, retired questions.
+  const visible = questions.map((q, i) => answer(q, answers[i]));
+  check(visible.some((v) => v !== null));
+  const values = previousValues || [];
+  slots.forEach((slot, i) => {
+    values[slot] = visible[i];
+  });
   const k = await key();
   // A participant can revise their answers without seeing or replacing a previously supplied address.
   const email = prior?.contact
@@ -168,25 +231,33 @@ async function respond(call, slug, body, keyFor = privateKey, browser) {
     sealed: seal(values, k, context),
     contact_box: email ? seal(email, k, context + '|email') : null,
   };
-  const result = f.once
-    ? await call('rpc/machroui_field_save_once', 'POST', {
-        ...signed(k),
-        ...ballot,
-        previous,
-        original,
-        need_email: !!f.email,
-        email_tag: email ? tag(k, 'email', email) : null,
-      })
-    : await call('rpc/machroui_field_submit', 'POST', {
-        handle: slug,
-        version_no: f.edition,
-        signature: proof(f.code, f.edition, k),
-        ...ballot,
-        person: null,
-      });
+  if (!previous) {
+    const ticket = body.start;
+    if (Number.isSafeInteger(ticket?.ms) && ticket.stamp === tag(k, 'start', [token, f.edition, ticket.ms]))
+      ballot.sealed.start_ms = ticket.ms;
+    if (receipt && editable) ballot.sealed.receipt = tag(k, 'receipt', receipt);
+  }
+  const result =
+    f.once || previous
+      ? await call('rpc/machroui_field_save_once', 'POST', {
+          ...signed(k),
+          ...ballot,
+          previous,
+          original,
+          need_email: !!f.email,
+          email_tag: email ? tag(k, 'email', email) : null,
+        })
+      : await call('rpc/machroui_field_submit', 'POST', {
+          handle: slug,
+          version_no: f.edition,
+          signature: proof(f.code, f.edition, k),
+          ...ballot,
+          person: null,
+        });
+  check(result !== 'locked', 423);
   check(result !== 'duplicate', 429);
   check(result === 'ok', 409);
-  return { ok: true };
+  return { ok: true, editable: editable && !!(f.once || receipt), until: f.until || null, now: Date.now() };
 }
 function documentSettings(o) {
   check(o && [null, 'both', 'left', 'right', 'center'].includes(o.align));
@@ -234,7 +305,16 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   if (body?.settings !== undefined) {
     check(admin, 403);
     check(f && body.prior === f.edition, 409);
-    const { once, email, minutes } = body.settings || {};
+    const { once, email, minutes, editAllowed, editUntil } = body.settings || {};
+    check(editAllowed === undefined || typeof editAllowed === 'boolean');
+    check(
+      editUntil === undefined ||
+        editUntil === null ||
+        (typeof editUntil === 'string' &&
+          /^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00[.]000Z$/.test(editUntil) &&
+          Number.isFinite(Date.parse(editUntil)) &&
+          new Date(editUntil).toISOString() === editUntil),
+    );
     check(
       minutes === undefined ||
         minutes === null ||
@@ -244,6 +324,8 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     const [saved] = await call('machroui_fields?pid=eq.' + id + '&edition=eq.' + f.edition, 'PATCH', {
       single_reply: once,
       email_required: email,
+      ...(editAllowed === undefined ? {} : { edit_allowed: editAllowed }),
+      ...(editUntil === undefined ? {} : { edit_until: editUntil }),
       // Older clients can still change the other controls without clearing this one.
       ...(minutes === undefined ? {} : { estimated_minutes: minutes }),
     });
@@ -257,7 +339,14 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     const link = f?.code || randomUUID(),
       handle = f?.slug || body.slug;
     check(validSlug(handle));
-    const snapshot = body.spec ? validate(body.spec) : null;
+    let snapshot = null;
+    if (body.spec) {
+      const [old] = f
+        ? await call('machroui_editions?pid=eq.' + id + '&edition=eq.' + f.edition + '&select=spec')
+        : [];
+      if (f) check(old, 409);
+      snapshot = keyed(body.spec, old ? keyed(old.spec) : null);
+    }
     check(snapshot || (f && visible !== null));
     const signature = snapshot ? proof(link, body.prior + 1, await keyFor('field-' + link, !f)) : null;
     await call('rpc/machroui_field_edit', 'POST', {
@@ -275,6 +364,31 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
   const v = Number(query.edition || f.edition);
   check(Number.isSafeInteger(v) && v >= 1 && v <= f.edition);
   const path = '?pid=eq.' + id + '&edition=eq.' + v;
+  const edition = async (num) => {
+    const [e] = await call(
+      'machroui_editions?pid=eq.' + id + '&edition=eq.' + num + '&select=spec,replies,created_at',
+    );
+    check(e, 409);
+    return { ...e, spec: keyed(e.spec) };
+  };
+  const archived = v !== f.edition;
+  const view = async () => {
+    const [e, live] = await Promise.all([edition(v), archived ? edition(f.edition) : null]);
+    const slots = visibleSlots(e.spec, live?.spec || e.spec);
+    return { ...e, slots, spec: { ...e.spec, questions: slots.map((i) => e.spec.questions[i]) } };
+  };
+  if (query.history === '1') {
+    const after = Number(query.after || 0);
+    check(Number.isSafeInteger(after) && after >= 0);
+    const all = await call(
+      'machroui_editions?pid=eq.' +
+        id +
+        '&select=edition,replies&replies=gt.0&edition=gt.' +
+        after +
+        '&order=edition&limit=100',
+    );
+    return { editions: all.filter((row) => row.edition < f.edition), edition: f.edition };
+  }
   async function page(offset) {
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 1e6);
     const paging = '&seq=gt.' + offset + '&order=seq&limit=80';
@@ -282,7 +396,7 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
       call('machroui_returns' + path + '&select=nonce,box,seq' + paging),
       keyFor('field-' + f.code, false),
       admin && query.info === '1'
-        ? call('machroui_return_info' + path + '&select=seq,submitted_at,contact' + paging)
+        ? call('machroui_return_info' + path + '&select=seq,submitted_at,started_at,contact' + paging)
         : null,
     ]);
     const answers = rows.map((r) => unseal(r.box, k, scope(f.code, v, r.nonce)));
@@ -294,18 +408,21 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
         const m = bySeq.get(r.seq);
         return {
           seq: r.seq,
+          edition: v,
+          start: m?.started_at || null,
           time: m?.submitted_at || null,
           email: m?.contact ? unseal(m.contact, k, scope(f.code, v, r.nonce) + '|email') : null,
         };
       }),
     };
   }
-  if (query.offset !== undefined) return page(Number(query.offset));
-  const [[e], first] = await Promise.all([
-    call('machroui_editions' + path + '&select=spec,replies,created_at'),
-    query.results === '1' && f.total ? page(0) : null,
+  const paging = query.offset !== undefined;
+  const [e, first] = await Promise.all([
+    paging && !archived ? null : view(),
+    paging ? page(Number(query.offset)) : query.results === '1' && f.total ? page(0) : null,
   ]);
-  check(e, 409);
+  if (first && archived) first.answers = first.answers.map((row) => e.slots.map((i) => row[i]));
+  if (paging) return first;
   return {
     edition: f.edition,
     ...(admin
@@ -314,6 +431,8 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
             once: !!f.single_reply,
             email: !!f.email_required,
             minutes: f.estimated_minutes ?? null,
+            editAllowed: f.edit_allowed ?? !!f.single_reply,
+            editUntil: f.edit_until || null,
           },
         }
       : {}),
@@ -324,7 +443,12 @@ async function field(call, admin, id, query, body, keyFor = privateKey) {
     edits: f.edits || 0,
     replies: e.replies,
     ...(first ? { first } : {}),
-    spec: validate(e.spec),
+    timing: {
+      count: Number(f.timed_count || 0),
+      ms: Number(f.timed_ms || 0),
+      bands: f.time_bands || [0, 0, 0, 0],
+    },
+    spec: e.spec,
   };
 }
 async function publicTeam(call) {

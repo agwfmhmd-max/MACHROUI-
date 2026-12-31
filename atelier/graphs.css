@@ -48,3 +48,19 @@
 #portal .mr-presets button,#atelier .mr-presets button{min-width:39px;min-height:40px;flex:0 1 auto;padding:6px 12px;border-radius:12px;margin:0;font-size:15px}
 #portal .mr-presets button[aria-pressed=true],#atelier .mr-presets button[aria-pressed=true]{background:#086c61;color:#fff;border-color:#45bba7;box-shadow:0 0 0 2px #1abca724}
 #portal .mr-duration p,#atelier .mr-duration p{font-size:13px;line-height:1.65}
+.mr-revision input[type=datetime-local]{display:block;box-sizing:border-box;max-width:100%;width:100%;min-width:0;padding:10px 5px;border-radius:10px;font:inherit;font-size:14px}
+.mr-revision input:disabled{opacity:.55}
+.mr-revision [data-policy-status]{font-size:13px;overflow-wrap:anywhere}
+.mr-timing{margin:16px 0;padding:16px;border:1px solid #52938c55;border-radius:19px;background:#4fa69c0a;overflow-wrap:anywhere}
+.mr-clock{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mr-clock small,.mr-ticks{display:block;font-size:12px;font-weight:500}
+.mr-clock>bdi{background:#074e50;color:#ffdf92;font:bold 22px/1.2 ui-monospace,monospace;border-radius:13px;padding:10px 14px}
+.mr-timing p{font-size:13px;margin:.7rem 0}
+.mr-time-bands{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+.mr-person-time{border-top:1px solid #65879c50;padding:10px 0;overflow-wrap:anywhere}
+.mr-ticks{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0;font-variant-numeric:tabular-nums}
+.mr-duration-track{display:flex;gap:10px;align-items:center;font-variant-numeric:tabular-nums}
+.mr-duration-track meter{width:100%;min-width:0;height:14px;accent-color:#0a937f}
+.mr-duration-track meter::-webkit-meter-optimum-value{background:#0a937f}
+.mr-duration-track bdi,.mr-ticks bdi{white-space:nowrap;direction:ltr}
+.mr-duration-track meter{flex:1}

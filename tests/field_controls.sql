@@ -30,6 +30,9 @@ set local role authenticated;
 set local app.person='member';
 do $$begin
  if exists(select seq from machroui_return_info) then raise exception 'member saw private data';end if;
+ update machroui_fields set edit_allowed=false,edit_until=now() where pid='controls-01';
+ if found then raise exception 'member scheduled closure';end if;
+ if exists(select started_at from machroui_return_info) then raise exception 'individual timings leaked';end if;
  update machroui_fields set estimated_minutes=1 where pid='controls-01';
  if found then raise exception 'member modified duration';end if;
  update machroui_fields set single_reply=false where pid='controls-01';
@@ -74,5 +77,26 @@ do $$begin
  if (select total<>2 or edits<>1 from machroui_fields where slug='controls')
    or (select replies<>2 from machroui_editions where pid='controls-01' and edition=1)
    then raise exception 'incorrect counts'; end if;
+end$$;
+-- Both the read and write paths must lock after the deadline, including existing tabs.
+update machroui_fields set edit_allowed=true,edit_until=now()-interval '1 minute' where pid='controls-01';
+set local role anon;
+do $$declare sig text:=repeat('x',64); visitor text:=repeat('1',64); token uuid:=gen_random_uuid();
+begin
+ if machroui_field_mine('controls',1,sig,visitor,true) is not null
+ or machroui_field_mine('controls',1,sig,visitor,false) is null then raise exception 'locked response'; end if;
+ if machroui_field_save_once('controls',1,sig,visitor,gen_random_uuid(),'{}','{}',repeat('2',64),true,gen_random_uuid(),1)<>'locked'
+ then raise exception 'locked revision';end if;
+ for i in 1..2 loop
+ if machroui_field_save_once('controls',1,sig,repeat('6',64),token,
+  jsonb_build_object('start_ms',floor(extract(epoch from clock_timestamp()-interval '2 minutes')*1000)::bigint),
+  '{}',repeat('7',64),true,null,1)<>'ok' then raise exception 'collection should stay open';end if;
+ end loop;
+end$$;
+set local role authenticated;
+do $$begin
+ if not exists(select 1 from machroui_fields where pid='controls-01' and timed_count=1 and timed_ms between 119000 and 125000
+   and time_bands[2]=1 and total=3 and edits=1) then raise exception 'incorrect time statistics';end if;
+ if exists(select 1 from machroui_returns where pid='controls-01' and box ? 'start_ms') then raise exception 'start exposed';end if;
 end$$;
 rollback;
