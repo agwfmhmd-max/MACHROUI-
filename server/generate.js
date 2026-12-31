@@ -1,5 +1,5 @@
 'use strict';
-const { getVercelOidcToken } = require('@vercel/oidc');
+const gateway = require('./gateway');
 const research = require('./research');
 const text = { type: 'string' };
 const pair = {
@@ -34,15 +34,7 @@ function sanitize(value) {
 async function generate(value, full = false) {
   const brief = full ? research.brief(value) : sanitize(value);
   if (!brief) throw Error('brief');
-  let token = process.env.AI_GATEWAY_API_KEY;
-  if (!token) {
-    try {
-      token = await getVercelOidcToken();
-    } catch {
-      throw Error('configuration');
-    }
-  }
-  if (!token) throw Error('configuration');
+  const token = await gateway.token();
   const evidence = require('./evidence');
   const references = full ? evidence.curate(brief, await research.search(brief).catch(() => [])) : null;
   let last;
@@ -113,35 +105,12 @@ async function complete(value, token, model, references) {
       instructions +=
         ' This is an insurance study including when the subject is fishing or crops. Set BOTH frequency and payout strictly positive. Frequency is annual trigger probability in percent and payout is the conditional indemnity in MRU. No invented calibration.';
   }
-  const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(full ? (model.startsWith('google/') ? 25000 : 21000) : 19000),
-    body: JSON.stringify({
-      model,
-      temperature: 0.3,
-      max_tokens: full ? 5100 : 2200,
-      messages: [
-        { role: 'system', content: instructions },
-        { role: 'user', content: JSON.stringify(brief) },
-      ],
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: 'research', strict: true, schema: contract },
-      },
-    }),
+  const draft = await gateway.json({
+    token, model, instructions, brief, contract, name: 'research',
+    temperature: 0.3,
+    max_tokens: full ? 5100 : 2200,
+    timeout: full ? (model.startsWith('google/') ? 25000 : 21000) : 19000,
   });
-  if (!response.ok) throw Error('gateway-' + response.status);
-  const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw Error('format');
-  let draft;
-  try {
-    draft = JSON.parse(content.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ''));
-  } catch {
-    throw Error('format');
-  }
-  if (!draft || typeof draft !== 'object') throw Error('format');
   // Keep the price question tied to the financial denominator even if the model
   // drops MRU or asks about an annual subscription. Existing forms stay untouched.
   if (unit) {

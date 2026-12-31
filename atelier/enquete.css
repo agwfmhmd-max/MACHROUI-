@@ -757,17 +757,12 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
  #view .mr-done h1{font-size:24px}
 }
 @media(prefers-reduced-motion:no-preference){
- .hero-copy,.hero-visual,.mr-done{animation:mr-rise .35s ease-out backwards}
- .question-card{animation:mr-slide .26s cubic-bezier(.2,.8,.3,1) backwards}
- .choices-grid .choice-card{animation:mr-rise .25s ease-out calc(var(--order)*26ms) backwards}
- .choice-indicator.is-selected,.mr-done .visual-icon{animation:mr-pop .25s ease-out}
- .survey-flow .progress-track span{animation:mr-fill .32s ease-out}
+ .hero-copy,.hero-visual,#view.mr-received .mr-done{animation:mr-rise .35s ease-out backwards}
  .hero-cta span{transition:transform .2s ease}
  .hero-cta:hover span{transform:translateX(5px)}
  [dir=rtl] .hero-cta:hover span{transform:translateX(-5px)}
  @keyframes mr-rise{from{opacity:0;transform:translateY(10px)}}
  @keyframes mr-fill{from{width:var(--before)}}
- @keyframes mr-slide{from{opacity:.35;transform:translateX(var(--from))}}
  @keyframes mr-pop{0%{transform:scale(.82)}55%{transform:scale(1.14)}}
 }
 
@@ -835,24 +830,74 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
  .thanks-copy{padding:13px 18px 20px}
  #view .mr-letter-text p:nth-child(2){padding:9px 12px}
 }
-@media(prefers-reduced-motion:no-preference){
- #view .survey-flow .question-card{animation:mr-sweep .31s cubic-bezier(.18,.84,.24,1) backwards}
- #view .survey-flow .progress-track span{animation:mr-fill .43s cubic-bezier(.22,.8,.2,1)}
- #view .survey-progress strong{animation:mr-note .29s ease-out}
- #view .question-card-head .question-number{animation:mr-number .34s ease-out backwards}
- #view .choices-grid .choice-card{animation:mr-choice .24s cubic-bezier(.23,.78,.3,1) calc(22ms*var(--order)) backwards}
- .paper-wing{animation:mr-fly .56s cubic-bezier(.18,.74,.26,1) backwards}
- .mr-letter-paper{animation:mr-unfold .68s cubic-bezier(.18,.84,.28,1.16) .05s backwards}
- .thanks-copy>*{animation:mr-rise .4s ease-out .12s backwards}
- .thanks-copy .thanks-team{animation-delay:.23s}
- @keyframes mr-sweep{from{opacity:.3;transform:translate3d(calc(var(--from)*1.5),6px,0) scale(.985)}}
- @keyframes mr-choice{from{opacity:.28;transform:translate3d(0,9px,0)}}
- @keyframes mr-number{from{opacity:.4;transform:translateY(4px) scale(.9)}}
- @keyframes mr-note{from{opacity:.5;transform:translateY(4px)}}
- @keyframes mr-stamp{from{opacity:0;transform:translateY(9px) scale(.56)}}
- @keyframes mr-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+/* Keep the navigation stable. Only the content of a new step enters. */
+#view .question-number{position:relative;font-variant-numeric:tabular-nums}
+#view .mr-ready-mark{position:absolute;inset-inline-end:-6px;bottom:-5px;display:grid;place-items:center;width:21px;height:21px;background:var(--sea);color:var(--panel);border:2px solid var(--panel);border-radius:50%;opacity:0;transform:scale(.65)}
+#view .mr-ready .mr-ready-mark{opacity:1;transform:scale(1)}
+.mr-ready-mark svg{width:13px}
+#view .choice-card{position:relative;isolation:isolate;overflow:hidden;touch-action:manipulation;scroll-margin-block:92px;transition-property:background-color,color,box-shadow,border-color,transform;transition-duration:.16s}
+#view .choice-indicator svg{visibility:hidden}
+#view .choice-indicator.is-selected svg{visibility:visible}
+#view .mr-picks{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;color:var(--muted);font-size:14px;margin:-6px 0 12px}
+#view #pickCount{font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+#view #pickCount:not(:empty){padding:4px 9px;border-radius:25px;background:var(--wash);color:var(--sea)}
+#view #answer,#view #participantEmail{scroll-margin-block:94px;font-size:16px}
+#view #answer:focus,#view #participantEmail:focus{outline:2px solid var(--sea);outline-offset:2px}
+#view .mr-missing{border-color:#d47d47}
+#view .mr-missing .mr-warn{margin:0 0 12px;text-align:start;font-size:14px}
+#view .mr-missing :is(#answer,.choice-card){scroll-margin-top:136px}
+#view .mr-missing .question-badge{box-shadow:0 0 0 2px #de965b85}
+#view .mr-sending .mr-warn{color:var(--muted)}
+#view [aria-busy=true]::before{content:"";width:14px;height:14px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%}
+#view .mr-arrow{display:inline-block;font-size:1.2em;line-height:1}
+#view .mr-ready #next{box-shadow:0 8px 18px -8px #0f968499}
+#view .mr-revise select{scroll-margin-block:90px}
+@media(max-width:690px) and (min-height:480px){
+ .app-shell:has(.survey-flow){overflow-x:clip}
+ #view .survey-navigation{position:sticky;z-index:4;bottom:0;margin-top:7px;padding:8px 6px max(8px,env(safe-area-inset-bottom));border-radius:18px;background:var(--panel);box-shadow:0 -8px 24px -19px #0d444b55}
+ #view .survey-navigation button{touch-action:manipulation}
+ #view .privacy-note{margin-top:12px}
 }
+@media (hover:none){
+ #view .choice-card:hover:not(:active),#view .button:hover:not(:active){transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #view .mr-enter .question-card{animation:mr-sweep .26s cubic-bezier(.18,.84,.24,1) backwards}
+ #view .mr-enter .progress-track span{animation:mr-fill .38s cubic-bezier(.22,.8,.2,1)}
+ #view .mr-enter .mr-new-note strong{animation:mr-note .29s ease-out}
+ #view .mr-enter .choice-card{animation:mr-choice .21s ease-out calc(15ms*var(--order)) backwards}
+ #view .mr-start .paper-wing,#view .mr-landmark .paper-wing{animation:mr-fly .59s cubic-bezier(.18,.74,.26,1) backwards}
+ #view .mr-landmark .mr-flight::after{content:'';position:absolute;pointer-events:none;inset-inline-end:29%;top:16%;width:13px;height:13px;clip-path:polygon(50% 0,63% 38%,100% 50%,63% 62%,50% 100%,37% 62%,0 50%,37% 38%);background:var(--mr-accent,#ffdd89);animation:mr-glint .75s ease-out both}
+ #view .mr-picked::after{content:"";position:absolute;z-index:-1;pointer-events:none;background:radial-gradient(circle,var(--sea),transparent 70%);width:240px;height:240px;left:var(--at-x,50%);top:var(--at-y,50%);margin:-120px;animation:mr-ripple .42s ease-out both}
+ #view .mr-picked .choice-indicator{animation:mr-pop .32s ease-out}
+ #view .mr-picked .choice-indicator path{stroke-dasharray:1;animation:mr-check .21s ease-out .055s backwards}
+ #view .mr-ready.mr-touched .mr-ready-mark{animation:mr-stamp .28s cubic-bezier(.19,1.4,.4,1) backwards}
+ #view .mr-ready.mr-touched .mr-arrow{animation:mr-invite .4s ease-out}
+ #view .mr-ready.mr-touched .mr-meter .progress-track span::after{animation:mr-pop .38s ease-out}
+ #view .mr-ready.mr-touched #pickCount{animation:mr-note .21s ease-out}
+ #view .mr-missing .question-badge{animation:mr-note .2s ease-out}
+ #view [aria-busy=true]::before{animation:spin .8s linear infinite}
+ #view.mr-received .mr-letter-paper{animation:mr-unfold .68s cubic-bezier(.18,.84,.28,1.16) .05s backwards}
+ #view.mr-received .thanks-copy>*{animation:mr-rise .36s ease-out .08s backwards}
+ #view.mr-received .thanks-copy .thanks-team{animation-delay:.2s}
+ #view.mr-received .thanks-state path{stroke-dasharray:16;animation:mr-signed .34s ease-out .21s backwards}
+ @keyframes mr-sweep{from{opacity:.52;transform:translate3d(var(--from),4px,0) scale(.992)}}
+ @keyframes mr-choice{from{opacity:.6;transform:translateY(5px)}}
+ @keyframes mr-note{from{opacity:.4;transform:translateY(4px)}}
+ @keyframes mr-stamp{from{opacity:0;transform:scale(.35)}}
+ @keyframes mr-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ @keyframes mr-invite{40%{transform:translateX(calc(5px * var(--advance)))}}
+ @keyframes mr-ripple{0%{opacity:.32;transform:scale(.08)}100%{opacity:0;transform:scale(1.6)}}
+ @keyframes mr-fly{0%{opacity:.5;transform:translate(-9px,5px)}60%{transform:translate(2px,-2px)}100%{transform:none}}
+ @keyframes mr-glint{0%,100%{opacity:0;transform:translateY(8px) scale(.1)}45%{opacity:1;transform:translateY(0) scale(1.05) rotate(30deg)}85%{opacity:0;transform:translateY(-8px) scale(.4) rotate(80deg)}}
+ @keyframes mr-unfold{0%{transform:translateY(34px)}65%{transform:translateY(-3px)}100%{transform:none}}
+ @keyframes mr-signed{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}
+}
+#view.mr-calm *,#view.mr-calm *::before,#view.mr-calm *::after{animation:none!important;transition:none!important}
+#view.mr-calm .mr-landmark .mr-flight::after,#view.mr-calm .mr-picked::after{display:none}
+#view.mr-calm :is(.choice-card,.button,.hero-cta span){transform:none!important}
 @media(prefers-reduced-motion:reduce){
+ #view :is(.choice-card,.button,.hero-cta span){transform:none!important}
  #view *,#view *::before,#view *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 
@@ -862,3 +907,13 @@ footer .team-grid[data-size="1"]{grid-template-columns:minmax(0,340px);justify-c
 #view .mr-tiles .progress-track{border-radius:4px;height:8px;mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 3px),transparent calc(10% - 3px) 10%)}
 #view .mr-beads .progress-track{height:10px;mask:radial-gradient(circle,#000 4px,transparent 4.7px) left center/14px 10px repeat-x}
 #view .mr-tiles .progress-track span::after,#view .mr-beads .progress-track span::after{display:none}
+#view .mr-drawing{overflow:hidden}
+#view .mr-tinted .step-rate{color:var(--mr-rate)}
+#view .mr-tinted .progress-track{background:var(--mr-rail)}
+[dir] #view .survey-progress.mr-tinted .progress-track span{background:var(--mr-accent);box-shadow:0 0 0 1px #0002}
+#view .mr-tinted .progress-track span::after{background:var(--mr-accent);border-color:currentColor;box-shadow:0 0 0 4px #ffffff21}
+#view :is(.mr-art-clean,.mr-art-grid,.mr-art-rays)::after,#view .mr-art-clean::before{display:none}
+#view :is(.mr-art-grid,.mr-art-rays)::before{inset:0;width:auto;height:auto;border-radius:0;box-shadow:none;border:0;opacity:.14}
+#view .mr-art-grid::before{background:radial-gradient(circle,currentColor 1px,transparent 1.5px) 0 0/13px 13px}
+#view .mr-art-rays::before{background:repeating-conic-gradient(from 16deg at 78% 110%,currentColor 0 1.5deg,transparent 2deg 10deg)}
+[dir=rtl] #view .mr-art-rays::before{transform:scaleX(-1)}

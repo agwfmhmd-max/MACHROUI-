@@ -654,6 +654,7 @@ ${button('settings', t('Appliquer', 'تطبيق'), 'primary')}</details>`
             editable: settings.editAllowed ?? settings.once,
             until: settings.editUntil,
           },
+          generate: (brief) => request('assistant', { ...brief, mode: 'survey-design' }),
           save: async (payload) => {
             const saved = await request(endpoint, payload);
             onDesign?.(saved.appearance);

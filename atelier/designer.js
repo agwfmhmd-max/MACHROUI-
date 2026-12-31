@@ -1,6 +1,7 @@
 'use strict';
 const css = require('./designer.css');
 const art = require('./survey-art');
+const { createAssistant } = require('./design-assistant');
 const catalog = Object.keys(art.motifs)
   .slice(0, 8)
   .map((motif, i) => ({
@@ -39,7 +40,7 @@ function proposals(round, color) {
     track: Object.keys(art.tracks)[(j + Math.floor(round / 3) + 1) % 3],
   }));
 }
-async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snapshot, save }) {
+async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snapshot, save, generate }) {
   let rev = record.rev,
     look = art.normalize(record.appearance),
     baseline = JSON.stringify(look);
@@ -104,6 +105,10 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
   const isTab = (k) => ['design', 'thanks', 'preview'].includes(k);
   function reflect(note) {
     const unsaved = changed();
+    $('[data-act=save]').textContent =
+      look.layers || look.tones || beforeAI
+        ? t('Valider et enregistrer', 'اعتماد التصميم وحفظه')
+        : t('Enregistrer le design et les textes', 'حفظ التصميم والنصوص');
     $('[data-act=save]').disabled = saving || !unsaved;
     $('[data-act=reset]').hidden = tab === 'preview';
     $('.foot').hidden = !canEdit || (tab === 'preview' && !unsaved && !note);
@@ -136,10 +141,58 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
   }
   function card(item, i) {
     const label = t(...art.motifs[item.motif]);
-    const match = ['motif', 'palette', 'track'].every((k) => item[k] === look[k]);
+    const match =
+      !look.tones && !look.layers && ['motif', 'palette', 'track'].every((k) => item[k] === look[k]);
     return `<button type="button" data-card="${i}" aria-pressed="${match}" aria-label="${label} · ${t(...art.palettes[item.palette].slice(-2))}">
     <span class="art" style="${art.backdrop(item.palette, lang)}">${art.icon(item.motif)}<i class="${item.track}"></i></span><span>${label}</span></button>`;
   }
+  let beforeAI = null;
+  function setVisual(design) {
+    delete look.layers;
+    delete look.tones;
+    delete look.pattern;
+    Object.assign(look, art.visual(design));
+  }
+  function aiControls() {
+    if (!look.layers && !look.tones && !beforeAI) return '';
+    const toneLabels = [t('Départ', 'البداية'), t('Fin', 'النهاية'), t('Progression', 'التقدّم')];
+    const tones = art
+      .colors(look)
+      .map((v, i) => `<label>${toneLabels[i]}<input type="color" data-tone="${i}" value="${v}"></label>`)
+      .join('');
+    const layers = (look.layers || [])
+      .map(
+        (layer, i) =>
+          `<input aria-label="${t('Couche ', 'الطبقة ')}${i + 1}" type="color" data-layer="${i}" value="${layer.color}">`,
+      )
+      .join('');
+    return `<section class="retouch">
+      <h3 dir="auto">${esc((look.layers && assistant.title()) || t('Retouches', 'تعديل التصميم'))}</h3>
+      <div class="sample" style="${art.background(look, language)}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><strong>${esc(art.copy(slug, language, look).welcome)}</strong>${look.layers ? art.drawing(look.layers) : art.icon(look.motif)}</div>
+      <div class="row tweaks">${action('see', t('Aperçu complet', 'معاينة كاملة'))}${action('refine', t('Retoucher avec l’IA', 'تعديل بالذكاء الاصطناعي'))}</div>
+      <div class="tones">${tones}</div>
+      ${layers ? `<div class="layer-title">${t('Couleurs du dessin', 'ألوان عناصر الرسم')}</div><div class="layers">${layers}</div>` : ''}
+      <label>${t('Texture du fond', 'زخرفة الخلفية')}<select data-look="pattern">${options(art.patterns, look.pattern || 'halo')}</select></label>
+      ${beforeAI ? action('undo', t('Annuler le choix de l’IA', 'التراجع عن اختيار التصميم')) : ''}
+    </section>`;
+  }
+  const assistant = canEdit
+    ? createAssistant({
+        t,
+        esc,
+        lang,
+        generate,
+        current: () => look,
+        select(design) {
+          beforeAI = structuredClone(look);
+          setVisual(art.normalize(design));
+          for (const l of ['ar', 'fr']) if (design[l]) Object.assign(look[l], design[l]);
+          refreshGallery();
+          goto(0);
+          $('.retouch')?.scrollIntoView({ block: 'start' });
+        },
+      })
+    : null;
   function draw() {
     const top = tab === 'design';
     const defaults = art.copy(slug, language);
@@ -154,27 +207,32 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
     <p>${t('Chaque langue se modifie séparément. Un champ vide reprend le texte d’origine.', 'يمكنك تعديل كل لغة على حدة. اترك الحقل فارغًا لاستعادة نصّه الأصلي.')}</p>`;
     controls.innerHTML = top
       ? `
+   <div id="ai-slot"></div>${aiControls()}
    <h3>${t('Choisir un modèle', 'اختر نموذجًا')}</h3>
    <div class="gallery">${catalog.map(card).join('')}</div>
    <div class="request">
     <p>${t('Créez quatre propositions sur cet appareil, dans la couleur de votre choix.', 'احصل على أربعة اقتراحات تُنشأ على جهازك باللون الذي تختاره.')}</p>
-    <div class="row"><select id="color" aria-label="${t('Teinte des propositions', 'لون الاقتراحات')}"><option value="">${t('Couleurs variées', 'ألوان متنوعة')}</option>${options(art.palettes, color)}</select>${action('more', t('Demander d’autres designs', 'طلب تصاميم إضافية'), 'main')}</div>
+    <div class="row"><select id="color" aria-label="${t('Teinte des propositions', 'لون الاقتراحات')}"><option value="">${t('Couleurs variées', 'ألوان متنوعة')}</option>${options(art.palettes, color)}</select>${action('more', t('Variantes rapides', 'اقتراحات سريعة'), 'main')}</div>
     <div class="gallery" aria-live="polite">${suggestions.map((o, i) => card(o, catalog.length + i)).join('')}</div>
    </div>
-   <h3>${t('Personnaliser', 'خصّص النموذج')}</h3>
+   <div class="adjustments"><h3>${t('Personnaliser', 'خصّص النموذج')}</h3>
    <div class="pair">
-    <label>${t('Illustration', 'الرسمة')}<select data-look="motif">${options(art.motifs, look.motif)}</select></label>
+    <label>${t('Illustration', 'الرسمة')}<select data-look="motif">${look.layers ? `<option selected disabled value="custom">${t('Dessin IA', 'رسم المساعد')}</option>` : ''}${options(art.motifs, look.layers ? '' : look.motif)}</select></label>
     <label>${t('Progression', 'شريط التقدّم')}<select data-look="track">${options(art.tracks, look.track)}</select></label>
    </div>
    <div class="colors">${Object.entries(art.palettes)
      .map(
        ([k, v]) =>
-         `<button type="button" data-palette="${k}" aria-label="${t(...v.slice(-2))}" title="${t(...v.slice(-2))}" aria-pressed="${look.palette === k}" style="${art.backdrop(k, lang)}"></button>`,
+         `<button type="button" data-palette="${k}" aria-label="${t(...v.slice(-2))}" title="${t(...v.slice(-2))}" aria-pressed="${!look.tones && look.palette === k}" style="${art.backdrop(k, lang)}"></button>`,
      )
      .join('')}</div>
    <div class="row checks"><label><input type="checkbox" data-look="motion" ${look.motion ? 'checked' : ''}>${t('Animation', 'حركة التصميم')}</label><label><input type="checkbox" data-look="percent" ${look.percent ? 'checked' : ''}>${t('Pourcentage', 'النسبة المئوية')}</label></div>
-   <h3>${t('Messages au fil des questions', 'عبارات أعلى الأسئلة')}</h3>${languages}${captions}`
+   </div><h3>${t('Messages au fil des questions', 'عبارات أعلى الأسئلة')}</h3>${languages}${captions}`
       : `<h3>${thanks}</h3>${languages}${captions}`;
+    if (top) {
+      $('#ai-slot').replaceWith(assistant.box);
+      if (look.layers) $('.retouch').after($('.adjustments'));
+    }
     $('.lang [data-act=' + language + ']').setAttribute('aria-pressed', 'true');
   }
   function refreshGallery() {
@@ -216,6 +274,23 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
       return;
     }
     if (!canEdit) return;
+    if (act === 'see') {
+      goto(0);
+      return switchTab('preview');
+    }
+    if (act === 'refine') return assistant.refine();
+    if (act === 'undo' && beforeAI) {
+      const prior = beforeAI;
+      beforeAI = null;
+      setVisual(prior);
+      for (const l of ['ar', 'fr'])
+        for (const k of Object.keys(headerFields)) {
+          if (prior[l][k]) look[l][k] = prior[l][k];
+          else delete look[l][k];
+        }
+      refreshGallery();
+      return;
+    }
     if (act === 'save' && changed()) {
       saving = true;
       controls.inert = true;
@@ -225,6 +300,8 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
         rev = saved.rev;
         look = art.normalize(saved.appearance);
         baseline = JSON.stringify(look);
+        beforeAI = null;
+        if (tab === 'design') draw();
         reflect(t('Design et textes enregistrés', 'حُفظ التصميم والنصوص'));
       } catch (error) {
         reflect(
@@ -244,9 +321,11 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
     }
     if (act === 'ar' || act === 'fr') language = act;
     else if (act === 'more') suggestions = proposals(round++, color);
-    else if (slot != null) Object.assign(look, [...catalog, ...suggestions][slot]);
-    else if (palette) look.palette = palette;
-    else if (act === 'reset') {
+    else if (slot != null) setVisual([...catalog, ...suggestions][slot]);
+    else if (palette) {
+      look.palette = palette;
+      delete look.tones;
+    } else if (act === 'reset') {
       if (
         !confirm(
           (tab === 'design'
@@ -258,7 +337,7 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
         )
       )
         return;
-      if (tab === 'design') Object.assign(look, { ...art.normalize(), ar: look.ar, fr: look.fr });
+      if (tab === 'design') setVisual(art.normalize());
       for (const k of Object.keys(tab === 'design' ? headerFields : thanksFields)) delete look[language][k];
     } else return;
     refreshGallery();
@@ -268,17 +347,33 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
     if (el.id === 'color') color = el.value;
     const key = el.dataset.look;
     if (key) {
+      if (key === 'motif') delete look.layers;
       look[key] = el.type === 'checkbox' ? el.checked : el.value;
       refreshGallery();
       $('[data-look=' + key + ']').focus({ preventScroll: true });
     }
   };
   controls.oninput = (e) => {
-    const k = e.target.dataset.copy;
+    const { tone, layer, copy: k } = e.target.dataset;
+    if (tone != null || layer != null) {
+      if (tone != null) {
+        look.tones = [...art.colors(look)];
+        look.tones[tone] = e.target.value;
+      } else look.layers[layer].color = e.target.value;
+      const sample = $('.sample');
+      if (sample) {
+        sample.style.cssText = art.background(look, language);
+        if (layer != null) sample.querySelector('svg').outerHTML = art.drawing(look.layers);
+      }
+      update();
+      return;
+    }
     if (!k) return;
     const value = e.target.value;
     if (value.trim() === art.copy(slug, language)[k] || !value.trim()) delete look[language][k];
     else look[language][k] = value;
+    if (k === 'welcome' && $('.sample strong'))
+      $('.sample strong').textContent = art.copy(slug, language, look).welcome;
     update();
   };
   controls.addEventListener('focusin', (e) => {
@@ -328,6 +423,7 @@ async function openStudio({ box, lang, t, esc, slug, record, canEdit, tab, snaps
       if (!host.isConnected) finish();
     });
     function finish() {
+      assistant?.close();
       observer.disconnect();
       host.remove();
       resolve();

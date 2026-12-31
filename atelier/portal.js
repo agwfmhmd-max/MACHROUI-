@@ -68,7 +68,7 @@ window.fieldPortal = function ({ principal, slug, lang, t, esc, panel, spec, onD
           cache: 'no-store',
           headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
           body: payload ? JSON.stringify(payload) : undefined,
-          signal: AbortSignal.timeout(30000),
+          signal: AbortSignal.timeout(path === 'assistant' ? 59000 : 30000),
         });
         if (!res.ok || closed) throw Object.assign(Error('access'), { status: res.status });
         return res.json();

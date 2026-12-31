@@ -158,10 +158,19 @@
               : idx / n >= 0.25
                 ? 'quarter'
                 : 'early';
-    return `<div class="survey-progress mr-${style.track}${style.motion ? '' : ' mr-still'}" style="${art.backdrop(style.palette, lang)}">
+    const note = words()[key];
+    const newNote = view.querySelector('.mr-flight strong')?.textContent !== note;
+    const milestone =
+      !previous &&
+      idx > 0 &&
+      idx === previousIndex + 1 &&
+      idx < n - 1 &&
+      n >= 8 &&
+      Math.floor((4 * idx) / n) > Math.floor((4 * previousIndex) / n);
+    return `<div class="survey-progress${newNote ? ' mr-new-note' : ''}${milestone ? ' mr-landmark' : ''} mr-${style.track} mr-art-${style.pattern || 'halo'}${style.tones ? ' mr-tinted' : ''}${style.motion ? '' : ' mr-still'}" style="${art.background(style, lang)}">
       <div class="mr-flight">
-        <strong>${esc(words()[key])}</strong>
-        ${art.icon(style.motif)}
+        <strong>${esc(note)}</strong>
+        ${style.layers ? art.drawing(style.layers) : art.icon(style.motif)}
       </div>
       <div class="mr-meter">
         <div class="progress-track" role="progressbar" aria-label="${t('Progression', 'التقدم')}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${idx + 1}" aria-valuetext="${t('Question ', 'السؤال ') + (idx + 1) + t(' sur ', ' من ') + n}">
@@ -227,6 +236,7 @@
   function showReceipt() {
     done = true;
     render();
+    view.classList.add('mr-received');
     window.scrollTo(0, 0);
     if (!preview || document.hasFocus()) $('thanks-heading').focus({ preventScroll: true });
   }
@@ -272,6 +282,8 @@
       return;
     }
     if (!spec) return;
+    view.classList.remove('mr-received');
+    view.classList.toggle('mr-calm', spec.appearance.motion === false);
     if (preview)
       reportPage?.(done ? (previous ? 'updated' : 'thanks') : previous ? 'review' : String(idx), lang);
     if (demo || preview)
@@ -343,6 +355,8 @@
       last = idx === n - 1,
       pct = Math.round(((idx + 1) * 100) / n),
       multi = q.type === 'multiple';
+    const tick =
+      '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m4 10 4 4 8-9"/></svg>';
     const input =
       q.type === 'number'
         ? `<input id="answer" aria-labelledby="question" type="number" step="any" min="0" max="1000000000000" inputmode="decimal" value="${esc(a[idx])}" placeholder="${t('Saisir un nombre', 'أدخل رقمًا')}">`
@@ -352,55 +366,88 @@
             q.options
               .map(
                 (o, i) =>
-                  `<button class="choice-card ${multi ? 'is-multi' : ''}" data-choice="${i}" style="--order:${Math.min(5, i)}"><span class="choice-indicator"></span><span class="choice-label">${text(o)}</span></button>`,
+                  `<button class="choice-card ${multi ? 'is-multi' : ''}" data-choice="${i}" style="--order:${Math.min(5, i)}"><span class="choice-indicator" aria-hidden="true">${tick}</span><span class="choice-label">${text(o)}</span></button>`,
               )
               .join('') +
             '</div>';
     const direction = (idx < previousIndex ? -1 : 1) * (ar ? -1 : 1);
     const startPct = Math.round(((previousIndex + 1) * 100) / n);
-    view.innerHTML = `<section class="survey-flow" style="--from:${direction * 22}px;--before:${startPct}%">
+    const entering = idx !== previousIndex || !view.querySelector('.survey-flow');
+    view.innerHTML = `<section class="survey-flow${entering ? ' mr-enter' : ''}${previousIndex < 0 ? ' mr-start' : ''}" style="--from:${direction * 20}px;--before:${startPct}%;--advance:${ar ? -1 : 1}">
     ${
       previous
         ? `<label class="mr-revise">${t('Modifier ma réponse', 'تعديل إجاباتي')}
     <select id="jump" aria-label="${t('Aller à une question', 'انتقل إلى سؤال')}">${spec.questions.map((item, j) => `<option value="${j}" ${j === idx ? 'selected' : ''}>${j + 1} · ${text(item)}</option>`).join('')}</select></label>`
         : ''
     }${progressPanel(n, pct)}
-    <div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}</span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question" tabindex="-1">${text(q)}</h2>${multi ? '<p>' + t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة') + '</p>' : ''}${input}</div>
+    <div class="surface-card question-card"><div class="question-card-head"><span class="question-number">${String(idx + 1).padStart(2, '0')}<i class="mr-ready-mark" aria-hidden="true">${tick}</i></span><div><span class="question-kicker">${text(spec.name)}</span><span class="question-badge ${q.required ? 'required' : 'optional'}">${q.required ? t('Obligatoire', 'إلزامي') : t('Facultatif', 'اختياري')}</span></div></div><h2 id="question" tabindex="-1">${text(q)}</h2>${multi ? `<p class="mr-picks">${t('Plusieurs choix possibles', 'يمكن اختيار أكثر من إجابة')} <output id="pickCount" aria-live="polite"></output></p>` : ''}${input}</div>
  ${last && !demo && needsEmail() ? `<label class="mr-email">${t('Adresse e-mail obligatoire', 'البريد الإلكتروني مطلوب')}<input id="participantEmail" type="email" dir="ltr" autocomplete="off" maxlength="254" required value="${esc(email)}" placeholder="nom@exemple.mr"></label>` : ''}
  <p class="mr-warn" role="alert" id="warn"></p>
- <div class="survey-navigation"><button class="button button-secondary" id="back">${prev} ${t('Précédent', 'السابق')}</button><button class="button button-primary" id="next">${last ? (demo ? t('Terminer', 'إنهاء') : previous ? t('Enregistrer', 'حفظ التعديلات') : t('Envoyer ✓', 'إرسال ✓')) : t('Suivant', 'التالي') + ' ' + next}</button></div>${previous && !last ? `<button id="saveRevision" class="button button-primary">${needsEmail() ? t('Compléter et enregistrer', 'إكمال البيانات والحفظ') : t('Enregistrer les modifications', 'حفظ التعديلات')}</button>` : ''}<p class="privacy-note">${t('Participation volontaire · Aucune connexion requise', 'المشاركة طوعية ولا تتطلب تسجيل الدخول')}</p></section>`;
+ <div class="survey-navigation"><button class="button button-secondary" id="back">${prev} ${t('Précédent', 'السابق')}</button><button class="button button-primary" id="next">${last ? (demo ? t('Terminer', 'إنهاء') : previous ? t('Enregistrer', 'حفظ التعديلات') : t('Envoyer ✓', 'إرسال ✓')) : t('Suivant', 'التالي') + ` <span class="mr-arrow" aria-hidden="true">${next}</span>`}</button></div>${previous && !last ? `<button id="saveRevision" class="button button-primary">${needsEmail() ? t('Compléter et enregistrer', 'إكمال البيانات والحفظ') : t('Enregistrer les modifications', 'حفظ التعديلات')}</button>` : ''}<p class="privacy-note">${t('Participation volontaire · Aucune connexion requise', 'المشاركة طوعية ولا تتطلب تسجيل الدخول')}</p></section>`;
     // A language or theme change should not replay movement from the previous question.
     previousIndex = idx;
     const buttons = view.querySelectorAll('[data-choice]');
-    function paint() {
+    const flow = view.querySelector('.survey-flow'),
+      card = flow.querySelector('.question-card');
+    const answer = $('answer');
+    // Answer feedback is local. Never advance, validate an unrelated field or submit on selection.
+    function reflectAnswer(interacted) {
+      const value = a[idx];
+      const ready = answer
+        ? !!answer.value.trim() && answer.validity.valid
+        : multi
+          ? !!value?.length
+          : value != null;
+      if (interacted) {
+        warn('');
+        if (card.classList.contains('mr-missing')) {
+          flow.querySelector('.survey-navigation').before($('warn'));
+          card.classList.remove('mr-missing');
+        }
+        answer?.removeAttribute('aria-invalid');
+        flow.classList.add('mr-touched');
+      }
+      flow.classList.toggle('mr-ready', ready);
+      if (multi) {
+        const count = value?.length || 0;
+        $('pickCount').textContent = count ? t('Sélection · ', 'المحدّد · ') + count : '';
+      }
+    }
+    function paint(target) {
       buttons.forEach((b, i) => {
         const on = multi ? !!a[idx]?.includes(i) : a[idx] === i;
         b.setAttribute('aria-pressed', String(on));
         b.classList.toggle('is-selected', on);
         b.firstChild.classList.toggle('is-selected', on);
-        b.firstChild.textContent = on ? '✓' : '';
+        b.classList.toggle('mr-picked', on && b === target);
       });
+      reflectAnswer(!!target);
     }
     paint();
-    buttons.forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          if (busy) return;
-          const v = a[idx] || [];
-          a[idx] = multi ? (v.includes(i) ? v.filter((j) => j !== i) : v.concat(i)) : i;
-          paint();
-          warn('');
-          if (!multi && !last && !previous && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-            $('next').animate?.(
-              [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }],
-              { duration: 270, easing: 'ease-out' },
-            );
-        }),
-    );
-    if ($('answer'))
-      $('answer').oninput = (e) => {
-        a[idx] = e.target.value;
-        warn('');
+    buttons.forEach((b, i) => {
+      b.onclick = (event) => {
+        if (busy || (!multi && a[idx] === i)) return;
+        const v = a[idx] || [];
+        a[idx] = multi ? (v.includes(i) ? v.filter((j) => j !== i) : v.concat(i)) : i;
+        if (
+          event.detail &&
+          spec.appearance.motion &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          const rect = b.getBoundingClientRect();
+          b.style.setProperty('--at-x', event.clientX - rect.left + 'px');
+          b.style.setProperty('--at-y', event.clientY - rect.top + 'px');
+        } else {
+          b.style.removeProperty('--at-x');
+          b.style.removeProperty('--at-y');
+        }
+        paint(b);
+      };
+    });
+    if (answer)
+      answer.oninput = () => {
+        a[idx] = answer.value;
+        reflectAnswer(true);
       };
     if ($('participantEmail')) $('participantEmail').oninput = (e) => (email = e.target.value);
     if ($('jump')) $('jump').onchange = (e) => move(Number(e.target.value));
@@ -416,8 +463,16 @@
       if ($('answer') && !$('answer').reportValidity()) return;
       let v = a[idx];
       if (v == null || (typeof v === 'string' && !v.trim()) || (multi && !v.length)) v = null;
-      if (v === null && q.required)
-        return warn(t('Veuillez répondre à cette question.', 'يرجى الإجابة عن السؤال.'));
+      if (v === null && q.required) {
+        card.classList.add('mr-missing');
+        (answer || card.querySelector('.choices-grid')).before($('warn'));
+        answer?.setAttribute('aria-invalid', 'true');
+        warn(t('Veuillez répondre à cette question.', 'يرجى الإجابة عن السؤال.'));
+        const target = answer || buttons[0];
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest' });
+        return;
+      }
       a[idx] = v !== null && q.type === 'number' ? Number(v) : v;
       if (!last && !save) return move(idx + 1);
       if (demo) return showReceipt();
@@ -443,6 +498,9 @@
         return showReceipt();
       }
       busy = true;
+      const sending = save ? $('saveRevision') : $('next');
+      sending?.setAttribute('aria-busy', 'true');
+      flow.classList.add('mr-sending');
       document.querySelectorAll('button,input,textarea,select').forEach((b) => (b.disabled = true));
       warn(t('Envoi…', 'جارٍ الإرسال…'));
       try {
@@ -512,6 +570,8 @@
         );
       } finally {
         busy = false;
+        sending?.removeAttribute('aria-busy');
+        flow.classList.remove('mr-sending');
         document.querySelectorAll('button,input,textarea,select').forEach((b) => (b.disabled = false));
       }
     }

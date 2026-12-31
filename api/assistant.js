@@ -9,9 +9,15 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
+    const design = req.body?.mode === 'survey-design';
+    if (design && !user.admin) return res.status(403).json({ error: 'scope' });
     const sources = req.body?.mode === 'sources';
     const full = sources || req.body?.mode === 'study';
-    const brief = full ? require('../server/research').brief(req.body) : sanitize(req.body);
+    const brief = design
+      ? require('../server/survey-design').brief(req.body)
+      : full
+        ? require('../server/research').brief(req.body)
+        : sanitize(req.body);
     if (!user.admin) {
       const query = require('../server/projects').rest(req.headers.authorization);
       const [assigned, flags] = await Promise.all([
@@ -32,6 +38,10 @@ module.exports = async (req, res) => {
       recent = (requests.get(id) || []).filter((t) => t > now - 60000);
     if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
     requests.set(id, [...recent, now]);
+    if (design) {
+      const proposal = await require('../server/survey-design').generate(brief);
+      return res.status(200).json({ proposal });
+    }
     if (sources) {
       const { search, expand } = require('../server/research');
       const keywords = {
