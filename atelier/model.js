@@ -568,6 +568,14 @@
       !Number.isInteger(p.params.units)
     )
       return false;
+    if (p.proofs !== undefined && (
+      !p.proofs || typeof p.proofs !== 'object' || Array.isArray(p.proofs) ||
+      Object.keys(p.proofs).length > 100 ||
+      !Object.entries(p.proofs).every(([key, item]) =>
+        /^[a-zA-Z][a-zA-Z0-9_]{0,70}$/.test(key) && Number.isFinite(item?.value) &&
+        ['documented', 'estimate', 'field', 'check'].includes(item.status) && str(item.source, 340) &&
+        (!['documented','field'].includes(item.status) || item.source.trim().length >= 4))
+    )) return false;
     if (!validPlan(p)) return false;
     const named = (sets, validSet) => sets === undefined || (
       Array.isArray(sets) &&

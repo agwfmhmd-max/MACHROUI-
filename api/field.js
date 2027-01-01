@@ -36,6 +36,23 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     if (!user) return res.status(401).json({ error: 'auth' });
     const call = rest(req.headers.authorization);
+    if (req.query.tools === '1') {
+      const { permissions } = require('../server/tools');
+      return res.json({ tools: await permissions(call, user, body) });
+    }
+    if (!post && req.query.activity === '1')
+      return res.json({ activity: await require('../server/tools').activity(call, user) });
+    if (!post && req.query.defense === '1') {
+      const id = req.query.id;
+      await require('../server/tools').allow(call, user, 'defense', id);
+      const summary = await field(call, user.admin, id, { id, market: '1' }, null, undefined, true);
+      return res.json({
+        id,
+        participants: summary.participants ?? 0,
+        questions: summary.questions || [],
+        rows: summary.rows || [],
+      });
+    }
     if (!post && req.query.manage !== undefined) {
       const handle = req.query.manage;
       if (typeof handle !== 'string' || !/^[a-z0-9][a-z0-9-]{1,79}$/.test(handle))

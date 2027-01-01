@@ -9,16 +9,23 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
+    const jury = req.body?.mode === 'jury';
     const design = req.body?.mode === 'survey-design';
     if (design && !user.admin) return res.status(403).json({ error: 'scope' });
     const sources = req.body?.mode === 'sources';
     const full = sources || req.body?.mode === 'study';
-    const brief = design
-      ? require('../server/survey-design').brief(req.body)
-      : full
-        ? require('../server/research').brief(req.body)
-        : sanitize(req.body);
-    if (!user.admin) {
+    const brief = jury
+      ? require('../server/jury').brief(req.body)
+      : design
+        ? require('../server/survey-design').brief(req.body)
+        : full
+          ? require('../server/research').brief(req.body)
+          : sanitize(req.body);
+    if (jury) {
+      if (!brief) return res.status(400).json({ error: 'brief' });
+      const call = require('../server/projects').rest(req.headers.authorization);
+      await require('../server/tools').allow(call, user, 'jury', req.body.projectId);
+    } else if (!user.admin) {
       const query = require('../server/projects').rest(req.headers.authorization);
       const [assigned, flags] = await Promise.all([
         query('machroui_projects?select=id,kind'),
@@ -38,6 +45,12 @@ module.exports = async (req, res) => {
       recent = (requests.get(id) || []).filter((t) => t > now - 60000);
     if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
     requests.set(id, [...recent, now]);
+    if (jury) {
+      const result = await require('../server/jury').generate(brief);
+      const call = require('../server/projects').rest(req.headers.authorization);
+      await require('../server/tools').allow(call, user, 'jury', req.body.projectId);
+      return res.status(200).json(result);
+    }
     if (design) {
       const proposal = await require('../server/survey-design').generate(brief);
       return res.status(200).json({ proposal });
@@ -57,6 +70,7 @@ module.exports = async (req, res) => {
     }
     return res.status(200).json({ draft: await generate(brief, full) });
   } catch (e) {
+    if (e.code === 403) return res.status(403).json({ error: 'scope' });
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
     const code = /^gateway-\d+$/.test(e.message)
       ? e.message

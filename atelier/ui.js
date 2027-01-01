@@ -190,6 +190,7 @@
   }, 30000);
   const remember = (data) => {
     allowAI = data.assistant === true;
+    if (member) updatePermissions(data.tools);
     const countsChanged = JSON.stringify(counts) !== JSON.stringify(data.fieldCounts || []);
     counts = data.fieldCounts || [];
     paintAI();
@@ -722,7 +723,7 @@
         'robot',
         'primary',
       ) +
-      '</section>' +
+      '</section><section class="box" id="defenseSettings">…</section>' +
       '<section class="box"><h3>' +
       t('Catalogue de projets', 'دليل المشاريع') +
       '</h3><p>' +
@@ -1004,7 +1005,7 @@
       JSON.stringify(db.items) !== JSON.stringify(next.items);
     if (dirty && JSON.stringify(study()) !== JSON.stringify(next.items[next.active])) return false;
     if (!persist(next, true)) return false;
-    if ((changed || formChanged || tab === 'manage' || !study()) && !dirty) render();
+    if ((changed || formChanged || tab === 'manage' || tab === 'board' || !study()) && !dirty) render();
     return true;
   }
   function persist(next, background = false) {
@@ -1055,6 +1056,7 @@
     }
   }
   function login(user) {
+    rights = {};
     wallets.clear();
     audit = { running: false, rows: [] };
     delete document.documentElement.dataset.studioView;
@@ -2018,7 +2020,83 @@
     },
     true,
   );
+  const defenseUI = window.MachrouiDefense;
+  let rights = {};
+  const financialInput = '#pricing .fields input[type=number],#finance .fields input[type=number],#plan .fields input[type=number]';
+  function solarBadges() {
+    if (solarAccess && study()?.kind === 'solar')
+      document.querySelectorAll('#finInputsRoot input[data-sc], #finInputsRoot input[data-g]')
+        .forEach(input => defenseUI.markInput(input, study()));
+  }
+  if ($('finInputsRoot')) {
+    new MutationObserver(solarBadges).observe($('finInputsRoot'), {childList:true});
+    $('finInputsRoot').addEventListener('input', e => {
+      if (e.target.matches('[data-sc],[data-g]')) defenseUI.markInput(e.target, study());
+    });
+  }
+  const allowed = (feature) => administration() || (member && rights[feature] === true);
+  function studyTools() {
+    const names = defenseUI.toolNames();
+    const action = (key, title, glyph) => btn('tab:' + key, title, glyph, tab === key ? 'selected' : '');
+    return action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
+      action('proofs', t('Fiabilité des données', 'مصداقية البيانات'), 'list-check') +
+      (allowed('jury') ? action('jury', names.jury, 'graduation-cap') : '') +
+      (allowed('defense') ? action('defense', names.defense, 'display') : '') +
+      (administration() ? action('board', t('Tableau de bord', 'لوحة القيادة'), 'chart-pie') : '');
+  }
+  function updatePermissions(next = {}) {
+    if (rights.jury === next.jury && rights.defense === next.defense) return;
+    rights = next;
+    if (['jury','defense'].includes(tab) && !allowed(tab)) {
+      dirty = false;
+      tab = 'home';
+      if (db && study()) render();
+    }
+    if ($('studyTools')) $('studyTools').innerHTML = studyTools();
+  }
+  function mountStudyTools(p) {
+    const root = $('defenseLab'), settings = $('defenseSettings');
+    if (!root && !settings) return;
+    const person = window.PaygAuth.user();
+    const request = (url, body) => C.request(url, body, person.email);
+    if (settings && administration()) {
+      defenseUI.controls(settings, { request, roster: catalog.assignments });
+    }
+    if (!root || !p) return;
+    const close = () => {
+      if (root.isConnected) {
+        dirty = false;
+        tab = 'home';
+        render();
+      }
+    };
+    const ctx = {
+      p, request, emblem, sceneBox, film, close,
+      lock: value => { if (root.isConnected) dirty = value; },
+      revoked: feature => {
+        if (!root.isConnected) return;
+        if (member) updatePermissions({ ...rights, [feature]: false });
+        else close();
+        info(t('Accès indisponible.', 'الوصول غير متاح.'), true);
+      },
+      solar: window.StudyUI.getState(),
+      count: counts.find(x=>x.pid===p.logoId)?.total ?? null,
+      saveProof: updates => {
+        const original = study();
+        commit({...original, proofs: {...original.proofs, ...updates}});
+      },
+    };
+    if (tab === 'board' && administration()) {
+      ctx.counts = counts;
+      ctx.roster = catalog.assignments;
+      ctx.items = db.items.map((value,i) => ({i, p:value, id:db.sync[i].id, name:displayName(value,i)}));
+    }
+    defenseUI[tab](root,ctx);
+    if (tab === 'proofs') root.addEventListener('input', () => ctx.lock(true));
+  }
+  const lab = () => '<div id="defenseLab"></div>';
   const views = {
+    board: lab, crisis: lab, proofs: lab, defense: lab, jury: lab,
     pricing,
     team: () => '',
     stats: () => '',
@@ -2042,6 +2120,8 @@
   function render() {
     previewChapters = [];
     if (!db) return;
+    if (tab === 'board' && !administration()) tab = 'home';
+    if (['jury','defense'].includes(tab) && !allowed(tab)) tab = 'home';
     if (!study()) {
       setSolar(false);
       delete document.documentElement.dataset.studioView;
@@ -2056,6 +2136,7 @@
         (tab === 'assistant' ? assistant() : manage()) +
         '</div>';
       status(state);
+      mountStudyTools(null);
       return;
     }
     const p = presented(),
@@ -2130,6 +2211,7 @@
 `
      : `<div class="lab-hero project-title">${emblem(p, 58)}<div><h2 dir="auto">${esc(heading.title)}</h2><p dir="auto">${esc(heading.offer)}</p><small>${p.questions.filter((x) => x.type === 'binary').length} ${t('hypothèses', 'فرضيات')} · ${p.lang.toUpperCase()} · ${p.origin === 'ai' ? t('Brouillon IA', 'مسودة ذكية') : t('Document de travail', 'مسودة عمل')}</small></div></div>${moduleNavigation(p, names)}`
  }
+ <div id="studyTools" class="actions">${studyTools()}</div>
  <div id="labStatus" role="status" hidden></div><div id="labView">${['home', 'finance', 'plan', 'pricing', 'edit', 'output'].includes(tab) ? reviewCard(p) : ''}${tab === 'pricing' ? costLab(p) : ''}${views[tab](p)}</div>`;
     if (member) {
       host
@@ -2139,6 +2221,9 @@
         .forEach((n) => n.remove());
     }
     paintAI();
+    if (solar && tab === 'home') solarBadges();
+    host.querySelectorAll(financialInput).forEach(el=>defenseUI.markInput(el,p));
+    mountStudyTools(p);
     loadField(p);
     mountCosts(p);
     if (tab === 'output') mountDocuments(p);
@@ -2380,12 +2465,14 @@
       if ($('labVersion')) $('labVersion').value = db.active;
       return;
     }
+    if (k === 'tab' && ((v === 'board' && !administration()) ||
+        (['defense','jury'].includes(v) && !allowed(v)) || !Object.hasOwn(views, v))) return;
     if (k === 'tab' || k === 'pick' || k === 'solar') {
       job++;
       if (k === 'pick' && !persist({ ...db, active: Number(v) })) return;
       tab = k === 'tab' ? v : 'home';
       render();
-      const focus = k === 'solar' ? 'module-financials' : { results: 'fieldPanel', output: 'reportDownloads' }[tab];
+      const focus = k === 'solar' ? 'module-financials' : $('defenseLab') ? 'studyTools' : { results: 'fieldPanel', output: 'reportDownloads' }[tab];
       ((focus && $(focus)) || host).scrollIntoView();
       return;
     }
@@ -2443,6 +2530,7 @@
     if (b) change(b.dataset.do);
   });
   host.addEventListener('input', (e) => {
+    if (e.target.matches(financialInput)) defenseUI.markInput(e.target,study());
     if (e.target.form) dirty = true;
     if (e.target.form?.id === 'pricing') {
       const form = e.target.form;

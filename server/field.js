@@ -286,13 +286,13 @@ function documentSettings(o) {
     slides: o.slides,
   };
 }
-async function field(call, admin, id, query, body, keyFor = privateKey) {
+async function field(call, admin, id, query, body, keyFor = privateKey, defense = false) {
   check(typeof id === 'string' && /^[a-zA-Z0-9-]{5,80}$/.test(id));
   const market = query.market === '1';
   if (market) check(body === null && Object.keys(query).every((k) => ['id', 'market', 'since'].includes(k)));
   const [project, fields] = await Promise.all([
     call(
-      'machroui_projects?select=id&id=eq.' + id + '&expires_at=is.null' + (market ? '&kind=eq.solar' : ''),
+      'machroui_projects?select=id&id=eq.' + id + '&expires_at=is.null' + (market && !defense ? '&kind=eq.solar' : ''),
     ),
     call('machroui_fields?select=*&pid=eq.' + id),
   ]);

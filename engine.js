@@ -375,7 +375,7 @@
     return (lo + hi) / 2;
   }
 
-  function runScenario(g, s) {
+  function runScenario(g, s, shock = {}) {
     const takeup = Math.min(1, Math.max(0, g.insurance_takeup / 100));
     const prIns = buildPrice(priceParams(g, s, true));
     const prNo = buildPrice(priceParams(g, s, false));
@@ -383,7 +383,7 @@
     const capex = sum(CAPEX_ITEMS.map(([k]) => g[k] || 0));
     const fixedAnnual = sum(FIXED_ITEMS.map(([k]) => g[k] || 0)) * s.opexMult;
     const D = Math.max(1, Math.round(s.tenure));
-    const def = s.defaultRate / 100, c = g.commission_pct / 100;
+    const def = (shock.defaultRate ?? s.defaultRate) / 100, c = g.commission_pct / 100;
     const mix = (a, b) => takeup * a + (1 - takeup) * b;
 
     // Valeurs par client (moyenne pondérée assurés / non assurés)
@@ -395,6 +395,9 @@
       insMonthly: takeup * (s.cashPrice * (s.insRate / 100) / 12),
       servMonthly: g.servicing * s.opexMult
     };
+
+    // Stress cost and collections at the original customer tariff.
+    if (shock.costFactor) unit.acqCost *= shock.costFactor;
 
     const yearsClients = [0, 1, 2, 3, 4].map((y) => s.clients1 * Math.pow(1 + s.growth / 100, y));
     const newByMonth = new Array(H + 1).fill(0);
