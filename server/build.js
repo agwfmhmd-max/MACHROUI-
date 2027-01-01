@@ -66,3 +66,6 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+
+// Exercise speech services in an isolated preview.
+require('../tests/voice-live');
