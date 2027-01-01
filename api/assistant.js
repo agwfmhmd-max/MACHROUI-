@@ -9,13 +9,14 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
-    const jury = req.body?.mode === 'jury';
+    const voice = req.body?.mode === 'jury-voice';
+    const jury = voice || req.body?.mode === 'jury';
     const design = req.body?.mode === 'survey-design';
     if (design && !user.admin) return res.status(403).json({ error: 'scope' });
     const sources = req.body?.mode === 'sources';
     const full = sources || req.body?.mode === 'study';
     const brief = jury
-      ? require('../server/jury').brief(req.body)
+      ? (voice ? require('../server/jury-voice') : require('../server/jury')).brief(req.body)
       : design
         ? require('../server/survey-design').brief(req.body)
         : full
@@ -41,12 +42,17 @@ module.exports = async (req, res) => {
         return res.status(403).json({ error: 'scope' });
     }
     if (!brief) return res.status(400).json({ error: 'brief' });
+    // Playback and dictation must never consume the five requests reserved for text tasks.
+    const bucket = voice ? id + ':' + brief.action : id;
+    const limit = voice ? (brief.action === 'speak' ? 20 : 8) : 5;
     const now = Date.now(),
-      recent = (requests.get(id) || []).filter((t) => t > now - 60000);
-    if (recent.length >= 5) return res.status(429).json({ error: 'limit' });
-    requests.set(id, [...recent, now]);
+      recent = (requests.get(bucket) || []).filter((t) => t > now - 60000);
+    if (recent.length >= limit) return res.status(429).json({ error: 'limit' });
+    requests.set(bucket, [...recent, now]);
     if (jury) {
-      const result = await require('../server/jury').generate(brief);
+      const result = await (voice ? require('../server/jury-voice') : require('../server/jury')).generate(
+        brief,
+      );
       const call = require('../server/projects').rest(req.headers.authorization);
       await require('../server/tools').allow(call, user, 'jury', req.body.projectId);
       return res.status(200).json(result);

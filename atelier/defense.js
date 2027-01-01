@@ -328,59 +328,83 @@
       .catch(() => (activity.textContent = failed()));
   }
   function jury(root, ctx) {
-    const roles = {
+    const roleNames = () => ({
       finance: t('Professeur de finance', 'أستاذ المالية'),
       bank: t('Expert bancaire', 'خبير مصرفي'),
       investor: t('Investisseur', 'مستثمر'),
       marketing: t('Spécialiste marketing', 'خبير تسويق'),
       insurance: t('Professeur d’assurance', 'أستاذ التأمين'),
-    };
+    });
+    const roles = roleNames();
     const keys = Object.keys(roles),
       context = L.context(ctx.p, ctx.solar, lang(), ctx.count);
     let questions,
       grades,
       index = 0;
     const responses = {};
-    const heading = `<div class="dc-title">${subtitle(t('Entraînement oral • 5 regards', 'تدريب شفهي • خمسة اختصاصات'))}<h3>${toolNames().jury}</h3><p dir="auto">${esc(context.title)}</p></div>`;
+    const voice = window.MachrouiJuryVoice.create(root, ctx, roles, responses, t, lang);
+    const heading = () => `<div class="dc-title">${subtitle(t('Entraînement oral • 5 regards', 'تدريب شفهي • خمسة اختصاصات'))}<h3>${toolNames().jury}</h3><p dir="auto">${esc(context.title)}</p></div>`;
     function intro() {
       root.innerHTML =
-        heading +
+        heading() +
         `<section class="box"><div class="dc-series">${Object.values(roles)
           .map((v) => `<span class="dc-badge dc-field">${v}</span>`)
           .join('')}</div>
       ${indicators(context)}<p>${t('Cinq questions sur ce dossier. Le jury reçoit un résumé financier et commercial, puis vos réponses pour une note indicative sur 20. Aucune réponse individuelle à l’enquête ne lui est transmise.', 'خمسة أسئلة عن مشروعك. تتلقى اللجنة ملخصًا ماليًا وتسويقيًا ثم إجاباتك لمنحك تقييمًا تدريبيًا من 20. لا تُرسل إليها إجابات المشاركين الفردية.')}</p>
-      <div class="actions">${button('ask', t('Commencer la séance', 'ابدأ المناقشة'), true)}</div><output role="status"></output></section>`;
+      <div class="jv-start">
+        <i aria-hidden="true" class="fa-solid fa-microphone-lines"></i>
+        <div><strong>${t('Discussion vocale', 'مناقشة صوتية')}</strong>
+        <p>${t('Les voix du jury sont générées par IA. Écoutez les questions et les conseils. Répondez au micro ou au clavier. Seul le texte relu est évalué.', 'أصوات اللجنة مولّدة بالذكاء الاصطناعي. استمع للأسئلة والنصائح وأجب بصوتك أو بالكتابة. يعتمد التقييم على النص الذي تراجعه.')}</p></div>
+      </div>
+      <div class="actions">${button('askVoice', t('Démarrer avec le son', 'ابدأ بالصوت'), true)}${button('ask', t('Commencer sans le son', 'ابدأ دون صوت'))}</div><output role="status"></output></section>`;
     }
-    function step() {
+    function step(reread = true) {
       const role = keys[index];
       root.innerHTML =
-        heading +
+        heading() +
         `<section class="box dc-question">${subtitle(esc(roles[role]) + ' · ' + (index + 1) + ' / 5')}
-        <progress max="5" value="${index + 1}"></progress><h3>${esc(questions[role])}</h3>
-        <textarea rows="6" maxlength="2000" dir="auto" aria-label="${t('Votre réponse', 'إجابتك')}" placeholder="${t('Défendez votre choix avec les chiffres du projet…', 'ادعم إجابتك بأرقام المشروع…')}">${esc(responses[role].answer)}</textarea>
+        <progress max="5" value="${index + 1}"></progress><h3 dir="auto">${esc(questions[role])}</h3>
+        ${voice.question()}
+        <textarea data-answer rows="5" maxlength="2000" dir="auto" aria-label="${t('Votre réponse', 'إجابتك')}" placeholder="${t('Défendez votre choix avec les chiffres du projet…', 'ادعم إجابتك بأرقام المشروع…')}">${esc(responses[role].answer)}</textarea>
         <div class="actions">${index ? button('back', t('Précédent', 'السابق')) : ''}${index === 4 ? button('grade', t('Évaluer mes réponses', 'تقييم إجاباتي'), true) : button('next', t('Question suivante', 'السؤال التالي'), true)}</div><output role="status"></output></section>`;
-      root.querySelector('textarea').oninput = (e) => {
+      voice.show(role, null, reread);
+      root.querySelector('[data-answer]').oninput = (e) => {
         responses[role].answer = e.target.value;
         ctx.lock(true);
       };
     }
-    function results() {
+    function results(reread = true) {
       root.innerHTML =
-        heading +
+        heading() +
         `<section class="box"><h3>${t('Note d’entraînement', 'التقييم التدريبي')} · ${bdi(fmt(grades.average, 1) + ' / 20')}</h3>
-      ${keys.map((k) => `<article class="dc-card"><strong>${roles[k]} · ${bdi(grades.grades[k].score + ' / 20')}</strong><h4>${esc(questions[k])}</h4><p dir="auto">${esc(responses[k].answer)}</p><p>${esc(grades.grades[k].feedback)}</p><p class="dc-hint">${esc(grades.grades[k].improvement)}</p></article>`).join('')}
+      ${voice.tools()}<div class="jv-actions">${voice.all()}</div>
+      ${keys.map((k) => `<article class="dc-card"><strong>${roles[k]} · ${bdi(grades.grades[k].score + ' / 20')}</strong><h4 dir="auto">${esc(questions[k])}</h4><p dir="auto">${esc(responses[k].answer)}</p><p>${esc(grades.grades[k].feedback)}</p><p class="dc-hint">${esc(grades.grades[k].improvement)}</p>${voice.resultTools(k)}</article>`).join('')}
       <div class="actions">${button('improve', t('Améliorer mes réponses', 'تحسين إجاباتي'))}${button('restart', t('Nouvelle séance', 'جلسة جديدة'), true)}</div></section>`;
+      voice.show(null, grades, reread);
     }
+    root.refreshJuryLanguage = () => {
+      // Keep the live session, including audio, when the site switches language.
+      if (!questions && !root.hasAttribute('aria-busy')) return false;
+      Object.assign(roles, roleNames());
+      if (!voice.languageChanged() || root.hasAttribute('aria-busy')) return true;
+      if (root.querySelector('[data-voice-role]')) results(false);
+      else step(false);
+      return true;
+    };
     root.onclick = async (e) => {
-      const action = e.target.closest('[data-act]')?.dataset.act;
-      if (!action || root.getAttribute('aria-busy') === 'true') return;
+      const selected = e.target.closest('[data-act]')?.dataset.act;
+      if (!selected || root.getAttribute('aria-busy') === 'true' || !voice.before(selected)) return;
+      const action = selected === 'askVoice' ? 'ask' : selected;
       const status = root.querySelector('output');
       if (action === 'restart') {
         ctx.lock(false);
+        questions = grades = null;
+        keys.forEach((k) => delete responses[k]);
         return intro();
       }
       if (action === 'improve') {
         index = 0;
+        ctx.lock(true);
         return step();
       }
       if (action === 'back') {
@@ -388,7 +412,7 @@
         return step();
       }
       if (action !== 'ask' && !responses[keys[index]].answer.trim()) {
-        status.textContent = t('Rédigez votre réponse.', 'اكتب إجابتك أولًا.');
+        status.textContent = t('Dictez ou rédigez votre réponse.', 'سجّل إجابتك وحوّلها إلى نص أو اكتبها أولًا.');
         return;
       }
       if (action === 'next') {

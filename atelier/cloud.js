@@ -3,7 +3,7 @@
   'use strict';
   const id = () => root.crypto.randomUUID();
   let renewing;
-  async function request(endpoint, data, expectedEmail, retry = true) {
+  async function request(endpoint, data, expectedEmail, retry = true, signal) {
     const client = root.PaygAuth?.client();
     const {
       data: { session },
@@ -14,13 +14,15 @@
       session.user.email.toLowerCase() !== (expectedEmail || root.PaygAuth.user()?.email)?.toLowerCase()
     )
       throw Error('auth');
+    const timeout = AbortSignal.timeout(endpoint === 'assistant' ? 59000 : 50000);
+    if (signal?.aborted) throw signal.reason || Error('aborted');
     const response = await fetch('/api/' + endpoint, {
       method: data ? 'POST' : 'GET',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
       body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(endpoint === 'assistant' ? 59000 : 50000),
+      signal: signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
@@ -33,7 +35,7 @@
           latest.access_token !== session.access_token &&
           latest.user?.email?.toLowerCase() === session.user.email.toLowerCase()
         ) {
-          return request(endpoint, data, session.user.email, false);
+          return request(endpoint, data, session.user.email, false, signal);
         }
         throw Object.assign(Error('revoked'), { status: 401, reason: 'revoked' });
       }
@@ -46,7 +48,7 @@
           });
         const refreshed = await renewing;
         if (!refreshed.error && refreshed.data?.session?.user?.email?.toLowerCase() === email.toLowerCase()) {
-          return request(endpoint, data, email, false);
+          return request(endpoint, data, email, false, signal);
         }
       }
       throw Object.assign(Error('sync'), { status: response.status, reason: result.error });

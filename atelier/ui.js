@@ -2058,7 +2058,7 @@
     const root = $('defenseLab'), settings = $('defenseSettings');
     if (!root && !settings) return;
     const person = window.PaygAuth.user();
-    const request = (url, body) => C.request(url, body, person.email);
+    const request = (url, body, signal) => C.request(url, body, person.email, true, signal);
     if (settings && administration()) {
       defenseUI.controls(settings, { request, roster: catalog.assignments });
     }
@@ -2849,6 +2849,10 @@
   new MutationObserver(() => {
     if (locale() === lastLanguage) return;
     lastLanguage = locale();
+    if (tab === 'jury' && $('defenseLab')?.refreshJuryLanguage?.()) {
+      if ($('studyTools')) $('studyTools').innerHTML = studyTools();
+      return;
+    }
     if (db && !dirty) {
       job++;
       render();

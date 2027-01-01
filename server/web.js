@@ -70,6 +70,7 @@ async function build() {
     'atelier/cloud',
     'atelier/payment',
     'atelier/lab',
+    'atelier/jury-voice',
     'atelier/defense',
     'atelier/ui',
   ]);

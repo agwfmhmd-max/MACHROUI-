@@ -1338,3 +1338,58 @@ html.light #finInputsRoot .dc-badge { color: #345269 !important; }
   #atelier .dc-stage .dc-tabs button { padding: 6px 8px; }
   #atelier .dc-slide .mr-count > div { justify-content:center; }
 }
+
+/* Voice controls are confined to the practice jury. */
+#atelier .jv-start, #atelier .jv-recorder {
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--input);
+}
+#atelier .jv-start { display: flex; align-items: center; gap: 16px; }
+#atelier .jv-start > i {
+  background: var(--tint);
+  color: var(--green);
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 21px;
+}
+#atelier .jv-start strong { font-size: 17px; }
+#atelier #defenseLab .jv-start p { margin: 4px 0 0; }
+#atelier .jv-toolbar, #atelier .jv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+#atelier .jv-recorder .jv-actions:first-child { margin: 0; }
+#atelier .jv-toolbar { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+#atelier .jv-toolbar [role=status], #atelier .jv-notice { color: var(--green); font-size: 13px; }
+#atelier .jv-notice:not(:empty) { padding-top: 6px; }
+#atelier [data-voice], #atelier [data-act=askVoice], #atelier [data-act=ask] { min-height: 44px; }
+#atelier [data-voice][aria-pressed=true] { color: var(--green); }
+#atelier [data-voice=remove], #atelier [data-voice=stop] { color: #ffacb0; }
+html.light #atelier [data-voice=remove],html.light #atelier [data-voice=stop] { color: #a51d30; }
+#atelier .jv-recorder .jv-help { font-size: 12px; line-height: 1.6; color: var(--muted); margin-bottom: 0; }
+#atelier .jv-clip { padding-top: 14px; border-top: 1px solid var(--line); }
+#atelier .jv-clip label { display: flex; align-items: center; gap: 10px; flex-basis: 100%; margin: 0; }
+#atelier .jv-clip select { width: auto; margin: 0; }
+#atelier .jv-state { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-inline-end: auto; font-weight: 600; }
+#atelier .jv-dot { width: 11px; height: 11px; border-radius: 50%; background: #fb4957; box-shadow: 0 0 0 4px #fb495733; }
+#atelier .jv-state bdi { font-variant-numeric: tabular-nums; }
+#atelier .dc-card:has([data-voice-role]) + .dc-card { margin-top: 14px; }
+#atelier [data-answer] { font-size: 16px; margin-bottom: 12px; }
+@media (max-width: 580px) {
+  #atelier .jv-actions button, #atelier .jv-toolbar button { flex: 1 1 auto; gap: 7px; padding: 8px; font-size: 12px; }
+  #atelier .jv-toolbar [role=status]:not(:empty), #atelier .jv-state { flex-basis: 100%; }
+  #atelier .jv-recorder { padding: 12px; }
+  #atelier .jv-start { align-items: flex-start; }
+  #atelier .jv-start > i { width: 36px; height: 36px; font-size: 16px; }
+  #atelier .jv-clip select { font-size: 16px; }
+}
