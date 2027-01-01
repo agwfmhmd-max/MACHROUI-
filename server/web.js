@@ -88,6 +88,7 @@ async function build() {
         charset: 'utf8',
       }).outputFiles[0].contents,
     );
+  const campus = bundle('campus', 'atelier/campus.js');
   const editor = bundle('editor', 'atelier/editor.js');
   const portal = bundle('field-portal', 'atelier/portal.js');
   const minCss = (name, content) =>
@@ -153,6 +154,7 @@ async function build() {
         JSON.stringify(studio) +
         ';window.mrEditor=' +
         JSON.stringify(editor) +
+        ';window.mrCampus=' + JSON.stringify(campus) +
         ';</script>',
     )
     .replace(

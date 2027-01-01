@@ -724,6 +724,7 @@
         'primary',
       ) +
       '</section><section class="box" id="defenseSettings">…</section>' +
+      (study()?'<section class="box">'+btn('tab:campus',t('Centre de contrôle • préparation et analyses','مركز التحكم • التحضير والتحليل'),'sliders')+'</section>':'') +
       '<section class="box"><h3>' +
       t('Catalogue de projets', 'دليل المشاريع') +
       '</h3><p>' +
@@ -2021,7 +2022,15 @@
     true,
   );
   const defenseUI = window.MachrouiDefense;
-  let rights = {};
+  let rights = {}, campusReady;
+  const canTrain = () => administration() || Object.keys(rights).some(k=>!['jury','defense'].includes(k)&&rights[k]===true);
+  function loadCampus() {
+    if (window.MachrouiCampus) return Promise.resolve();
+    return campusReady ||= new Promise((ok,no)=>{
+      const tag=document.createElement('script');tag.src=window.mrCampus||'/compiled/campus.js';
+      tag.onload=ok;tag.onerror=()=>{campusReady=null;no(Error('campus'))};document.head.appendChild(tag);
+    });
+  }
   const financialInput = '#pricing .fields input[type=number],#finance .fields input[type=number],#plan .fields input[type=number]';
   function solarBadges() {
     if (solarAccess && study()?.kind === 'solar')
@@ -2038,15 +2047,20 @@
   function studyTools() {
     const names = defenseUI.toolNames();
     const action = (key, title, glyph) => btn('tab:' + key, title, glyph, tab === key ? 'selected' : '');
-    return action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
+    return (canTrain()?action('campus',t('Préparation & analyses','التحضير والتحليل'),'graduation-cap'):'') + action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
       action('proofs', t('Fiabilité des données', 'مصداقية البيانات'), 'list-check') +
       (allowed('jury') ? action('jury', names.jury, 'graduation-cap') : '') +
       (allowed('defense') ? action('defense', names.defense, 'display') : '') +
       (administration() ? action('board', t('Tableau de bord', 'لوحة القيادة'), 'chart-pie') : '');
   }
   function updatePermissions(next = {}) {
-    if (rights.jury === next.jury && rights.defense === next.defense) return;
+    if (JSON.stringify(rights)===JSON.stringify(next)) return;
     rights = next;
+    if (tab==='campus' && db && study() && !$('defenseLab')?.refreshCampusMenu?.()) {
+      dirty=false;
+      if(!canTrain())tab='home';
+      render();
+    }
     if (['jury','defense'].includes(tab) && !allowed(tab)) {
       dirty = false;
       tab = 'home';
@@ -2091,12 +2105,47 @@
       ctx.roster = catalog.assignments;
       ctx.items = db.items.map((value,i) => ({i, p:value, id:db.sync[i].id, name:displayName(value,i)}));
     }
+    if (tab==='campus') {
+      root.textContent=t('Chargement…','جارٍ التحميل…');
+      const rawStudy=study();
+      ctx.solar=JSON.parse(JSON.stringify(ctx.solar));
+      loadCampus().then(()=>{
+        if(!root.isConnected)return;
+        window.MachrouiCampus.mount(root,{...ctx,admin:administration(),allowed,
+          roster:catalog.assignments,projects:db.items.map((item,i)=>({id:db.sync[i].id,title:displayName(item,i)})),
+          principal:canPresent(),raw:rawStudy,get rev(){return db?.sync?.[db.active]?.rev;},report:()=>report(p),
+          async file(type){
+            if(type==='slides'&&!canPresent())throw Error('scope');
+            const documents=await docOptions(p.logoId);
+            if(p.kind==='solar')return window.StudyUI.practiceFile(type,documents);
+            await window.prepareDocuments?.();
+            if(type==='slides'&&!window.PptxGenJS)await new Promise((ok,no)=>{
+              const script=document.createElement('script');script.src='vendor/pptxgen.bundle.js';script.onload=ok;script.onerror=no;document.head.appendChild(script);
+            });
+            return O.academic({...p,documents},report(p),type);
+          },
+          apply(value){
+            if(!root.isConnected||db.sync[db.active].pending||db.sync[db.active].id!==p.logoId||JSON.stringify(study())!==JSON.stringify(rawStudy))throw Error('conflict');
+            if(value.solar){
+              if(p.kind!=='solar'||JSON.stringify(window.StudyUI.getState())!==JSON.stringify(ctx.solar))throw Error('conflict');
+              window.StudyUI.setState(value.solar);
+              if(value.profiles){window.HypDB.saveProfiles(value.profiles);window.Extras?.applyRemoteProfiles?.(value.profiles)}
+              render();return;
+            }
+            if(!M.valid(value.study))throw Error('invalid');
+            commit(value.study,false,'campus');
+          }
+        });
+      }).catch(()=>{if(root.isConnected)root.textContent=t('Chargement impossible.','تعذّر التحميل.')});
+      return;
+    }
+    if(tab==='jury')ctx.saveTraining=(scores)=>allowed('progress')?request('campus',{feature:'progress',action:'save',scores,id:p.logoId}):null;
     defenseUI[tab](root,ctx);
     if (tab === 'proofs') root.addEventListener('input', () => ctx.lock(true));
   }
   const lab = () => '<div id="defenseLab"></div>';
   const views = {
-    board: lab, crisis: lab, proofs: lab, defense: lab, jury: lab,
+    campus: lab, board: lab, crisis: lab, proofs: lab, defense: lab, jury: lab,
     pricing,
     team: () => '',
     stats: () => '',
@@ -2121,6 +2170,7 @@
     previewChapters = [];
     if (!db) return;
     if (tab === 'board' && !administration()) tab = 'home';
+    if (tab === 'campus' && !canTrain()) tab='home';
     if (['jury','defense'].includes(tab) && !allowed(tab)) tab = 'home';
     if (!study()) {
       setSolar(false);
@@ -2465,6 +2515,7 @@
       if ($('labVersion')) $('labVersion').value = db.active;
       return;
     }
+    if (k==='tab' && v==='campus' && !canTrain())return;
     if (k === 'tab' && ((v === 'board' && !administration()) ||
         (['defense','jury'].includes(v) && !allowed(v)) || !Object.hasOwn(views, v))) return;
     if (k === 'tab' || k === 'pick' || k === 'solar') {

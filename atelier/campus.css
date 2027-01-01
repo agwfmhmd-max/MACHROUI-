@@ -1,0 +1,311 @@
+#atelier .cp {
+  margin-block: 20px;
+  --accent: #078878;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+#atelier .cp header {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: linear-gradient(115deg, var(--tint), var(--bg));
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+#atelier .cp header h3 {
+  font-size: 18px;
+  margin: 4px 0 !important;
+  max-width: 760px;
+}
+#atelier .cp-layout {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+#atelier .cp-menu,
+#atelier .cp-tool {
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+#atelier .cp-menu {
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+#atelier .cp-menu small {
+  color: var(--muted);
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+}
+#atelier .cp-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 43px;
+  gap: 10px;
+  margin: 0;
+}
+#atelier .cp-menu button:hover,
+#atelier .cp-menu button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--green);
+  border-color: var(--line);
+}
+#atelier .cp-menu button i {
+  width: 18px;
+  text-align: center;
+  color: var(--green);
+}
+#atelier .cp-main {
+  scroll-margin-top: 85px;
+  min-width: 0;
+}
+#atelier .cp-tool > h3 {
+  font-size: 20px;
+  margin-block: 0 13px !important;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--line);
+}
+#atelier .cp-tool > h3 i,
+#atelier .cp-ref,
+#atelier .cp-live,
+#atelier .cp-certificate > strong {
+  color: var(--green);
+}
+#atelier .cp-live:not(:empty) {
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--tint);
+  margin-block: 10px;
+}
+#atelier .cp .cp-error {
+  color: #ffb185;
+}
+html.light #atelier .cp .cp-error {
+  color: #a22f0c;
+}
+#atelier .cp-body label {
+  display: block;
+  font-size: 13px;
+  color: var(--txt);
+  margin: 8px 0;
+}
+#atelier .cp-body :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  border: 1px solid var(--line);
+  color: var(--txt);
+  background: var(--input);
+  margin: 5px 0;
+}
+#atelier .cp-body button {
+  min-height: 42px;
+  white-space: normal;
+  margin: 5px 4px;
+  padding: 8px 13px;
+}
+#atelier .cp-body button.primary {
+  background: #057968;
+  color: white;
+}
+#atelier .cp-body label.cp-choice,
+#atelier .cp-body .cp-targets label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  cursor: pointer;
+}
+#atelier .cp-body input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  margin: 0;
+  flex-shrink: 0;
+}
+#atelier .cp-body hr {
+  margin-block: 23px;
+  border-color: var(--line);
+}
+#atelier .cp-grid,
+#atelier .cp-targets:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin-block: 14px;
+}
+#atelier .cp-targets:not(:empty) {
+  max-height: 285px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 10px;
+}
+#atelier .cp-metric,
+#atelier .cp article,
+#atelier .cp-certificate {
+  padding: 14px 17px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+#atelier .cp small,
+#atelier .cp p {
+  font-size: 13px;
+  color: var(--muted);
+}
+#atelier .cp-metric strong {
+  display: block;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+#atelier .cp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+#atelier .cp-table {
+  overflow: auto;
+  margin-block: 14px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+}
+#atelier .cp-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 0;
+}
+#atelier .cp-table th,
+#atelier .cp-table td {
+  text-align: start;
+  min-width: 85px;
+  max-width: 350px;
+  border-bottom: 1px solid var(--line);
+  padding: 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#atelier .cp-table th {
+  background: var(--tint);
+  color: var(--green);
+}
+#atelier .cp details,
+#atelier .cp article {
+  margin: 12px 0;
+}
+#atelier .cp summary {
+  cursor: pointer;
+  padding-block: 6px;
+  font-weight: 700;
+}
+#atelier .cp-bars {
+  height: 154px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 12px 6px;
+  background: var(--input);
+  border-radius: 12px;
+}
+#atelier .cp-bars button {
+  padding: 0;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 2px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  opacity: 0.82;
+}
+#atelier .cp-bars button:is(:hover, :focus) {
+  opacity: 1;
+  outline: 2px solid var(--txt);
+}
+#atelier .cp #clock {
+  font: 700 23px monospace;
+  background: var(--tint);
+  padding: 7px 16px;
+  border-radius: 12px;
+  color: var(--green);
+}
+#atelier .cp-certificate > strong {
+  font-size: 38px;
+}
+#atelier .cp progress {
+  accent-color: var(--accent);
+  width: 100%;
+  display: block;
+  height: 8px;
+}
+#atelier .cp .dc-question {
+  padding: 12px;
+}
+#atelier .cp :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+@media (max-width: 880px) {
+  #atelier .cp-layout {
+    display: block;
+  }
+  #atelier .cp-menu {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+    margin-bottom: 12px;
+    scrollbar-width: thin;
+  }
+  #atelier .cp-menu > div {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    gap: 4px;
+  }
+  #atelier .cp-menu small {
+    display: none;
+  }
+  #atelier .cp-menu button {
+    white-space: nowrap;
+    width: auto;
+    min-width: max-content;
+    border-color: var(--line);
+    font-size: 12px;
+  }
+  #atelier .cp-tool,
+  #atelier .cp header {
+    padding: 13px;
+  }
+  #atelier .cp .dc-question {
+    padding: 5px;
+  }
+  #atelier .cp-body :is(input:not([type='checkbox']), select, textarea) {
+    font-size: 16px;
+  }
+  #atelier .cp-body button {
+    margin-inline: 1px;
+    min-height: 44px;
+  }
+}

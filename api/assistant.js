@@ -9,23 +9,35 @@ module.exports = async (req, res) => {
     const user = await identity(req);
     const id = user?.id;
     if (!id) return res.status(401).json({ error: 'auth' });
-    const voice = req.body?.mode === 'jury-voice';
-    const jury = voice || req.body?.mode === 'jury';
+    const practice = req.body?.mode === 'practice';
+    const practiceVoice = req.body?.mode === 'practice-voice';
+    const extended = practice || practiceVoice;
+    const campus = require('../server/campus');
+    const checkAccess = async () => {
+      const call = require('../server/projects').rest(req.headers.authorization);
+      if (extended) return campus.guard(call, user, req.body.feature, req.body.projectId);
+      return require('../server/tools').allow(call, user, 'jury', req.body.projectId);
+    };
+    if (practiceVoice && !['oral', 'group', 'speech', 'coach', 'bank'].includes(req.body.feature))
+      return res.status(403).json({ error: 'scope' });
+    const voice = practiceVoice || req.body?.mode === 'jury-voice';
+    const jury = practice || voice || req.body?.mode === 'jury';
     const design = req.body?.mode === 'survey-design';
     if (design && !user.admin) return res.status(403).json({ error: 'scope' });
     const sources = req.body?.mode === 'sources';
     const full = sources || req.body?.mode === 'study';
-    const brief = jury
-      ? (voice ? require('../server/jury-voice') : require('../server/jury')).brief(req.body)
-      : design
-        ? require('../server/survey-design').brief(req.body)
-        : full
-          ? require('../server/research').brief(req.body)
-          : sanitize(req.body);
+    const brief = practice
+      ? require('../server/practice').prepare(req.body)
+      : jury
+        ? (voice ? require('../server/jury-voice') : require('../server/jury')).brief(req.body)
+        : design
+          ? require('../server/survey-design').brief(req.body)
+          : full
+            ? require('../server/research').brief(req.body)
+            : sanitize(req.body);
     if (jury) {
       if (!brief) return res.status(400).json({ error: 'brief' });
-      const call = require('../server/projects').rest(req.headers.authorization);
-      await require('../server/tools').allow(call, user, 'jury', req.body.projectId);
+      await checkAccess();
     } else if (!user.admin) {
       const query = require('../server/projects').rest(req.headers.authorization);
       const [assigned, flags] = await Promise.all([
@@ -43,12 +55,16 @@ module.exports = async (req, res) => {
     }
     if (!brief) return res.status(400).json({ error: 'brief' });
     // Reserve the original quota for starting and grading sessions and other text tasks.
-    let bucket = id, limit = 5;
+    let bucket = id,
+      limit = 5;
     if (voice && brief.action === 'transcribe' && req.body.turn === 'follow') {
       bucket += ':follow-audio';
     } else if (voice) {
       bucket += ':' + brief.action;
       limit = brief.action === 'speak' ? 20 : 8;
+    } else if (practice) {
+      bucket += ':practice';
+      limit = 18;
     } else if (jury && brief.round === 'follow') {
       bucket += ':follow';
       limit = 10;
@@ -57,12 +73,24 @@ module.exports = async (req, res) => {
       recent = (requests.get(bucket) || []).filter((t) => t > now - 60000);
     if (recent.length >= limit) return res.status(429).json({ error: 'limit' });
     requests.set(bucket, [...recent, now]);
-    if (jury) {
-      const result = await (voice ? require('../server/jury-voice') : require('../server/jury')).generate(
-        brief,
+    if (process.env.VERCEL || process.env.MACHROUI_TRACK === '1') {
+      const operation = voice ? brief.action : design ? 'design' : sources ? 'sources' : 'text';
+      await campus.charge(
+        require('../server/projects').rest(req.headers.authorization),
+        user,
+        req.body,
+        operation,
       );
-      const call = require('../server/projects').rest(req.headers.authorization);
-      await require('../server/tools').allow(call, user, 'jury', req.body.projectId);
+    }
+    if (jury) {
+      const result = await (
+        practice
+          ? require('../server/practice')
+          : voice
+            ? require('../server/jury-voice')
+            : require('../server/jury')
+      ).generate(brief);
+      await checkAccess();
       return res.status(200).json(result);
     }
     if (design) {
@@ -84,6 +112,7 @@ module.exports = async (req, res) => {
     }
     return res.status(200).json({ draft: await generate(brief, full) });
   } catch (e) {
+    if (e.code === 429) return res.status(429).json({ error: 'budget' });
     if (e.code === 403) return res.status(403).json({ error: 'scope' });
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });
     const code = /^gateway-\d+$/.test(e.message)

@@ -344,6 +344,7 @@
       adaptive = true,
       following = false;
     // The parent and follow-up have separate text, audio and navigation state.
+    let started;
     const responses = {};
     const skipped = new Set();
     const followKey = (role) => role + '-follow';
@@ -563,6 +564,7 @@
         const data = await ctx.request('assistant', payload);
         if (!root.isConnected) return;
         if (action === 'ask') {
+          started=Date.now();
           questions = data.questions;
           keys.forEach((k) => (responses[k] = { question: questions[k], answer: '' }));
           go(0);
@@ -576,6 +578,11 @@
           grades = data;
           ctx.lock(false);
           results();
+          const seconds=Math.min(14400,Math.round((Date.now()-started)/1000));
+          const panel=root.querySelector('.jv-toolbar');
+          ctx.saveTraining?.(keys.map(topic=>({topic,mark:grades.grades[topic].score,seconds})))?.catch(()=>{
+            if(panel?.isConnected)panel.insertAdjacentHTML('afterend','<p>'+t('Historique non synchronisé.','تعذّرت مزامنة سجل التدريب.')+'</p>');
+          });
         }
       } catch (err) {
         if (!root.isConnected) return;

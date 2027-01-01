@@ -17,7 +17,7 @@ function rest(authorization) {
         apikey: config.SUPABASE_ANON_KEY,
         'Content-Type': 'application/json',
         Prefer:
-          (method === 'POST' && path.startsWith('machroui_assignments')
+          (method === 'POST' && /^(machroui_assignments|machroui_access|machroui_budget)\?/.test(path)
             ? 'resolution=merge-duplicates,'
             : '') + 'return=representation',
       },

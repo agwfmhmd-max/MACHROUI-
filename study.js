@@ -482,6 +482,14 @@
   }
 
   window.StudyUI = {
+    async practiceFile(type,documents) {
+      if(type==='slides'&&!solarPresentationAllowed())throw Error('scope');
+      await Promise.all([ensureAssets(),window.prepareDocuments(true)]);
+      const ctx={...docContext(),documents};
+      if(type==='word')return new Blob(await window.PaygReport.build(ctx));
+      if(!solarPresentationAllowed())throw Error('scope');
+      return new Blob([(await window.PaygPptx.build(ctx)).bytes]);
+    },
     init(languageWillRender = false) { bind(); if (!languageWillRender) renderAll(); },
     onLanguage() { renderAll(); },
     onSurvey, renderPricing, renderFinOutputs,

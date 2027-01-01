@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
     if (req.method === 'POST' && !req.body?.action && !rowsOK(rows))
       return res.status(400).json({ error: 'invalid' });
     const query = rest(req.headers.authorization);
-    const [saved, flags, fields, rights] = await Promise.all([
+    const [saved, flags, fields, rights, campus] = await Promise.all([
       projects(id, req.headers.authorization, req.method === 'POST' ? req.body : null),
       query('machroui_features?select=assistant').catch(() => []),
       query('machroui_fields?select=pid,total,edition,enabled').catch(() => []),
@@ -26,8 +26,13 @@ module.exports = async (req, res) => {
         : require('../server/tools')
             .permissions(query, id)
             .catch(() => ({})),
+      id.admin
+        ? null
+        : require('../server/campus')
+            .rights(query)
+            .catch(() => ({})),
     ]);
-    if (!id.admin) saved.tools = rights;
+    if (!id.admin) saved.tools = { ...rights, ...campus };
     saved.assistant = flags[0]?.assistant === true;
     saved.fieldCounts = fields.filter((f) => saved.rows.some((r) => r.id === f.pid));
     return res.status(200).json(saved);

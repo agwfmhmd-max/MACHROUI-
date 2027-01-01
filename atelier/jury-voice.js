@@ -305,6 +305,8 @@
     }
     function release(session) {
       clearInterval(session.timer);
+      session.stopMeter?.();
+      session.stopMeter=null;
       session.stream?.getTracks().forEach((track) => {
         track.onended = null;
         track.stop();
@@ -394,6 +396,7 @@
             }),
         );
         recorder.start(1000);
+        session.stopMeter=ctx.measure?.(session.stream);
         session.started = Date.now();
         drawRecorder();
         session.timer = setInterval(() => {
@@ -647,6 +650,9 @@
     window.addEventListener('pagehide', dispose);
     return {
       before,
+      finish,
+      stop,
+      dispose,
       clearClip,
       hasClip: (key) => clips.has(key),
       languageChanged() {
