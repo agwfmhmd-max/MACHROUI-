@@ -73,6 +73,8 @@ async function run() {
   const original = global.fetch;
   process.env.AI_GATEWAY_API_KEY = 'test';
   global.fetch = async (url, opt) => {
+    const check = require('./gateway-fixture').lookup(url);
+    if (check) return check;
     if (url.endsWith('/auth/v1/user'))
       return Response.json({
         email: actor.email,

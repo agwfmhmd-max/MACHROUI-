@@ -29,9 +29,7 @@ require('./web')().then(()=>console.log('MACHROUI • site ready')).catch(e=>{co
 async function verifyPreview() {
   const { database, pathFor } = require('./database.js');
   const { del } = require('@vercel/blob');
-  const { generate } = require('./generate.js');
   global.ResearchModel = require('../atelier/model.js');
-  require('../atelier/assistant.js');
   const sample = ResearchModel.create('takaful', 'fr');
   const key = 'test-' + randomUUID();
   let written = false;
@@ -47,10 +45,8 @@ async function verifyPreview() {
   } finally {
     if (written) await del(pathFor(key));
   }
-  const draft = await generate(sample);
-  const project = ResearchAI.parse(JSON.stringify(draft), sample);
-  assert.equal(project.questions.length, 6);
-  console.log('MACHROUI • AI contract OK');
+  // Exercise the AI contract with synthetic data only. Deploys must never run inference.
+  require('node:child_process').execFileSync(process.execPath, ['tests/allowance.test.js'], {stdio:'inherit'});
 }
 if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') {
   verifyPreview().catch((e) => {
@@ -63,6 +59,19 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
         .find((l) => l.includes('/server/'))
         ?.slice(-110),
     );
+    process.exitCode = 1;
+  });
+}
+
+// Opt-in readiness check for this migration preview. No prompts, billing amounts or credentials in logs.
+if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'check/free-inference-51') {
+  const policy = require('./allowance');
+  require('./gateway').token().then(policy.read).then(result=>{
+    if (result.state !== 'free' || !policy.textModels.some(id => result.models.includes(id)))
+      throw Error('unavailable');
+    console.log('MACHROUI • free inference preflight passed');
+  }).catch(()=>{
+    console.error('MACHROUI • unable to confirm free model availability');
     process.exitCode = 1;
   });
 }

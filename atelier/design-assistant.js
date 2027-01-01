@@ -100,7 +100,9 @@ function createAssistant({ t, esc, lang, generate, current, select }) {
     } catch (error) {
       if (closed) return;
       note.textContent =
-        error.status === 429
+        error.status === 402
+          ? t('Crédit gratuit indisponible ou non vérifié. Vous pouvez modifier le design ici.', 'تعذّر تأكيد توفر الرصيد المجاني. يمكنك تعديل التصميم هنا.')
+          : error.status === 429
           ? t('Patientez une minute avant de réessayer.', 'انتظر دقيقة ثم أعد المحاولة.')
           : [401, 403].includes(error.status)
             ? t('Reconnectez-vous au compte autorisé.', 'أعد الدخول بالحساب المخوّل.')

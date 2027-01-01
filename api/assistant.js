@@ -73,14 +73,18 @@ module.exports = async (req, res) => {
       recent = (requests.get(bucket) || []).filter((t) => t > now - 60000);
     if (recent.length >= limit) return res.status(429).json({ error: 'limit' });
     requests.set(bucket, [...recent, now]);
-    if (process.env.VERCEL || process.env.MACHROUI_TRACK === '1') {
+    // Count a user operation once, only after its first eligible model passes the free check.
+    let reserved;
+    function reserve() {
+      if (!process.env.VERCEL && process.env.MACHROUI_TRACK !== '1') return;
+
       const operation = voice ? brief.action : design ? 'design' : sources ? 'sources' : 'text';
-      await campus.charge(
+      return (reserved ||= campus.charge(
         require('../server/projects').rest(req.headers.authorization),
         user,
         req.body,
         operation,
-      );
+      ));
     }
     if (jury) {
       const result = await (
@@ -89,15 +93,16 @@ module.exports = async (req, res) => {
           : voice
             ? require('../server/jury-voice')
             : require('../server/jury')
-      ).generate(brief);
+      ).generate(brief, reserve);
       await checkAccess();
       return res.status(200).json(result);
     }
     if (design) {
-      const proposal = await require('../server/survey-design').generate(brief);
+      const proposal = await require('../server/survey-design').generate(brief, reserve);
       return res.status(200).json({ proposal });
     }
     if (sources) {
+      await reserve();
       const { search, expand } = require('../server/research');
       const keywords = {
         cycle: 'waste recycling',
@@ -110,8 +115,9 @@ module.exports = async (req, res) => {
       const references = await expand(await search(brief), { keywords, subject: brief.title });
       return res.status(200).json({ references: require('../server/evidence').curate(brief, references) });
     }
-    return res.status(200).json({ draft: await generate(brief, full) });
+    return res.status(200).json({ draft: await generate(brief, full, reserve) });
   } catch (e) {
+    if (e.code === 402 || e.message === 'gateway-402') return res.status(402).json({ error: 'free_only' });
     if (e.code === 429) return res.status(429).json({ error: 'budget' });
     if (e.code === 403) return res.status(403).json({ error: 'scope' });
     if (e.code === 401 && e.message === 'revoked') return res.status(401).json({ error: 'revoked' });

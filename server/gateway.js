@@ -12,9 +12,23 @@ async function token() {
   if (!token) throw Error('configuration');
   return token;
 }
-async function json({ token, model, instructions, brief, contract, name, temperature, max_tokens, timeout }) {
+async function json({
+  token,
+  reserve,
+  model,
+  instructions,
+  brief,
+  contract,
+  name,
+  temperature,
+  max_tokens,
+  timeout,
+}) {
+  await require('./allowance').requireFree(token, model);
+  await reserve?.();
   const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
     method: 'POST',
+    redirect: 'error',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({

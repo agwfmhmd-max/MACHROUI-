@@ -44,7 +44,7 @@ function brief(body) {
   if (bytes.length < 32 || bytes.toString('base64') !== audio || !types.get(mediaType)(bytes)) return null;
   return { action, mediaType, audio, lang };
 }
-async function generate(input) {
+async function generate(input, reserve) {
   const token = await gateway.token();
   const speech = input.action === 'speak';
   const kind = speech ? 'speech' : 'transcription';
@@ -55,8 +55,13 @@ async function generate(input) {
         mediaType: input.mediaType,
         providerOptions: { openai: { language: input.lang } },
       };
+  const { requireFree, voiceModels } = require('./allowance');
+  const model = voiceModels[input.action];
+  await requireFree(token, model);
+  await reserve?.();
   const response = await fetch('https://ai-gateway.vercel.sh/v4/ai/' + kind + '-model', {
     method: 'POST',
+    redirect: 'error',
     signal: AbortSignal.timeout(37000),
     cache: 'no-store',
     headers: {
@@ -64,7 +69,7 @@ async function generate(input) {
       'Content-Type': 'application/json',
       'ai-gateway-protocol-version': '0.0.1',
       ['ai-' + kind + '-model-specification-version']: '4',
-      'ai-model-id': speech ? 'openai/tts-1' : 'openai/gpt-4o-mini-transcribe',
+      'ai-model-id': model,
     },
     body: JSON.stringify(data),
   });

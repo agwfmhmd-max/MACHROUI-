@@ -68,6 +68,8 @@ async function run() {
     actor,
     failOnce = false;
   global.fetch = async (url, options) => {
+    const check = require('./gateway-fixture').lookup(url);
+    if (check) return check;
     if (url.endsWith('/auth/v1/user')) {
       const account = config.AUTH_USERS.find((u) => !!u.admin === actor);
       return Response.json({ email: account.email, id: 'local-user', email_confirmed_at: '2026-01-01' });

@@ -525,7 +525,7 @@
         row.status = t('Échec', 'تعذر الاختبار') + ' · ' + (e.status || '') + ' ' + (e.reason || e.name);
         if (
           [401, 403].includes(e.status) ||
-          ['configuration', 'gateway-402', 'gateway-401', 'gateway-403'].includes(e.reason)
+          ['configuration', 'free_only', 'gateway-402', 'gateway-401', 'gateway-403'].includes(e.reason)
         )
           run.running = false;
       }
@@ -2460,6 +2460,7 @@
         .catch((e) => {
           if (job !== token) return;
           if (e.status === 401) return status('revoked');
+          if (e.status === 402) return info(t('Crédit IA gratuit indisponible ou non vérifié. Votre projet est conservé.', 'تعذّر تأكيد توفر الرصيد المجاني للمساعد. مشروعك محفوظ.'), true);
           info(
             t(
               'Dossier IA indisponible. Votre projet est conservé. Réessayez ou ouvrez Assistant IA.',
@@ -2801,6 +2802,8 @@
                   'Session expirée. Reconnectez-vous pour lancer la génération.',
                   'انتهت الجلسة. سجّل الدخول مجددًا للتوليد.',
                 )
+              : error.status === 402
+                ? t('Crédit gratuit indisponible ou non vérifié. Utilisez le modèle local ou créez une trame.', 'تعذّر تأكيد توفر الرصيد المجاني. يمكنك استخدام النموذج المحلي أو إنشاء قالب.')
               : error.status === 429
                 ? t(
                     'Limite temporaire. Réessayez dans une minute.',

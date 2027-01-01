@@ -43,6 +43,11 @@ async function charge(call, user, body, operation) {
 }
 async function endpoint(call, user, b) {
   const { feature, action, id } = b;
+  if (action === 'credits') {
+    check(user.admin && feature === 'usage');
+    const token = await require('./gateway').token().catch(() => null);
+    return require('./allowance').read(token);
+  }
   if (action === 'access' || action === 'publish' || action === 'budget') {
     check(user.admin);
     if (action === 'publish') {

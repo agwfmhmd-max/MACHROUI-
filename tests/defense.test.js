@@ -178,6 +178,8 @@ async function main() {
   const oldFetch = global.fetch;
   process.env.AI_GATEWAY_API_KEY = 'test';
   global.fetch = async (url, options) => {
+    const check = require('./gateway-fixture').lookup(url);
+    if (check) return check;
     if (url.endsWith('/auth/v1/user'))
       return Response.json({ email: actor.email, id: 'user', email_confirmed_at: '2026-05-01' });
     if (url.includes('/rest/v1/'))

@@ -588,7 +588,9 @@
         if (!root.isConnected) return;
         if (err.status === 403 || err.status === 401) return ctx.revoked('jury');
         status.textContent =
-          err.status === 429
+          err.status === 402
+            ? t('Crédit IA gratuit indisponible ou non vérifié. Vos réponses restent ici.', 'تعذّر تأكيد توفر رصيد مجاني. إجاباتك باقية هنا.')
+            : err.status === 429
             ? t('Patientez une minute avant de réessayer.', 'انتظر دقيقة ثم أعد المحاولة.')
             : action === 'follow'
               ? t(

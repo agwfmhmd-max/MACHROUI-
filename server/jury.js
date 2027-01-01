@@ -106,7 +106,7 @@ function parse(data, round) {
     ? { grades: result, average: roles.reduce((sum, k) => sum + result[k].score, 0) / 5 }
     : { questions: result };
 }
-async function generate(input) {
+async function generate(input, reserve) {
   const grade = input.round === 'grade';
   const follow = input.round === 'follow';
   const schema = grade
@@ -123,10 +123,11 @@ The panel includes a finance professor (cash flow assumptions and VAN), a banker
 ${task}`;
   const token = await gateway.token();
   let error;
-  for (const model of ['google/gemini-2.5-flash-lite', 'openai/gpt-4.1-mini']) {
+  for (const model of require('./allowance').textModels) {
     try {
       const data = await gateway.json({
         token,
+        reserve,
         model,
         instructions,
         brief: input,
@@ -141,7 +142,7 @@ ${task}`;
       return follow ? parseFollow(data, input) : parse(data, input.round);
     } catch (e) {
       error = e;
-      if (/^gateway-(401|402|403|429)$/.test(e.message)) break;
+      if ((e.code && e.code !== 402) || /^gateway-(401|402|403|429)$/.test(e.message)) break;
     }
   }
   throw error;

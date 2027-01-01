@@ -116,6 +116,8 @@ async function run() {
   process.env.AI_GATEWAY_API_KEY = 'test';
   process.env.MACHROUI_TRACK = '1';
   global.fetch = async (url, opts) => {
+    const check = require('./gateway-fixture').lookup(url);
+    if (check) return check;
     if (url.endsWith('/auth/v1/user'))
       return Response.json({ email: member.email, id: member.id, email_confirmed_at: '2026-01-01' });
     if (url.includes('/rest/v1/'))

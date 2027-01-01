@@ -31,16 +31,16 @@ function sanitize(value) {
   }
   return brief;
 }
-async function generate(value, full = false) {
+async function generate(value, full = false, reserve) {
   const brief = full ? research.brief(value) : sanitize(value);
   if (!brief) throw Error('brief');
   const token = await gateway.token();
   const evidence = require('./evidence');
   const references = full ? evidence.curate(brief, await research.search(brief).catch(() => [])) : null;
   let last;
-  for (const model of ['google/gemini-2.5-flash-lite', 'openai/gpt-4.1-mini']) {
+  for (const model of require('./allowance').textModels) {
     try {
-      const result = await complete(brief, token, model, references);
+      const result = await complete(brief, token, model, references, reserve);
       if (!full) return result;
       const sources = await research
         .expand(references, { ...result.study, subject: brief.title })
@@ -48,12 +48,12 @@ async function generate(value, full = false) {
       return { ...result, references: evidence.curate(brief, sources) };
     } catch (e) {
       last = e;
-      if (/^gateway-(401|402|403|429)$/.test(e.message)) break;
+      if ((e.code && e.code !== 402) || /^gateway-(401|402|403|429)$/.test(e.message)) break;
     }
   }
   throw last;
 }
-async function complete(value, token, model, references) {
+async function complete(value, token, model, references, reserve) {
   const full = Boolean(references);
   const brief = full ? { ...value, context: references } : sanitize(value);
   const context = full && require('./evidence').evidence(brief);
@@ -106,7 +106,7 @@ async function complete(value, token, model, references) {
         ' This is an insurance study including when the subject is fishing or crops. Set BOTH frequency and payout strictly positive. Frequency is annual trigger probability in percent and payout is the conditional indemnity in MRU. No invented calibration.';
   }
   const draft = await gateway.json({
-    token, model, instructions, brief, contract, name: 'research',
+    token, reserve, model, instructions, brief, contract, name: 'research',
     temperature: 0.3,
     max_tokens: full ? 5100 : 2200,
     timeout: full ? (model.startsWith('google/') ? 25000 : 21000) : 19000,
