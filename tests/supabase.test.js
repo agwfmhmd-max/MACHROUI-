@@ -71,6 +71,8 @@ async function run() {
   process.env.AI_GATEWAY_API_KEY = 'unit-test';
   try {
     global.fetch = async (url, opts) => {
+      const check = require('./gateway-fixture').lookup(url);
+      if (check) return check;
       const data = JSON.parse(opts.body);
       models.push(data.model);
       assert(!('answers' in JSON.parse(data.messages[1].content)));
@@ -84,7 +86,7 @@ async function run() {
         ],
       });
     };
-    assert.deepEqual(await generate(taka), draft);
+    assert.deepEqual(await generate(taka,false,require('./gateway-fixture').policy), draft);
     assert.equal(new Set(models).size, 2);
   } finally {
     global.fetch = priorFetch;

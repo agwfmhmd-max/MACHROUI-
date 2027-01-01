@@ -74,7 +74,7 @@
       throw Error('format');
     return p;
   }
-  async function generate(base, progress) {
+  async function loadEngine(progress, context = 4096) {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter) throw Error('webgpu');
     if (!engine) {
@@ -82,9 +82,81 @@
       engine = await lib.CreateMLCEngine(
         adapter.features.has('shader-f16') ? model : model.replace('f16', 'f32'),
         { initProgressCallback: (r) => progress(Math.round(r.progress * 100)) },
-        { context_window_size: 4096 },
+        { context_window_size: context },
       );
     }
+    return engine;
+  }
+  let optedIn,
+    running = false,
+    stopDevice;
+  async function device(task, owner, signal) {
+    if (!navigator.gpu || running || !owner || signal?.aborted) return;
+    const ar = document.documentElement.lang === 'ar';
+    const t = (fr, arabic) => (ar ? arabic : fr);
+    if (optedIn !== owner) {
+      if (!(await navigator.gpu.requestAdapter().catch(() => null)) || signal?.aborted) return;
+      if (
+        !root.confirm(
+          t(
+            'Crédit IA gratuit non confirmé. Utiliser le modèle de cet appareil pour cette session ? Le premier téléchargement prend environ 1 Go. Le résultat sera vérifié par MACHROUI.',
+            'تعذّر تأكيد الرصيد المجاني. هل تريد استخدام نموذج الجهاز لهذه الجلسة؟ التنزيل الأول نحو 1 غيغابايت. ستُرسل النتيجة إلى «مشروعي» للتحقق منها.',
+          ),
+        )
+      )
+        return;
+      optedIn = owner;
+    }
+    const notice = document.createElement('aside');
+    notice.style.cssText =
+      'position:fixed;inset-inline:12px;bottom:18px;margin:auto;max-width:460px;padding:14px;border-radius:14px;background:#083a38;color:white;z-index:20000;box-shadow:0 8px 30px #0003;display:flex;align-items:center;justify-content:space-between;gap:12px';
+    const caption = document.createElement('span');
+    caption.setAttribute('role', 'status');
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.style.cssText =
+      'border:1px solid #fff8;border-radius:12px;padding:5px 10px;color:white;background:transparent';
+    cancel.textContent = t('Arrêter', 'إيقاف');
+    let stopped = false;
+    function stop() {
+      stopped = true;
+      optedIn = undefined;
+      engine?.interruptGenerate();
+      notice.remove();
+    }
+    stopDevice = stop;
+    cancel.onclick = stop;
+    notice.append(caption, cancel);
+    document.body.appendChild(notice);
+    running = true;
+    signal?.addEventListener('abort', stop, { once: true });
+    try {
+      const writeProgress = (n) => {
+        caption.textContent = t('Modèle local', 'نموذج الجهاز') + ' · ' + n + '%';
+      };
+      writeProgress(0);
+      const llm = await loadEngine(writeProgress, 8192);
+      if (stopped || root.PaygAuth.user()?.email !== owner) return;
+      caption.textContent = t('Génération sur cet appareil…', 'جارٍ التوليد على جهازك…');
+      const result = await llm.chat.completions.create({
+        messages: [
+          { role: 'system', content: task.instructions },
+          { role: 'user', content: JSON.stringify(task.brief) },
+        ],
+        response_format: { type: 'json_object', schema: JSON.stringify(task.contract) },
+        temperature: task.temperature,
+        max_tokens: task.limit,
+      });
+      if (!stopped && root.PaygAuth.user()?.email === owner) return result.choices[0].message.content;
+    } finally {
+      stopDevice = null;
+      running = false;
+      signal?.removeEventListener('abort', stop);
+      notice.remove();
+    }
+  }
+  async function generate(base, progress) {
+    await loadEngine(progress);
     const { title, audience, offer, problem } = base;
     const response = await engine.chat.completions.create({
       messages: [
@@ -200,11 +272,14 @@
   }
   root.ResearchAI = {
     dossier,
+    device,
     online,
     generate,
     parse,
     stop() {
-      engine?.interruptGenerate();
+      optedIn = undefined;
+      if (stopDevice) stopDevice();
+      else engine?.interruptGenerate();
     },
   };
 })(globalThis);

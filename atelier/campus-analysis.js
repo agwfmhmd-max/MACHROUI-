@@ -442,6 +442,9 @@ module.exports = async function (h) {
         );
     }
     box.innerHTML =
+      (ctx.admin
+        ? `<section class="cp-credits"><h4>Vercel AI Gateway</h4><div role="status" id="gatewayBalance"></div>${button('reviewCredits', t('Examiner les demandes', 'مراجعة الطلبات'))}${button('refreshCredits', t('Actualiser le solde', 'تحديث الرصيد'))}</section>`
+        : '') +
       `<div class="cp-grid">${metric(t('Requêtes du jour', 'طلبات اليوم'), total(now, 'calls'))}${metric(t('Estimation du jour • USD', 'تقدير اليوم • USD'), total(now, 'unpriced') ? '—' : fmt(total(now, 'estimate'), 6))}</div>
   ${alerts.length ? '<p class="cp-error">' + t('Seuil de 80 % ou tarif manquant', 'بلوغ 80٪ من الحد أو غياب التعرفة') + ' · ' + esc(alerts.join(' / ')) + '</p>' : ''}
   <p>${t('Sur 30 jours depuis l’activation. Appels autorisés, même en cas d’erreur du fournisseur. Estimations selon les tarifs saisis. Le tiret indique un prix inconnu.', 'آخر 30 يومًا منذ التفعيل. يُحتسب كل طلب مصرح به حتى عند تعذّر استجابة المزوّد. التقديرات حسب التعرفة المسجلة، والشرطة تعني أن الكلفة غير معروفة.')}</p>` +
@@ -463,6 +466,46 @@ module.exports = async function (h) {
           r.unpriced ? '—' : fmt(+r.estimate, 6),
         ]),
       );
+    if (ctx.admin) {
+      const refresh = async () => {
+        const area = q('#gatewayBalance');
+        area.textContent = t('Vérification du crédit gratuit…', 'جارٍ التحقق من الرصيد المجاني…');
+        const info = await call('credits');
+        if (!alive()) return;
+        const amount = (v) => (Number.isFinite(v) ? fmt(v, 8) + ' USD' : '—');
+        const details = {
+          free: t('Crédit actuel confirmé gratuit par vos soins', 'أكدت أن الرصيد الحالي مجاني'),
+          empty: t(
+            'Solde épuisé. Les requêtes IA en ligne sont suspendues.',
+            'نفد الرصيد. توقفت طلبات الذكاء الاصطناعي السحابية.',
+          ),
+          unconfirmed: t(
+            'Aucun crédit gratuit utilisable confirmé. Requêtes IA suspendues.',
+            'لم يثبت توفر رصيد مجاني قابل للاستخدام. توقفت الطلبات السحابية.',
+          ),
+          unknown: t(
+            'Accès gratuit non vérifié. Requêtes IA suspendues par précaution.',
+            'تعذّر تأكيد الإتاحة المجانية. أُوقفت الطلبات السحابية احترازيًا.',
+          ),
+        };
+        area.innerHTML =
+          `<div class="cp-grid">${metric(t('Solde de l’équipe', 'رصيد الفريق'), amount(info.balance))}${metric(t('Consommation cumulée', 'الاستهلاك التراكمي'), amount(info.used))}</div><p><strong>${esc(details[info.state] || details.unknown)}</strong></p>` +
+          '<p>' +
+          t('Demandes en attente', 'طلبات تنتظر القرار') +
+          ' · ' +
+          (info.rows?.length || 0) +
+          '</p>' +
+          '<p>' +
+          t(
+            'Le solde concerne toute l’équipe Vercel. La consommation peut inclure du crédit gratuit. Seules les factures indiquent les paiements.',
+            'الرصيد يخص فريق Vercel بالكامل. الاستهلاك قد يشمل الرصيد المجاني. راجع الفواتير للتحقق من المدفوعات.',
+          ) +
+          '</p>';
+      };
+      bind('reviewCredits', () => window.MachrouiReview.open());
+      bind('refreshCredits', refresh);
+      q('[data-cp="refreshCredits"]').click();
+    }
     return;
   }
   if (key === 'readiness') {

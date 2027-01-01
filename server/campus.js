@@ -43,6 +43,14 @@ async function charge(call, user, body, operation) {
 }
 async function endpoint(call, user, b) {
   const { feature, action, id } = b;
+  if (action === 'pending') {
+    check(user.admin && feature === 'usage');
+    return { count: await call('rpc/machroui_review_ai', 'POST', { command: 'count' }) };
+  }
+  if (action === 'credits' || action === 'decide') {
+    check(user.admin && feature === 'usage');
+    return require('./allowance').dashboard(call, b, name);
+  }
   if (action === 'access' || action === 'publish' || action === 'budget') {
     check(user.admin);
     if (action === 'publish') {

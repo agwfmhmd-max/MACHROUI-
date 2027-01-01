@@ -16,16 +16,46 @@
       throw Error('auth');
     const timeout = AbortSignal.timeout(endpoint === 'assistant' ? 59000 : 50000);
     if (signal?.aborted) throw signal.reason || Error('aborted');
+    const offerDevice =
+      endpoint === 'assistant' &&
+      !!root.navigator?.gpu &&
+      !!root.ResearchAI?.device &&
+      !data?.deviceOutput &&
+      !['jury-voice', 'practice-voice', 'sources'].includes(data?.mode);
     const response = await fetch('/api/' + endpoint, {
       method: data ? 'POST' : 'GET',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: data ? JSON.stringify(data) : undefined,
+      body: data ? JSON.stringify(offerDevice ? { ...data, offerDevice: true } : data) : undefined,
       signal: signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
+      let allowDevice =
+        offerDevice && response.status === 402 && result.error === 'free_only' && !!result.deviceTask;
+      if (
+        endpoint === 'assistant' &&
+        response.status === 402 &&
+        result.review === 'pending' &&
+        root.PaygAuth?.isAdmin?.() &&
+        root.MachrouiReview &&
+        root.PaygAuth.user()?.email === session.user.email
+      ) {
+        allowDevice = await root.MachrouiReview.open(allowDevice);
+      }
+      if (allowDevice && root.PaygAuth.user()?.email === session.user.email) {
+        const owner = session.user.email;
+        const answer = await root.ResearchAI.device(result.deviceTask, owner, signal).catch(() => null);
+        if (
+          typeof answer === 'string' &&
+          answer.trim() &&
+          !signal?.aborted &&
+          root.PaygAuth.user()?.email === owner
+        ) {
+          return request(endpoint, { ...data, deviceOutput: answer }, owner, true, signal);
+        }
+      }
       if (response.status === 401 && result.error === 'revoked') {
         // Another tab may have signed in while the original request was in flight.
         const latest = (await client.auth.getSession()).data.session;

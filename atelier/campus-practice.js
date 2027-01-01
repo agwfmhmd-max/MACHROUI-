@@ -109,9 +109,14 @@ module.exports = async function (h) {
     clip,
     version = 0,
     voice,
+    deviceLine,
     interval;
   function stop() {
     version++;
+    if (deviceLine) {
+      window.speechSynthesis?.cancel();
+      deviceLine = null;
+    }
     player?.pause();
     if (clip) URL.revokeObjectURL(clip);
     clip = null;
@@ -130,7 +135,30 @@ module.exports = async function (h) {
     voice?.stop();
     const id = version;
     note(t('Préparation audio…', 'تحضير الصوت…'));
-    const data = await request('assistant', { action: 'speak', text: text.slice(0, 1200), lang, role });
+    let data;
+    try {
+      data = await request('assistant', { action: 'speak', text: text.slice(0, 1200), lang, role });
+    } catch (e) {
+      if (!alive() || id !== version) return;
+      if (e.status !== 402 || !window.speechSynthesis || !window.SpeechSynthesisUtterance) throw e;
+      const line = (deviceLine = new SpeechSynthesisUtterance(text));
+      line.lang = lang === 'ar' ? 'ar' : 'fr-FR';
+      line.onend = () => {
+        if (alive() && id === version) {
+          deviceLine = null;
+          note();
+        }
+      };
+      line.onerror = () => {
+        if (alive() && id === version) {
+          deviceLine = null;
+          err(e);
+        }
+      };
+      note(t('Lecture par votre appareil', 'القراءة بصوت الجهاز'));
+      window.speechSynthesis.speak(line);
+      return;
+    }
     if (!alive() || id !== version) return;
     const bytes = Uint8Array.from(atob(data.audio), (v) => v.charCodeAt(0));
     clip = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));

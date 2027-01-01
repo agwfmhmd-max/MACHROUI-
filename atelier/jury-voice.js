@@ -490,7 +490,9 @@
         transfer = null;
         drawRecorder();
         notice(
-          err.status === 429
+          err.status === 402
+            ? t('Transcription gratuite indisponible. Votre enregistrement est conservé ici. Vous pouvez saisir votre réponse.', 'التفريغ المجاني غير متاح. يمكنك كتابة إجابتك، وتسجيلك باقٍ هنا.')
+            : err.status === 429
             ? t('Réessayez dans une minute.', 'أعد المحاولة بعد دقيقة.')
             : t(
                 'Transcription impossible. Votre enregistrement reste disponible pour réessayer.',

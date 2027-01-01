@@ -68,6 +68,7 @@ async function build() {
     'atelier/assistant',
     'atelier/output',
     'atelier/cloud',
+    'atelier/credit-review',
     'atelier/payment',
     'atelier/lab',
     'atelier/jury-voice',

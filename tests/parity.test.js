@@ -102,6 +102,8 @@ async function ai() {
   process.env.AI_GATEWAY_API_KEY = 'test';
   let searches = 0;
   global.fetch = async (url, options) => {
+    const check = require('./gateway-fixture').lookup(url);
+    if (check) return check;
     if (url.startsWith('https://api.crossref.org')) {
       searches++;
       return Response.json({
@@ -126,7 +128,7 @@ async function ai() {
     request: async (path, payload) => {
       assert.equal(path, 'assistant');
       assert(!payload.answers);
-      return { draft: await generate(payload, true) };
+      return { draft: await generate(payload,true,require('./gateway-fixture').policy) };
     },
   };
   const p = await ResearchAI.dossier({

@@ -189,6 +189,7 @@
       cloud?.refresh();
   }, 30000);
   const remember = (data) => {
+    window.MachrouiReview?.badge(data.pendingAI,data.rows);
     allowAI = data.assistant === true;
     if (member) updatePermissions(data.tools);
     const countsChanged = JSON.stringify(counts) !== JSON.stringify(data.fieldCounts || []);
@@ -525,7 +526,7 @@
         row.status = t('Échec', 'تعذر الاختبار') + ' · ' + (e.status || '') + ' ' + (e.reason || e.name);
         if (
           [401, 403].includes(e.status) ||
-          ['configuration', 'gateway-402', 'gateway-401', 'gateway-403'].includes(e.reason)
+          ['configuration', 'free_only', 'gateway-402', 'gateway-401', 'gateway-403'].includes(e.reason)
         )
           run.running = false;
       }
@@ -1057,6 +1058,7 @@
     }
   }
   function login(user) {
+    window.ResearchAI?.stop?.();
     rights = {};
     wallets.clear();
     audit = { running: false, rows: [] };
@@ -2047,7 +2049,7 @@
   function studyTools() {
     const names = defenseUI.toolNames();
     const action = (key, title, glyph) => btn('tab:' + key, title, glyph, tab === key ? 'selected' : '');
-    return (canTrain()?action('campus',t('Préparation & analyses','التحضير والتحليل'),'graduation-cap'):'') + action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
+    return (administration() && window.MachrouiReview ? '<button id="aiReviews" aria-live="polite" type="button" data-do="reviewAI">'+esc(window.MachrouiReview.title())+'</button>' : '') + (canTrain()?action('campus',t('Préparation & analyses','التحضير والتحليل'),'graduation-cap'):'') + action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
       action('proofs', t('Fiabilité des données', 'مصداقية البيانات'), 'list-check') +
       (allowed('jury') ? action('jury', names.jury, 'graduation-cap') : '') +
       (allowed('defense') ? action('defense', names.defense, 'display') : '') +
@@ -2428,6 +2430,7 @@
     if (pendingSurvey() && ['print', 'download', 'backup', 'full'].includes(k)) return cloud?.refresh();
     if (['catalog', 'assign', 'trash', 'recover', 'publish', 'pause', 'resume'].includes(k))
       return administer(k, v);
+    if (k === 'reviewAI' && administration()) return window.MachrouiReview.open();
     if (k === 'enrich') {
       if (!canLeave()) return;
       const token = ++job;
@@ -2460,6 +2463,7 @@
         .catch((e) => {
           if (job !== token) return;
           if (e.status === 401) return status('revoked');
+          if (e.status === 402) return info(t('Crédit IA gratuit indisponible ou non vérifié. Votre projet est conservé.', 'تعذّر تأكيد توفر الرصيد المجاني للمساعد. مشروعك محفوظ.'), true);
           info(
             t(
               'Dossier IA indisponible. Votre projet est conservé. Réessayez ou ouvrez Assistant IA.',
@@ -2801,6 +2805,8 @@
                   'Session expirée. Reconnectez-vous pour lancer la génération.',
                   'انتهت الجلسة. سجّل الدخول مجددًا للتوليد.',
                 )
+              : error.status === 402
+                ? t('Crédit gratuit indisponible ou non vérifié. Utilisez le modèle local ou créez une trame.', 'تعذّر تأكيد توفر الرصيد المجاني. يمكنك استخدام النموذج المحلي أو إنشاء قالب.')
               : error.status === 429
                 ? t(
                     'Limite temporaire. Réessayez dans une minute.',

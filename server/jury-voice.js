@@ -44,8 +44,8 @@ function brief(body) {
   if (bytes.length < 32 || bytes.toString('base64') !== audio || !types.get(mediaType)(bytes)) return null;
   return { action, mediaType, audio, lang };
 }
-async function generate(input) {
-  const token = await gateway.token();
+async function generate(input, policy) {
+  const token = await gateway.token().catch(() => null);
   const speech = input.action === 'speak';
   const kind = speech ? 'speech' : 'transcription';
   const data = speech
@@ -55,8 +55,12 @@ async function generate(input) {
         mediaType: input.mediaType,
         providerOptions: { openai: { language: input.lang } },
       };
+  const { authorize, voiceModels } = require('./allowance');
+  const model = voiceModels[input.action];
+  await authorize(token, model, policy);
   const response = await fetch('https://ai-gateway.vercel.sh/v4/ai/' + kind + '-model', {
     method: 'POST',
+    redirect: 'error',
     signal: AbortSignal.timeout(37000),
     cache: 'no-store',
     headers: {
@@ -64,10 +68,11 @@ async function generate(input) {
       'Content-Type': 'application/json',
       'ai-gateway-protocol-version': '0.0.1',
       ['ai-' + kind + '-model-specification-version']: '4',
-      'ai-model-id': speech ? 'openai/tts-1' : 'openai/gpt-4o-mini-transcribe',
+      'ai-model-id': model,
     },
     body: JSON.stringify(data),
   });
+  if (response.status===402)throw Object.assign(Error('gateway-402'),{code:402,review:await require('./allowance').paymentRequired(policy,model)});
   if (!response.ok) throw Error('gateway-' + response.status);
   const result = await response.json();
   if (speech) {

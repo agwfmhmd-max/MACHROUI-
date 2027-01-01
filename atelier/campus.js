@@ -159,6 +159,14 @@ function mount(root, ctx) {
     };
     const err = (e) => {
       if (!alive()) return;
+      if (e.status === 402)
+        return note(
+          t(
+            'Crédit IA gratuit indisponible ou non vérifié. Vos données sont conservées.',
+            'تعذّر تأكيد توفر رصيد ذكاء اصطناعي مجاني. بياناتك محفوظة.',
+          ),
+          true,
+        );
       if ([401, 403].includes(e.status)) {
         if (!admin) return ctx.revoked(key);
         note(t('Accès indisponible.', 'الوصول غير متاح.'), true);
