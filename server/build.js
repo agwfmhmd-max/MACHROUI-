@@ -66,3 +66,6 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+
+// Isolated preview only, run the two-round integration exercise.
+require('../tests/jury-live');
