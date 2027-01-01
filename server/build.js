@@ -62,3 +62,23 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+
+/* Diagnostic preview only. Verify that the project can read its current
+ * standard grant through the same credit check as the app. No inference,
+ * billing changes, user queries or response bodies in the build logs. */
+if (process.env.VERCEL_ENV === 'preview') {
+  (async () => {
+    const allowance = require('./allowance');
+    const token = await require('./gateway').token();
+    const info = await allowance.read(token);
+    const match = typeof process.env.VERCEL_PROJECT_ID === 'string'
+      && process.env.VERCEL_PROJECT_ID.startsWith('prj_')
+      && info.key && (info.balance + info.used).toFixed(8) === '5.00000000'
+      && info.balance > 0 && info.balance <= 5;
+    if (!match) throw Error('Credit verification inconclusive');
+    console.log('MACHROUI • read-only grant consistency check passed');
+  })().catch(() => {
+    console.error('MACHROUI • read-only grant consistency check inconclusive');
+    process.exitCode = 1;
+  });
+}
