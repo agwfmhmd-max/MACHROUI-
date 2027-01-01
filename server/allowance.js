@@ -2,6 +2,7 @@
 
 // The project token stays on the server. Neither a small balance, a Hobby plan,
 // a per-request estimate, nor the public catalog proves that credits are free.
+// Explicitly scoped to standard Gateway models. No Token Pass models or routers.
 const textModels = ['google/gemini-2.5-flash-lite', 'openai/gpt-4.1-mini'];
 const voiceModels = { speak: 'openai/tts-1', transcribe: 'openai/gpt-4o-mini-transcribe' };
 const configured = [...textModels, ...Object.values(voiceModels)];
@@ -37,10 +38,19 @@ async function read(token) {
   const credits = token ? await lookup(token, 'credits') : null;
   const balance = money(credits?.balance),
     used = money(credits?.total_used);
-  const usable = balance > 0 && used !== null && used >= 0 && credits?.token_pass === null;
+  // GET /v1/credits reports the two balances independently. A subscription
+  // neither authorizes regular requests nor contributes to the usable balance.
+  const pass = credits?.token_pass;
+  const separatePass =
+    !!pass &&
+    typeof pass === 'object' &&
+    !Array.isArray(pass) &&
+    (pass.remaining === null || money(pass.remaining) !== null);
+  const usable = balance > 0 && used !== null && used >= 0 && (pass == null || separatePass);
   return {
     balance,
     used,
+    separatePass,
     key: usable
       ? hash([process.env.VERCEL_PROJECT_ID || 'machroui', (balance + used).toFixed(8), balance > 5])
       : null,
@@ -111,7 +121,7 @@ async function dashboard(call, b, name) {
   const token = await require('./gateway')
     .token()
     .catch(() => null);
-  const { balance, used, key } = await read(token);
+  const { balance, used, key, separatePass } = await read(token);
   if (command !== 'queue') {
     if (!key || key !== b.stamp || b.checked !== true || (command === 'free' && balance > 5)) fail(409);
     if ((await rpc(call, { command, ticket: b.ticket || null, grant_key: key })) !== true) fail(409);
@@ -125,6 +135,13 @@ async function dashboard(call, b, name) {
     : confirmed && balance <= 5
       ? 'free'
       : 'unconfirmed';
-  return { balance, used, state, stamp: key, rows: rows.map((r) => ({ ...r, actor: name(r.actor) })) };
+  return {
+    balance,
+    used,
+    separatePass,
+    state,
+    stamp: key,
+    rows: rows.map((r) => ({ ...r, actor: name(r.actor) })),
+  };
 }
 module.exports = { paymentRequired, read, authorize, policy, dashboard, textModels, voiceModels };

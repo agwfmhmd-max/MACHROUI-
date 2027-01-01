@@ -114,23 +114,40 @@
         };
         const summary = node('article', '');
         summary.append(
-          node('strong', t('Solde de l’équipe', 'رصيد الفريق') + ' · ' + money(info.balance)),
+          node('strong', t('Solde AI Gateway', 'رصيد AI Gateway') + ' · ' + money(info.balance)),
           node('p', t('Consommation cumulée', 'الاستهلاك التراكمي') + ' · ' + money(info.used)),
           node(
             'p',
             t(
-              'Vercel ne précise pas ici la provenance du solde. Consultez les factures et Auto-reload dans la rubrique Billing. Aucune recharge depuis cette fenêtre.',
-              'لا يبيّن الرصيد مصدره أو ما خُصم من البطاقة. تحقّق من الفواتير والشحن التلقائي في قسم Billing في Vercel. لا تُشترى أرصدة من هذه النافذة.',
+              'Avant de confirmer, vérifiez la mention « Free Credit » dans AI Gateway et « Auto-reload Off » dans Billing. Cette fenêtre ne permet aucun achat.',
+              'قبل التأكيد، تحقّق من ظهور «Free Credit» في AI Gateway و«Auto-reload Off» في قسم Billing. لا تُشترى أرصدة من هذه النافذة.',
             ),
           ),
         );
-        const billing = node('a', t('Vérifier la facturation dans Vercel ↗', 'مراجعة الفوترة في Vercel ↗'));
-        billing.href = 'https://vercel.com/mda-dv/~/settings/billing#ai-credits';
-        billing.target = '_blank';
-        billing.rel = 'noopener noreferrer';
-        billing.style.cssText =
-          'display:inline-block;color:inherit;text-decoration:underline;text-underline-offset:3px';
-        summary.append(billing);
+        if (info.separatePass)
+          summary.append(
+            node(
+              'p',
+              t(
+                'Token Pass est un abonnement séparé. Son crédit est exclu du solde affiché et ne peut pas être utilisé ici.',
+                'اشتراك Token Pass منفصل. لا يدخل رصيده في المبلغ المعروض ولا يستخدمه المساعد.',
+              ),
+            ),
+          );
+        const links = node('div', '', 'mr-credit-actions');
+        for (const [label, path] of [
+          [t('Vérifier le crédit ↗', 'التحقق من الرصيد ↗'), 'ai-gateway'],
+          [t('Facturation Vercel ↗', 'فوترة Vercel ↗'), 'settings/billing#ai-credits'],
+        ]) {
+          const link = node('a', label);
+          link.href = 'https://vercel.com/mda-dv/~/' + path;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.cssText =
+            'display:inline-block;color:inherit;text-decoration:underline;text-underline-offset:3px';
+          links.append(link);
+        }
+        summary.append(links);
         const actions = node('div', '', 'mr-credit-actions');
         action(actions, t('Actualiser', 'تحديث'));
         if (info.state === 'free')

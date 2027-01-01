@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { credit } = require('./gateway-fixture');
-const { read, policy, textModels } = require('../server/allowance');
+const { read, policy, authorize, textModels, voiceModels } = require('../server/allowance');
 const { endpoint } = require('../server/campus');
 const { generate } = require('../server/generate');
 const voice = require('../server/jury-voice');
@@ -95,6 +95,30 @@ async function run() {
     await assert.rejects(dashboard(false, approve), { code: 403 });
     await assert.rejects(dashboard(true, { ...approve, checked: false }), { code: 409 });
     assert.deepEqual(await dashboard(true, approve), { ok: true });
+    const token_pass = { remaining: '64.10', resets_at: '2027-02-01T00:00:00Z', window: null };
+    credits = { ...credit(), token_pass };
+    const withPass = await dashboard(true);
+    assert.equal(withPass.balance, d.balance);
+    assert.equal(withPass.stamp, d.stamp);
+    assert.equal(withPass.separatePass, true);
+    assert.equal(withPass.state, 'unconfirmed');
+    assert(!JSON.stringify(withPass).includes(token_pass.remaining));
+    await blocked();
+    await assert.rejects(
+      dashboard(false, { action: 'decide', decision: 'free', stamp: d.stamp, checked: true }),
+      { code: 403 },
+    );
+    decision = 'free';
+    for (const model of [...textModels, ...Object.values(voiceModels)]) {
+      await authorize(key, model, policy(queue, sample, sample));
+    }
+    await assert.rejects(authorize(key, 'zai/glm-5.4', policy(queue, sample, sample)), { code: 402 });
+    credits = { ...credit(), balance: '0', token_pass };
+    await blocked();
+    await assert.rejects(dashboard(true, approve), { code: 409 });
+    decision = 'once';
+    await blocked();
+    decision = 'pending';
     credits = { ...credit(), balance: '4.01', total_used: '0.99' };
     assert.equal((await read(key)).key, d.stamp);
     credits = { ...credit(), balance: '4.32' };
@@ -110,7 +134,8 @@ async function run() {
       { balance: 'NaN' },
       { balance: null },
       { total_used: null },
-      { token_pass: { remaining: 12 } },
+      { token_pass: { remaining: 'unavailable' } },
+      { token_pass: { remaining: '45' }, balance: null },
     ]) {
       credits = { ...credit(), ...data };
       await blocked();
