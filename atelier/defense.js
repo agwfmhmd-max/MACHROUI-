@@ -340,47 +340,121 @@
       context = L.context(ctx.p, ctx.solar, lang(), ctx.count);
     let questions,
       grades,
-      index = 0;
+      index = 0,
+      adaptive = true,
+      following = false;
+    // The parent and follow-up have separate text, audio and navigation state.
     const responses = {};
-    const voice = window.MachrouiJuryVoice.create(root, ctx, roles, responses, t, lang);
-    const heading = () => `<div class="dc-title">${subtitle(t('Entraînement oral • 5 regards', 'تدريب شفهي • خمسة اختصاصات'))}<h3>${toolNames().jury}</h3><p dir="auto">${esc(context.title)}</p></div>`;
+    const skipped = new Set();
+    const followKey = (role) => role + '-follow';
+    const current = () => (following ? followKey(keys[index]) : keys[index]);
+    function followFor(role) {
+      const key = followKey(role);
+      return !skipped.has(role) && responses[key]?.answer.trim() ? key : null;
+    }
+    const voice = window.MachrouiJuryVoice.create(root, ctx, roles, responses, t, lang, followFor);
+    function exchange(key) {
+      const { question, answer } = responses[key];
+      return { question, answer: answer.trim() };
+    }
+    function transcript(until) {
+      const turns = {};
+      for (const role of keys) {
+        turns[role] = exchange(role);
+        if (role === until) break;
+        const child = followFor(role);
+        if (child) turns[role].follow = exchange(child);
+      }
+      return turns;
+    }
+    const heading = () =>
+      `<div class="dc-title">${subtitle(t('Entraînement oral • 5 regards', 'تدريب شفهي • خمسة اختصاصات'))}<h3>${toolNames().jury}</h3><p dir="auto">${esc(context.title)}</p></div>`;
     function intro() {
       root.innerHTML =
         heading() +
         `<section class="box"><div class="dc-series">${Object.values(roles)
           .map((v) => `<span class="dc-badge dc-field">${v}</span>`)
           .join('')}</div>
-      ${indicators(context)}<p>${t('Cinq questions sur ce dossier. Le jury reçoit un résumé financier et commercial, puis vos réponses pour une note indicative sur 20. Aucune réponse individuelle à l’enquête ne lui est transmise.', 'خمسة أسئلة عن مشروعك. تتلقى اللجنة ملخصًا ماليًا وتسويقيًا ثم إجاباتك لمنحك تقييمًا تدريبيًا من 20. لا تُرسل إليها إجابات المشاركين الفردية.')}</p>
+      ${indicators(context)}<p>${t('Cinq questions principales sur ce dossier. Le jury reçoit un résumé financier et commercial, puis vos réponses pour une note indicative sur 20. Aucune réponse individuelle à l’enquête ne lui est transmise.', 'خمسة أسئلة رئيسية عن مشروعك. تتلقى اللجنة ملخصًا ماليًا وتسويقيًا ثم إجاباتك لمنحك تقييمًا تدريبيًا من 20. لا تُرسل إليها إجابات المشاركين الفردية.')}</p>
       <div class="jv-start">
         <i aria-hidden="true" class="fa-solid fa-microphone-lines"></i>
         <div><strong>${t('Discussion vocale', 'مناقشة صوتية')}</strong>
         <p>${t('Les voix du jury sont générées par IA. Écoutez les questions et les conseils. Répondez au micro ou au clavier. Seul le texte relu est évalué.', 'أصوات اللجنة مولّدة بالذكاء الاصطناعي. استمع للأسئلة والنصائح وأجب بصوتك أو بالكتابة. يعتمد التقييم على النص الذي تراجعه.')}</p></div>
       </div>
+      <label class="jv-adaptive">
+        <input type="checkbox" data-adaptive checked>
+        <span><strong>${t('Questions de suivi', 'أسئلة متابعة تلقائية')}</strong>
+        <span>${t('Après chaque réponse envoyée, le même membre vous pose une question sur votre raisonnement. Décochez pour garder les cinq questions principales.', 'بعد إرسال كل إجابة، يسألك العضو نفسه سؤالًا عن طريقة تفكيرك. ألغِ الاختيار للاكتفاء بالأسئلة الخمسة الرئيسية.')}</span></span>
+      </label>
       <div class="actions">${button('askVoice', t('Démarrer avec le son', 'ابدأ بالصوت'), true)}${button('ask', t('Commencer sans le son', 'ابدأ دون صوت'))}</div><output role="status"></output></section>`;
     }
     function step(reread = true) {
-      const role = keys[index];
+      const role = keys[index],
+        key = current(),
+        turn = responses[key];
+      const askMore = adaptive && !following;
+      const send = askMore
+        ? button('follow', t('Envoyer ma réponse', 'إرسال إجابتي'), true)
+        : index === keys.length - 1
+          ? button('grade', t('Évaluer mes réponses', 'تقييم إجاباتي'), true)
+          : button('next', t('Question suivante', 'السؤال التالي'), true);
+      const detail = following
+        ? `<div class="jv-context">
+        <strong><i class="fa-solid fa-reply" aria-hidden="true"></i> ${t('Relance du jury', 'سؤال متابعة')}</strong>
+        <span>${t('Vous avez dit', 'قلت في إجابتك')} «<bdi dir="auto">${esc(turn.anchor)}</bdi>»</span>
+        <details><summary>${t('Relire le premier échange', 'مراجعة السؤال والإجابة السابقة')}</summary>
+        <p dir="auto">${esc(questions[role])}</p><p dir="auto">${esc(responses[role].answer)}</p></details></div>`
+        : '';
       root.innerHTML =
         heading() +
-        `<section class="box dc-question">${subtitle(esc(roles[role]) + ' · ' + (index + 1) + ' / 5')}
-        <progress max="5" value="${index + 1}"></progress><h3 dir="auto">${esc(questions[role])}</h3>
+        `<section class="box dc-question" data-turn="${following ? 'follow' : 'main'}">
+        ${subtitle(esc(roles[role]) + ' · ' + bdi(index + 1 + ' / 5'))}
+        <progress max="5" value="${index + 1}"></progress>${detail}
+        <h3 dir="auto" tabindex="-1">${esc(turn.question)}</h3>
         ${voice.question()}
-        <textarea data-answer rows="5" maxlength="2000" dir="auto" aria-label="${t('Votre réponse', 'إجابتك')}" placeholder="${t('Défendez votre choix avec les chiffres du projet…', 'ادعم إجابتك بأرقام المشروع…')}">${esc(responses[role].answer)}</textarea>
-        <div class="actions">${index ? button('back', t('Précédent', 'السابق')) : ''}${index === 4 ? button('grade', t('Évaluer mes réponses', 'تقييم إجاباتي'), true) : button('next', t('Question suivante', 'السؤال التالي'), true)}</div><output role="status"></output></section>`;
-      voice.show(role, null, reread);
+        <textarea data-answer rows="5" maxlength="2000" dir="auto" aria-label="${t('Votre réponse', 'إجابتك')}" placeholder="${following ? t('Précisez votre raisonnement…', 'وضّح إجابتك بمثال أو رقم…') : t('Défendez votre choix avec les chiffres du projet…', 'ادعم إجابتك بأرقام المشروع…')}">${esc(turn.answer)}</textarea>
+        <div class="actions">${index || following ? button('back', t('Précédent', 'السابق')) : ''}${send}${following ? button('skip', t('Passer la relance', 'تجاوز سؤال المتابعة')) : ''}</div>
+        <output role="status"></output></section>`;
+      voice.show(key, null, reread);
       root.querySelector('[data-answer]').oninput = (e) => {
-        responses[role].answer = e.target.value;
+        turn.answer = e.target.value;
+        root.querySelector('output').textContent = '';
         ctx.lock(true);
       };
+      if (reread) {
+        const question = root.querySelector('.dc-question');
+        question.querySelector('h3').focus({ preventScroll: true });
+        if (question.getBoundingClientRect().top < 0) question.scrollIntoView({ block: 'start' });
+      }
+    }
+    function report(role) {
+      const grade = grades.grades[role],
+        child = followFor(role);
+      return `<article class="dc-card">
+        <strong>${roles[role]} · ${bdi(grade.score + ' / 20')}</strong>
+        <h4 dir="auto">${esc(questions[role])}</h4><p dir="auto">${esc(responses[role].answer)}</p>
+        ${voice.resultTools(role)}
+        ${
+          child
+            ? `<div class="jv-context">
+          <strong>${t('Question de suivi', 'سؤال المتابعة')}</strong>
+          <h4 dir="auto">${esc(responses[child].question)}</h4>
+          <p dir="auto">${esc(responses[child].answer)}</p>${voice.resultTools(child)}
+        </div>`
+            : ''
+        }
+        <p dir="auto">${esc(grade.feedback)}</p><p dir="auto" class="dc-hint">${esc(grade.improvement)}</p>
+      </article>`;
     }
     function results(reread = true) {
       root.innerHTML =
         heading() +
         `<section class="box"><h3>${t('Note d’entraînement', 'التقييم التدريبي')} · ${bdi(fmt(grades.average, 1) + ' / 20')}</h3>
       ${voice.tools()}<div class="jv-actions">${voice.all()}</div>
-      ${keys.map((k) => `<article class="dc-card"><strong>${roles[k]} · ${bdi(grades.grades[k].score + ' / 20')}</strong><h4 dir="auto">${esc(questions[k])}</h4><p dir="auto">${esc(responses[k].answer)}</p><p>${esc(grades.grades[k].feedback)}</p><p class="dc-hint">${esc(grades.grades[k].improvement)}</p>${voice.resultTools(k)}</article>`).join('')}
+      ${keys.map(report).join('')}
       <div class="actions">${button('improve', t('Améliorer mes réponses', 'تحسين إجاباتي'))}${button('restart', t('Nouvelle séance', 'جلسة جديدة'), true)}</div></section>`;
       voice.show(null, grades, reread);
+      if (reread && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
     }
     root.refreshJuryLanguage = () => {
       // Keep the live session, including audio, when the site switches language.
@@ -391,59 +465,113 @@
       else step(false);
       return true;
     };
+    function go(to, extra = false) {
+      index = to;
+      following = extra;
+      step();
+    }
     root.onclick = async (e) => {
       const selected = e.target.closest('[data-act]')?.dataset.act;
       if (!selected || root.getAttribute('aria-busy') === 'true' || !voice.before(selected)) return;
-      const action = selected === 'askVoice' ? 'ask' : selected;
+      let action = selected === 'askVoice' ? 'ask' : selected;
       const status = root.querySelector('output');
+      const role = keys[index],
+        child = followKey(role);
       if (action === 'restart') {
         ctx.lock(false);
         questions = grades = null;
-        keys.forEach((k) => delete responses[k]);
+        skipped.clear();
+        Object.keys(responses).forEach((k) => delete responses[k]);
+        index = 0;
+        following = false;
         return intro();
       }
       if (action === 'improve') {
-        index = 0;
         ctx.lock(true);
-        return step();
+        return go(0);
       }
       if (action === 'back') {
-        index--;
-        return step();
-      }
-      if (action !== 'ask' && !responses[keys[index]].answer.trim()) {
-        status.textContent = t('Dictez ou rédigez votre réponse.', 'سجّل إجابتك وحوّلها إلى نص أو اكتبها أولًا.');
+        if (following) return go(index);
+        if (index > 0) {
+          const prev = keys[index - 1];
+          return go(index - 1, !!responses[followKey(prev)] && !skipped.has(prev));
+        }
         return;
       }
-      if (action === 'next') {
-        index++;
-        return step();
+      if (action === 'ask') adaptive = root.querySelector('[data-adaptive]').checked;
+      else if ((action !== 'skip' || !following) && !responses[current()].answer.trim()) {
+        status.textContent = t(
+          'Dictez ou rédigez votre réponse.',
+          'سجّل إجابتك وحوّلها إلى نص أو اكتبها أولًا.',
+        );
+        return;
       }
-      if (action === 'grade' && keys.some((k) => !responses[k].answer.trim())) {
-        index = keys.findIndex((k) => !responses[k].answer.trim());
-        return step();
+      if (action === 'skip') {
+        if (
+          following &&
+          (responses[child].answer.trim() || voice.hasClip(child)) &&
+          !confirm(
+            t('Exclure cette relance de l’évaluation ?', 'هل تريد استبعاد إجابة المتابعة هذه من التقييم؟'),
+          )
+        )
+          return;
+        skipped.add(role);
+        action = index === keys.length - 1 ? 'grade' : 'next';
+      } else if (following) skipped.delete(role);
+      if (action === 'next') return go(index + 1);
+      if (action === 'grade') {
+        const missing = keys.findIndex((k) => !responses[k].answer.trim());
+        if (missing >= 0) return go(missing);
       }
+      const payload = { mode: 'jury', projectId: ctx.p.logoId, lang: lang(), round: action, context };
+      let basis;
+      if (action === 'follow') {
+        payload.role = role;
+        payload.responses = transcript(role);
+        // Never reuse a question that depended on a different answer or earlier exchange.
+        basis = JSON.stringify(payload.responses);
+        const existing = responses[child];
+        if (existing?.basis === basis) {
+          skipped.delete(role);
+          return go(index, true);
+        }
+        if (
+          existing &&
+          (existing.answer.trim() || voice.hasClip(child)) &&
+          !confirm(
+            t(
+              'Une réponse a changé. Remplacer la relance de ce membre, sa réponse et son enregistrement si une nouvelle question est prête ?',
+              'تغيّرت إحدى الإجابات. هل تريد استبدال متابعة هذا العضو وإجابتها وتسجيلها عند جاهزية السؤال الجديد؟',
+            ),
+          )
+        )
+          return;
+      } else if (action === 'grade') payload.responses = transcript();
       status.textContent =
         action === 'ask'
           ? t('Préparation du jury…', 'تحضير أسئلة اللجنة…')
-          : t('Évaluation…', 'جارٍ التقييم…');
+          : action === 'follow'
+            ? t(
+                'Le jury prépare une relance à partir de votre réponse…',
+                'تُحضّر اللجنة سؤال متابعة بناءً على إجابتك…',
+              )
+            : t('Évaluation…', 'جارٍ التقييم…');
       root.setAttribute('aria-busy', 'true');
-      root.querySelectorAll('button,textarea').forEach((b) => (b.disabled = true));
+      const locked = root.querySelectorAll('button,textarea,input,select');
+      locked.forEach((b) => (b.disabled = true));
       try {
-        const data = await ctx.request('assistant', {
-          mode: 'jury',
-          projectId: ctx.p.logoId,
-          lang: lang(),
-          round: action,
-          context,
-          ...(action === 'grade' ? { responses } : {}),
-        });
+        const data = await ctx.request('assistant', payload);
         if (!root.isConnected) return;
         if (action === 'ask') {
           questions = data.questions;
-          index = 0;
           keys.forEach((k) => (responses[k] = { question: questions[k], answer: '' }));
-          step();
+          go(0);
+        } else if (action === 'follow') {
+          if (!data?.question?.trim() || !data.anchor?.trim()) throw Error('format');
+          voice.clearClip(child);
+          responses[child] = { role, question: data.question, anchor: data.anchor, answer: '', basis };
+          skipped.delete(role);
+          go(index, true);
         } else {
           grades = data;
           ctx.lock(false);
@@ -451,17 +579,27 @@
         }
       } catch (err) {
         if (!root.isConnected) return;
-        if (err.status === 403) return ctx.revoked('jury');
+        if (err.status === 403 || err.status === 401) return ctx.revoked('jury');
         status.textContent =
           err.status === 429
             ? t('Patientez une minute avant de réessayer.', 'انتظر دقيقة ثم أعد المحاولة.')
-            : t(
-                'Jury indisponible. Réessayez, vos réponses restent ici.',
-                'اللجنة غير متاحة حاليًا. أعد المحاولة، إجاباتك باقية هنا.',
-              );
+            : action === 'follow'
+              ? t(
+                  'Relance indisponible. Votre réponse est conservée. Renvoyez-la pour réessayer.',
+                  'تعذّر إعداد سؤال المتابعة. إجابتك محفوظة هنا، أعد إرسالها للمحاولة.',
+                )
+              : t(
+                  'Jury indisponible. Réessayez, vos réponses restent ici.',
+                  'اللجنة غير متاحة حاليًا. أعد المحاولة، إجاباتك باقية هنا.',
+                );
+        if (action === 'follow')
+          status.insertAdjacentHTML(
+            'beforeend',
+            button('skip', t('Continuer sans cette relance', 'المتابعة دون هذا السؤال')),
+          );
       } finally {
         root.removeAttribute('aria-busy');
-        root.querySelectorAll('button,textarea').forEach((b) => (b.disabled = false));
+        locked.forEach((b) => (b.disabled = false));
       }
     };
     intro();

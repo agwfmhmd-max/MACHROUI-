@@ -29,7 +29,7 @@
       reader.readAsDataURL(blob);
     });
   }
-  function create(root, ctx, roles, responses, t, lang) {
+  function create(root, ctx, roles, responses, t, lang, followFor) {
     const find = (sel) => root.querySelector(sel);
     const control = (key) => find('[data-voice="' + key + '"]');
     const clips = new Map(),
@@ -178,12 +178,13 @@
       </div><div class="jv-recorder"></div>`;
     }
     function resultTools(key) {
+      const extra = responses[key].role;
       return `<div class="jv-actions" data-voice-role="${key}">
         ${button('question', t('Question', 'السؤال'), 'volume-high')}
         ${button('answer', t('Ma réponse', 'نص إجابتي'), 'headphones')}
         ${clips.has(key) ? button('original', t('Mon enregistrement', 'تسجيلي'), 'microphone') : ''}
-        ${button('feedback', t('Avis du jury', 'ملاحظات اللجنة'), 'comment-dots')}
-        ${button('dialogue', t('Écouter cet échange', 'سماع الحوار كاملًا'), 'play', 'primary')}</div>`;
+        ${extra ? '' : button('feedback', t('Avis du jury', 'ملاحظات اللجنة'), 'comment-dots')}
+        ${extra ? '' : button('dialogue', t('Écouter cet échange', 'سماع الحوار كاملًا'), 'play', 'primary')}</div>`;
     }
     function setControls() {
       control('auto').setAttribute('aria-pressed', String(automatic));
@@ -195,7 +196,9 @@
       control('stop').hidden = !voiceJob;
     }
     function reading(key) {
-      return { role: key, text: roles[key] + '. ' + responses[key].question };
+      const turn = responses[key];
+      const role = turn.role || key;
+      return { role, text: (turn.role ? '' : roles[role] + '. ') + turn.question };
     }
     function comments(key) {
       const grade = review.grades[key];
@@ -447,7 +450,13 @@
         const audio = await readAudio(clip.blob);
         if (!valid()) return;
         const { text } = await request(
-          { action: 'transcribe', lang: answerLang, mediaType: clip.mediaType, audio },
+          {
+            action: 'transcribe',
+            lang: answerLang,
+            mediaType: clip.mediaType,
+            audio,
+            ...(responses[active].role ? { turn: 'follow' } : {}),
+          },
           job.signal,
         );
         if (!valid()) return;
@@ -487,16 +496,20 @@
         );
       }
     }
+    function exchange(key) {
+      const reply = clips.has(key)
+        ? { role: 'student', url: clips.get(key).url }
+        : { role: 'student', text: responses[key].answer };
+      return [reading(key), reply];
+    }
     function listen(key, action, b) {
       if (action === 'question') return play([reading(key)], b);
       if (action === 'answer') return play([{ role: 'student', text: responses[key].answer }], b);
       if (action === 'original' && clips.has(key))
         return play([{ role: 'student', url: clips.get(key).url }], b);
       if (action === 'dialogue') {
-        const reply = clips.has(key)
-          ? { role: 'student', url: clips.get(key).url }
-          : { role: 'student', text: responses[key].answer };
-        return play([reading(key), reply, comments(key)], b);
+        const next = followFor(key);
+        return play([...exchange(key), ...(next ? exchange(next) : []), comments(key)], b);
       }
       if (action === 'feedback') return play([comments(key)], b);
       if (action === 'all') return play(verdict(), b);
@@ -575,7 +588,7 @@
       if (action === 'ask' || action === 'askVoice') automatic = action === 'askVoice';
       stop();
       if (
-        ['next', 'grade'].includes(action) &&
+        ['next', 'grade', 'follow'].includes(action) &&
         active &&
         !responses[active].answer.trim() &&
         clips.has(active)
@@ -634,6 +647,8 @@
     window.addEventListener('pagehide', dispose);
     return {
       before,
+      clearClip,
+      hasClip: (key) => clips.has(key),
       languageChanged() {
         stop();
         if (busy() || find('[data-transcript]')?.hidden === false) return false;

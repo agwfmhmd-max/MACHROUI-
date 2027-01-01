@@ -26,6 +26,7 @@ catalogue.push(
     problem: 'نقص التدريب',
   }),
 );
+const roles = ['finance', 'bank', 'investor', 'marketing', 'insurance'];
 const before = JSON.stringify({ solar, catalogue });
 for (const p of catalogue) {
   const base = L.project(p, solar);
@@ -63,6 +64,33 @@ for (const p of catalogue) {
     const c = L.context(p, solar, lang, 4);
     assert(J.brief({ round: 'ask', context: c, lang }));
     assert(!('answers' in c));
+    const responses = {};
+    for (const role of roles) {
+      const answer = lang === 'ar' ? 'نموّل الشراء من احتياطي المشروع' : 'Nous utiliserons une réserve';
+      const anchor = lang === 'ar' ? 'احتياطي المشروع' : 'une réserve';
+      const question =
+        lang === 'ar' ? 'كيف ستموّل هذا الاحتياطي؟' : 'Comment financerez-vous cette réserve ?';
+      responses[role] = { question: 'Question ' + role, answer, audio: 'private' };
+      const request = { round: 'follow', lang, role, responses, context: c };
+      const clean = J.brief(request);
+      assert.equal(clean.role, role);
+      assert.equal(clean.context.npv, c.npv);
+      assert.equal(clean.context.surveyCount, 4);
+      assert.equal(Object.keys(clean.responses).length, roles.indexOf(role) + 1);
+      assert(!JSON.stringify(clean).includes('private'));
+      assert.deepEqual(J.parseFollow({ anchor, question }, clean), { anchor, question });
+      assert.throws(() => J.parseFollow({ anchor: 'fabricated', question }, clean));
+      assert.throws(() => J.parseFollow({ anchor, question: 'Question ' + role + '?' }, clean));
+      assert.throws(() => J.parseFollow({ anchor, question: question + question }, clean));
+      responses[role].follow = {
+        question: question + ' ' + role,
+        answer: 'Précision ' + role,
+        audio: 'private',
+      };
+    }
+    const grade = J.brief({ round: 'grade', context: c, lang, responses });
+    assert.equal(grade.responses.insurance.follow.answer, 'Précision insurance');
+    assert(!JSON.stringify(grade).includes('private'));
   }
 }
 assert.equal(before, JSON.stringify({ solar, catalogue }));
@@ -98,7 +126,6 @@ async function main() {
   assert.deepEqual(await tools.permissions(call, assigned), { jury: true, defense: true });
   assert.deepEqual(await tools.permissions(call, other), { jury: false, defense: true });
   await assert.rejects(tools.activity(call, assigned), { code: 403 });
-  const roles = ['finance', 'bank', 'investor', 'marketing', 'insurance'];
   const questions = Object.fromEntries(roles.map((k) => [k, 'Question ' + k]));
   const answers = Object.fromEntries(roles.map((k) => [k, { question: questions[k], answer: 'My answer' }]));
   const grades = Object.fromEntries(
@@ -113,6 +140,41 @@ async function main() {
     projectId,
     round: 'ask',
   };
+  const followAnswers = Object.fromEntries(
+    roles.map((k) => [
+      k,
+      {
+        ...answers[k],
+        follow: { question: 'Relance ' + k, answer: 'Détail ' + k, audio: 'private' },
+        audio: 'private',
+      },
+    ]),
+  );
+  const follow = { ...body, round: 'follow', role: 'bank', responses: followAnswers };
+  const restricted = J.brief(follow);
+  assert.deepEqual(Object.keys(restricted.responses), ['finance', 'bank']);
+  assert.equal(restricted.responses.finance.follow.answer, 'Détail finance');
+  assert(!('follow' in restricted.responses.bank));
+  assert.throws(() => J.parseFollow({ anchor: 'My answer', question: 'Relance finance ?' }, restricted));
+  assert.equal(J.brief({ ...follow, role: 'student' }), null);
+  assert.equal(J.brief({ ...follow, responses: { bank: answers.bank } }), null);
+  assert.equal(
+    J.brief({ ...follow, responses: { ...answers, bank: { ...answers.bank, answer: ' ' } } }),
+    null,
+  );
+  assert.equal(
+    J.brief({
+      ...follow,
+      responses: {
+        ...answers,
+        finance: { ...answers.finance, follow: { question: 'x', answer: 'a'.repeat(2001) } },
+      },
+    }),
+    null,
+  );
+  let failOnce = true,
+    revokeWhileGenerating = false;
+  const traces = [];
   const oldFetch = global.fetch;
   process.env.AI_GATEWAY_API_KEY = 'test';
   global.fetch = async (url, options) => {
@@ -126,7 +188,18 @@ async function main() {
     assert(!JSON.stringify(messages).includes('private'));
     const input = JSON.parse(messages[1].content);
     calls++;
-    const content = JSON.stringify(input.round === 'ask' ? questions : grades);
+    traces.push(input);
+    let content = JSON.stringify(input.round === 'ask' ? questions : grades);
+    if (input.round === 'follow') {
+      const item = input.responses[input.role];
+      const anchor = failOnce ? 'made up' : item.answer;
+      failOnce = false;
+      content = JSON.stringify({
+        anchor,
+        question: 'Comment justifiez-vous ce choix pour ' + input.role + ' ?',
+      });
+      if (revokeWhileGenerating) grants = [];
+    }
     return Response.json({ choices: [{ message: { content } }] });
   };
   const invoke = async (handler, query, payload) => {
@@ -170,11 +243,35 @@ async function main() {
     actor = admin;
     assert.equal((await invoke(api, {}, body)).code, 200);
     assert.equal(calls, 3);
+    actor = assigned;
+    assert.equal((await invoke(api, {}, follow)).code, 403);
+    await tools.permissions(call, admin, req);
+    assert.equal((await invoke(api, {}, { ...follow, projectId: 'wrong-project' })).code, 403);
+    assert.equal((await invoke(api, {}, { ...follow, role: 'other' })).code, 400);
+    assert.equal(calls, 3);
+    for (const role of roles) {
+      const result = await invoke(api, {}, { ...follow, role });
+      assert.equal(result.code, 200);
+      assert.equal(result.data.anchor, 'My answer');
+      assert.equal(traces.at(-1).role, role);
+      assert(!traces.at(-1).responses[role].follow);
+    }
+    assert.equal(calls, 9); // the invalid first excerpt was retried on the fallback model
+    const grade = { ...body, round: 'grade', responses: followAnswers };
+    assert.equal((await invoke(api, {}, grade)).data.average, 14);
+    assert.equal(traces.at(-1).responses.bank.follow.answer, 'Détail bank');
+    revokeWhileGenerating = true;
+    assert.equal((await invoke(api, {}, follow)).code, 403);
+    revokeWhileGenerating = false;
+    await tools.permissions(call, admin, req);
+    for (let i = 6; i < 10; i++) assert.equal((await invoke(api, {}, follow)).code, 200);
+    assert.equal((await invoke(api, {}, follow)).code, 429);
+    assert.equal((await invoke(api, {}, grade)).code, 200);
   } finally {
     global.fetch = oldFetch;
   }
   console.log(
-    '18 studies + future project, five shocks, traceability, independent grants, jury and stage checks passed',
+    '18 studies + future project, five shocks, traceability, independent grants, adaptive bilingual jury, grading and stage checks passed',
   );
 }
 main().catch((e) => {

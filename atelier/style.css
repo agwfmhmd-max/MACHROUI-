@@ -1393,3 +1393,38 @@ html.light #atelier [data-voice=remove],html.light #atelier [data-voice=stop] { 
   #atelier .jv-start > i { width: 36px; height: 36px; font-size: 16px; }
   #atelier .jv-clip select { font-size: 16px; }
 }
+
+/* Scoped to the oral defence. */
+#atelier #defenseLab .jv-adaptive {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  margin: 12px 0 18px;
+  line-height: 1.6;
+}
+#atelier .jv-adaptive input[type=checkbox] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--green);
+}
+#atelier .jv-adaptive strong { color: var(--txt); font-size: 15px; }
+#atelier .jv-adaptive span span { display: block; font-size: 13px; color: var(--muted); }
+#atelier #defenseLab .jv-context {
+  padding: 12px 16px;
+  margin: 14px 0;
+  border-inline-start: 3px solid var(--green);
+  border-radius: 12px;
+  background: var(--tint);
+  overflow-wrap: anywhere;
+}
+#atelier #defenseLab .jv-context strong { color: var(--green); display: block; margin-bottom: 4px; }
+#atelier #defenseLab .jv-context details { margin-top: 6px; font-size: 13px; }
+#atelier #defenseLab .jv-context summary { color: var(--muted); cursor: pointer; }
+#atelier #defenseLab .jv-context .jv-actions { margin-bottom: 0; }
+#atelier .dc-question[data-turn] { scroll-margin-top: 84px; }
+#atelier .dc-question[data-turn] h3:focus { outline: none; }
+#atelier .dc-question output [data-act=skip] { display: block; margin-top: 10px; }
+#atelier .dc-question[data-turn] .actions button { min-height: 44px; white-space: normal; }

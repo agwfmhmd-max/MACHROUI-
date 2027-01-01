@@ -42,9 +42,17 @@ module.exports = async (req, res) => {
         return res.status(403).json({ error: 'scope' });
     }
     if (!brief) return res.status(400).json({ error: 'brief' });
-    // Playback and dictation must never consume the five requests reserved for text tasks.
-    const bucket = voice ? id + ':' + brief.action : id;
-    const limit = voice ? (brief.action === 'speak' ? 20 : 8) : 5;
+    // Reserve the original quota for starting and grading sessions and other text tasks.
+    let bucket = id, limit = 5;
+    if (voice && brief.action === 'transcribe' && req.body.turn === 'follow') {
+      bucket += ':follow-audio';
+    } else if (voice) {
+      bucket += ':' + brief.action;
+      limit = brief.action === 'speak' ? 20 : 8;
+    } else if (jury && brief.round === 'follow') {
+      bucket += ':follow';
+      limit = 10;
+    }
     const now = Date.now(),
       recent = (requests.get(bucket) || []).filter((t) => t > now - 60000);
     if (recent.length >= limit) return res.status(429).json({ error: 'limit' });

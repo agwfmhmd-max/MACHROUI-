@@ -118,6 +118,11 @@ async function run() {
     actor = config.AUTH_USERS.find((u) => u.admin);
     assert.equal((await invoke(speech)).code, 200);
     assert.equal(calls, 29);
+    actor = member;
+    grants = [{ feature: 'jury', member: member.email }];
+    for (let i = 0; i < 5; i++) assert.equal((await invoke({ ...input, turn: 'follow' })).code, 200);
+    assert.equal((await invoke({ ...input, turn: 'follow' })).code, 429);
+    assert.equal((await invoke(input)).code, 429);
   } finally {
     global.fetch = original;
   }
