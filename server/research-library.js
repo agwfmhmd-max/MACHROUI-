@@ -5,6 +5,14 @@ const { profile } = require('./ideas');
 const { evidence, matchesProject } = require('./evidence');
 const clean = (s, n = 225) =>
   String(s ?? '')
+    // Some indexes double-escape article titles. Strip markup after decoding,
+    // before indexing, displaying or sending the public titles for synthesis.
+    .replace(/&amp;/gi, '&')
+    .replace(/&(?:lt|#0*60|#x0*3c);/gi, '<')
+    .replace(/&(?:gt|#0*62|#x0*3e);/gi, '>')
+    .replace(/&(?:apos|#0*39);/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&nbsp;/gi, ' ')
     .replace(/<[^>]*>|[\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -34,7 +42,7 @@ const keywords = {
 // The generic idea catalogue also serves business plans. Specialize only
 // the public search terms used for the research literature.
 const focus = {
-  buying: 'food cooperatives collective purchasing',
+  buying: 'collective purchasing food agricultural cooperatives',
   lockers: 'last mile parcel lockers delivery',
   parking: 'vertical automated parking systems',
   roofs: 'cool roofs thermal performance reflective coatings',
@@ -202,7 +210,11 @@ function matches(title, term) {
 // self-uploads, and research about unrelated uses of the same material.
 function suitableStudy(code, key, doi) {
   if (/^10\.13140\/rg\./.test(doi)) return false;
-  if (code === 'buying' && /psychotrop|medicat|health|pharma|hospital|medical|insurance/.test(key))
+  if (
+    code === 'buying' &&
+    (!/\b(food|farm|agri|grocer|grain|rice|cereal|produce|vegetable|fruit|dairy|crop|aliment)/.test(key) ||
+      /psychotrop|medicat|health|pharma|hospital|medical|insurance/.test(key))
+  )
     return false;
   if (code === 'wool' && (!/\bwool\b/.test(key) || /engine|exhaust|manifold|livestock/.test(key)))
     return false;
