@@ -22,7 +22,7 @@ const translator = (lang) => (fr, ar, en) => (lang === 'ar' ? ar : lang === 'en'
 const keywords = {
   solar: 'off grid solar pay as you go',
   takaful: 'livestock index insurance Sahel',
-  mobile: 'mobile money merchants',
+  mobile: 'mobile money merchant payments',
   plastic: 'plastic recycling',
   cycle: 'waste recovery',
   care: 'health services',
@@ -31,13 +31,22 @@ const keywords = {
   bank: 'financial inclusion',
   book: 'education services',
 };
+// The generic idea catalogue also serves business plans. Specialize only
+// the public search terms used for the research literature.
+const focus = {
+  buying: 'food cooperatives collective purchasing',
+  lockers: 'last mile parcel lockers delivery',
+  parking: 'vertical automated parking systems',
+  roofs: 'cool roofs thermal performance reflective coatings',
+  wool: 'sheep wool thermal insulation buildings',
+};
 function topic(p) {
   const known = profile(p.title),
     code = evidence(p)?.code || known?.code;
   const sector = M.identity(p).sector;
   return {
     code: code || sector,
-    term: known?.term || keywords[code] || keywords[sector] || 'small enterprises local services',
+    term: focus[code] || known?.term || keywords[code] || keywords[sector] || 'small enterprises local services',
   };
 }
 function safeTerm(s) {
@@ -84,7 +93,7 @@ const staticSources = [
   [
     'law',
     'Ministère de la Fonction publique · Travail',
-    'https://www.fonctionpublique.gov.mr/index.php/fr/node/1456',
+    'https://www.fonctionpublique.gov.mr/fr/node/1456',
   ],
   [
     'finance',
@@ -189,6 +198,29 @@ function matches(title, term) {
   if (keys.includes('carbon') && keys.includes('pits') && !/date|palm/.test(text)) return false;
   return true;
 }
+// Screen both primary and fallback results. Indexing also covers news,
+// self-uploads, and research about unrelated uses of the same material.
+function suitableStudy(code, key, doi) {
+  if (/^10\.13140\/rg\./.test(doi)) return false;
+  if (code === 'buying' && /psychotrop|medicat|health|pharma|hospital|medical|insurance/.test(key))
+    return false;
+  if (code === 'wool' && (!/\bwool\b/.test(key) || /engine|exhaust|manifold|livestock/.test(key)))
+    return false;
+  if (
+    code === 'roofs' &&
+    !/thermal|building|energ|temperatur|cooling|performanc|climat|albedo|urban|experiment|radiative/.test(key)
+  )
+    return false;
+  if (
+    code === 'parking' &&
+    /automated vehicles|parking slot identification/.test(key) &&
+    !/vertical|multi stor|stack/.test(key)
+  )
+    return false;
+  // The record could not be corroborated against its publisher. Recheck before inclusion.
+  if (code === 'lockers' && doi === '10.55057/ijbtm.2024.6.2.24') return false;
+  return true;
+}
 function addPaper(r, term, add, titles, code) {
   const doi = clean(r?.DOI, 190).toLowerCase();
   if (
@@ -204,6 +236,7 @@ function addPaper(r, term, add, titles, code) {
     title.length < 8 ||
     /retracted|retraction|withdrawn|corrigendum|reviewer comment|interactive comment|erratum/i.test(title) ||
     titles.has(key) ||
+    !suitableStudy(code, key, doi) ||
     !matchesProject(code, title) ||
     !matches(title, term)
   )
@@ -217,7 +250,12 @@ function addPaper(r, term, add, titles, code) {
     .join(', ');
   const journal = clean(r['container-title']?.[0] || r.publisher, 85);
   const abstract = clean(r.abstract, 620).split(' ').slice(0, 20).join(' ');
-  const ref = add('literature', title, 'https://doi.org/' + doi, {
+  // Prefer the publisher's persistent record where the DOI link is uncertain.
+  const url =
+    doi === '10.1596/45936' && key.startsWith('breaking the cash out trap ')
+      ? 'https://documents.worldbank.org/en/publication/documents-reports/documentdetail/099110526113010019'
+      : 'https://doi.org/' + doi;
+  const ref = add('literature', title, url, {
     year: year >= 1900 && year <= new Date().getUTCFullYear() ? year : null,
     author,
     journal,
@@ -492,4 +530,4 @@ async function collect(p, term, lang, request = fetch) {
     mode: 'sources',
   };
 }
-module.exports = { matches, topic, safeTerm, collect, translator, validURL, areas, clean };
+module.exports = { matches, suitableStudy, topic, safeTerm, collect, translator, validURL, areas, clean };
