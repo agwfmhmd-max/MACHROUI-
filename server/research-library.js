@@ -2,7 +2,7 @@
 // Only public search terms leave MACHROUI. No user-supplied URL is ever fetched.
 const M = require('../atelier/model');
 const { profile } = require('./ideas');
-const { evidence } = require('./evidence');
+const { evidence, matchesProject } = require('./evidence');
 const clean = (s, n = 225) =>
   String(s ?? '')
     .replace(/<[^>]*>|[\u0000-\u001f]/g, ' ')
@@ -21,7 +21,7 @@ const headings = [
 const translator = (lang) => (fr, ar, en) => (lang === 'ar' ? ar : lang === 'en' ? en : fr);
 const keywords = {
   solar: 'off grid solar pay as you go',
-  takaful: 'agricultural index insurance Sahel',
+  takaful: 'livestock index insurance Sahel',
   mobile: 'mobile money merchants',
   plastic: 'plastic recycling',
   cycle: 'waste recovery',
@@ -95,46 +95,120 @@ const staticSources = [
   ['cost', 'Portail des marchés publics · Mauritanie', 'https://marchespublics.gov.mr/'],
   ['finance', 'Banque Centrale de Mauritanie', 'https://www.bcm.mr/'],
 ];
-async function get(url, request, head = false) {
+// HEAD is frequently unsupported by government portals. A bounded GET distinguishes
+// a refused probe from a genuinely missing document. Redirects stay on the same site.
+async function probe(url, request) {
+  const origin = new URL(url),
+    signal = AbortSignal.timeout(4800);
+  let current = origin;
+  const headers = { 'User-Agent': 'MachrouiResearch/3.1 (https://machroui.vercel.app/)' };
+  for (let hop = 0; hop < 3; hop++) {
+    let res = await request(current.href, { method: 'HEAD', redirect: 'manual', signal, headers });
+    if (res.ok) return 'reachable';
+    if ([400, 403, 404, 405, 410, 501].includes(res.status)) {
+      res = await request(current.href, {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        headers: { ...headers, Range: 'bytes=0-511' },
+      });
+      await res.body?.cancel?.().catch(() => {});
+      if (res.ok) return 'reachable';
+    }
+    if (res.status === 404 || res.status === 410) return 'missing';
+    if (res.status < 300 || res.status >= 400) return 'unknown';
+    const next = res.headers?.get?.('location');
+    if (!next) return 'redirect';
+    const dest = new URL(next, current);
+    if (
+      !validURL(dest.href) ||
+      dest.port ||
+      dest.hostname.replace(/^www\./, '') !== origin.hostname.replace(/^www\./, '')
+    )
+      return 'redirect';
+    current = dest;
+  }
+  return 'redirect';
+}
+async function get(url, request, head = false, timeout = 5200) {
   try {
+    if (head) return await probe(url, request);
     const res = await request(url, {
-      method: head ? 'HEAD' : 'GET',
+      method: 'GET',
       redirect: 'manual',
-      signal: AbortSignal.timeout(head ? 3300 : 5200),
+      signal: AbortSignal.timeout(timeout),
       headers: {
-        Accept: head ? '*/*' : 'application/json',
-        'User-Agent': 'MachrouiResearch/3.0 (https://machroui.vercel.app/)',
+        Accept: 'application/json',
+        'User-Agent': 'MachrouiResearch/3.1 (https://machroui.vercel.app/)',
       },
     });
-    if (head)
-      return res.ok
-        ? 'reachable'
-        : res.status === 404 || res.status === 410
-          ? 'missing'
-          : res.status >= 300 && res.status < 400
-            ? 'redirect'
-            : 'unknown';
     if (!res.ok || +res.headers?.get?.('content-length') > 2500000) return null;
     return await res.json();
   } catch {
     return head ? 'unknown' : null;
   }
 }
-function addPaper(r, area, term, add) {
-  const doi = clean(r?.DOI, 190).toLowerCase();
-  if (!/^10\.\d{4,9}\/[a-z0-9._;()/:+-]+$/i.test(doi) || r.type === 'peer-review' || r['update-to']?.length)
-    return;
-  const title = clean(r.title?.[0]);
-  const normalized = (s) => s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '');
-  const tokens = normalized(term)
-    .split(/[^\p{L}]+/u)
-    .filter((x) => x.length > 3);
+const normalize = (s) =>
+  s
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const stopWords = new Set('the and you off for pay use with among sur les des pour aux dans une'.split(' '));
+const terms = (s) => [
+  ...new Set(
+    normalize(s)
+      .split(' ')
+      .filter((w) => w.length >= 3 && !stopWords.has(w)),
+  ),
+];
+function matches(title, term) {
+  const text = normalize(title),
+    keys = terms(term),
+    words = terms(text);
+  if (!keys.length) return text.includes(normalize(term));
+  const matched = keys.filter((k) =>
+    words.some((w) => w === k || (k.length >= 5 && w.slice(0, 5) === k.slice(0, 5))),
+  );
+  if (matched.length < Math.min(2, keys.length)) return false;
+  // Reject common homonyms (human health insurance, financial indices, solar physics).
   if (
-    title.length < 8 ||
-    /retracted|retraction|withdrawn|corrigendum/i.test(title) ||
-    (tokens.length && !tokens.some((w) => normalized(title).includes(w.slice(0, 6))))
+    keys.includes('insurance') &&
+    (!/insur/.test(text) ||
+      (/health|medical|cancer|hospital/.test(text) && !/health|medical|hospital/.test(term)))
+  )
+    return false;
+  if (
+    keys.includes('mobile') &&
+    keys.includes('money') &&
+    !/mobile (money|payment|banking)|digital payment|merchant payment/.test(text)
+  )
+    return false;
+  if (keys.includes('solar') && !/solar|photovoltaic/.test(text)) return false;
+  if (keys.includes('carbon') && keys.includes('pits') && !/date|palm/.test(text)) return false;
+  return true;
+}
+function addPaper(r, term, add, titles, code) {
+  const doi = clean(r?.DOI, 190).toLowerCase();
+  if (
+    !/^10\.\d{4,9}\/[a-z0-9._;()/:+-]+$/i.test(doi) ||
+    (r.type && !['journal-article', 'proceedings-article', 'book-chapter', 'report'].includes(r.type)) ||
+    r['update-to']?.length ||
+    /^(10\.1257\/rct\.|10\.2139\/ssrn\.|10\.21203\/rs\.)/.test(doi)
   )
     return;
+  const title = clean(r.title?.[0]),
+    key = normalize(title);
+  if (
+    title.length < 8 ||
+    /retracted|retraction|withdrawn|corrigendum|reviewer comment|interactive comment|erratum/i.test(title) ||
+    titles.has(key) ||
+    !matchesProject(code, title) ||
+    !matches(title, term)
+  )
+    return;
+  titles.add(key);
   const year = Number(r.issued?.['date-parts']?.[0]?.[0]);
   const author = (r.author || [])
     .slice(0, 3)
@@ -143,7 +217,7 @@ function addPaper(r, area, term, add) {
     .join(', ');
   const journal = clean(r['container-title']?.[0] || r.publisher, 85);
   const abstract = clean(r.abstract, 620).split(' ').slice(0, 20).join(' ');
-  add(area, title, 'https://doi.org/' + doi, {
+  const ref = add('literature', title, 'https://doi.org/' + doi, {
     year: year >= 1900 && year <= new Date().getUTCFullYear() ? year : null,
     author,
     journal,
@@ -151,6 +225,49 @@ function addPaper(r, area, term, add) {
     state: 'metadata',
     excerpt: abstract ? abstract + '…' : '',
   });
+  if (!ref) return;
+  const themes = {
+    market: /demand|market|adoption|willingness|consumer|merchant|customer/,
+    cost: /cost|price|pricing|supplier|procurement/,
+    finance: /economi|financ|repayment|credit|viability|profitab/,
+    law: /regulat|legislat|legal framework/,
+    benchmark: /senegal|kenya|nigeria|ghana|west africa|morocco|comparative/,
+  };
+  for (const [area, re] of Object.entries(themes)) if (re.test(key)) add(area, ref.title, ref.url);
+}
+// Crossref's public service permits one concurrent request. Search by topic
+// before ranking each paper by its actual title, not by the query that found it.
+let crossQueue = Promise.resolve(),
+  nextSearch = 0;
+async function indexed(term, request) {
+  const fields = 'DOI,title,author,issued,container-title,publisher,type,abstract,update-to';
+  const deadline = Date.now() + 8800;
+  const query = async (name, q) => {
+    if (request === fetch && nextSearch > Date.now())
+      await new Promise((ok) => setTimeout(ok, Math.min(1050, nextSearch - Date.now())));
+    const remaining = deadline - Date.now();
+    if (remaining < 600) return null;
+    if (request === fetch) nextSearch = Date.now() + 1050;
+    const url =
+      'https://api.crossref.org/works?rows=12&filter=type:journal-article&select=' +
+      fields +
+      '&' +
+      name +
+      '=' +
+      encodeURIComponent(q);
+    return get(url, request, false, Math.min(4200, remaining));
+  };
+  const run = (key, q) => {
+    const result = crossQueue.then(() => query(key, q));
+    crossQueue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  };
+  const first = await run('query.title', term);
+  const second = await run('query.bibliographic', term + ' economics demand Africa');
+  return [first, second].map((x) => x?.message?.items).filter(Array.isArray);
 }
 async function collect(p, term, lang, request = fetch) {
   const t = translator(lang),
@@ -192,16 +309,7 @@ async function collect(p, term, lang, request = fetch) {
   if (['mobile', 'takaful', 'fishing', 'climate', 'usage', 'solar'].includes(code))
     home('law', 'BCM · Réglementation des services financiers et des paiements', 'https://www.bcm.mr/');
   const [ind, ...indicatorLabels] = indicator(code);
-  const searches = [
-    ['literature', term + ' evidence evaluation'],
-    ['market', term + ' West Africa demand competition'],
-    ['cost', term + ' equipment cost economics'],
-    ['benchmark', term + ' Senegal Kenya business model'],
-    ['law', term + ' Mauritania regulation'],
-    ['finance', term + ' financing risk assessment'],
-  ];
   const trusted = refs.slice();
-  const fields = 'DOI,title,author,issued,container-title,publisher,type,abstract,update-to';
   const countryUrl =
     'https://api.worldbank.org/v2/country/MRT;SEN;MAR/indicator/' +
     ind +
@@ -210,17 +318,7 @@ async function collect(p, term, lang, request = fetch) {
     '&per_page=100';
   const [country, papers] = await Promise.all([
     get(countryUrl, request),
-    Promise.all(
-      searches.map(([, q]) =>
-        get(
-          'https://api.crossref.org/works?rows=5&select=' +
-            fields +
-            '&query.bibliographic=' +
-            encodeURIComponent(q),
-          request,
-        ),
-      ),
-    ),
+    indexed(term, request),
     Promise.all(
       trusted.map(async (r) => {
         r.state = await get(r.url, request, true);
@@ -259,34 +357,38 @@ async function collect(p, term, lang, request = fetch) {
     stats.push({ id: ref.id, iso, year: +v.date, value: v.value, fact });
   }
   if (!stats.length) unavailable.push('World Bank');
-  for (const [i, [area]] of searches.entries()) {
-    const rows = papers[i]?.message?.items;
-    if (!Array.isArray(rows)) {
-      unavailable.push('Crossref · ' + t(...headings[areas.indexOf(area)]));
-      continue;
-    }
-    const start = refs.length;
+  const titles = new Set();
+  if (!papers.length) unavailable.push('Crossref');
+  for (const rows of papers) {
+    let count = 0;
     for (const r of rows) {
+      const before = titles.size;
       try {
-        addPaper(r, area, term, add);
+        addPaper(r, term, add, titles, ctx?.code);
       } catch {}
-      if (refs.length - start >= 2) break;
+      if (titles.size > before && ++count === 3) break;
     }
   }
-  // Fall back to the platform's DOI search when Crossref lacks usable results.
   if (!groups.literature?.length) {
     const leads = await require('./research')
       .papers(term, request, true)
       .catch(() => []);
     for (const line of leads) {
-      const match = /^(.+?) · (?:(\d{4}) · )?https:\/\/doi\.org\/(.+)$/.exec(line);
-      if (match && !/retract|withdrawn|corrigendum/i.test(match[1]))
-        add('literature', match[1], 'https://doi.org/' + match[3], {
-          kind: 'paper',
-          state: 'metadata',
-          year: +match[2] || null,
-        });
+      const m = /^(.+?) · (?:(\d{4}) · )?https:\/\/doi\.org\/(.+)$/.exec(line);
+      if (m)
+        addPaper(
+          { DOI: m[3], title: [m[1]], issued: { 'date-parts': [[m[2]]] } },
+          term,
+          add,
+          titles,
+          ctx?.code,
+        );
     }
+  }
+  // A project-specific technical report is a useful lead when there is no
+  // journal match. Do not present shop pages as academic publications.
+  for (const [name, url] of ctx?.refs || []) {
+    if (/\.pdf(?:#|\?|$)/i.test(url) && !/tarif|grille/i.test(name)) home('literature', name, url);
   }
   const localCost = ctx?.market;
   const lines = {
@@ -354,13 +456,18 @@ async function collect(p, term, lang, request = fetch) {
     ),
   };
   const sections = areas.map((key, i) => {
-    const ids = groups[key] || [];
+    const ids = (groups[key] || []).filter((id) => refs[id - 1].state !== 'missing');
     const notes = [];
     if (key === 'cost' && localCost) {
       for (const x of [localCost, localCost.input]) if (x) notes.push(clean(x[lang] || x.fr, 850));
     }
     if (key === 'finance' && ctx) notes.push(clean(ctx[lang] || ctx.fr, 650));
-    if (key === 'market' && ctx) notes.push(...ctx.refs.map((x) => clean(x[0], 300)));
+    if (key === 'market' && ctx)
+      notes.push(
+        ...ctx.refs
+          .filter((x) => ids.some((i) => refs[i - 1].url === validURL(x[1])))
+          .map((x) => clean(x[0], 300)),
+      );
     if (key === 'market' || key === 'benchmark')
       notes.push(
         ...stats
@@ -385,4 +492,4 @@ async function collect(p, term, lang, request = fetch) {
     mode: 'sources',
   };
 }
-module.exports = { topic, safeTerm, collect, translator, validURL, areas, clean };
+module.exports = { matches, topic, safeTerm, collect, translator, validURL, areas, clean };

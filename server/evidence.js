@@ -290,6 +290,10 @@ const relevant = {
   shells: [/seashell|shellfish|oyster shell|mussel shell/i, /pav|construct|concrete|aggregate|mortar/i],
   buying: [/purchas|procurement|buying/i, /group|collectiv|cooperativ/i],
 };
+function matchesProject(code, title) {
+  return !Object.hasOwn(relevant, code) || relevant[code].every((pattern) => pattern.test(title));
+}
+module.exports.matchesProject = matchesProject;
 function curate(p, lines) {
   const e = evidence(p);
   if (!e) return lines;
