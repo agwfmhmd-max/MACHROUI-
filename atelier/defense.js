@@ -566,6 +566,10 @@
         if (action === 'ask') {
           started=Date.now();
           questions = data.questions;
+          const research = await ctx.publication?.();
+          if (!root.isConnected) return;
+          if (research?.lang === lang() && research.questions?.[0])
+            questions = {...questions, marketing:research.questions[0]};
           keys.forEach((k) => (responses[k] = { question: questions[k], answer: '' }));
           go(0);
         } else if (action === 'follow') {

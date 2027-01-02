@@ -62,3 +62,16 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.MACHROUI_SMOKE === '1') 
     process.exitCode = 1;
   });
 }
+// Explicit opt-in on research previews only. Normal builds do not query external providers.
+if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[research-smoke]')) {
+  // Verify public search availability without AI inference or any account data.
+  const library = require('./research-library');
+  library.collect({ kind:'solar', title:'Solar PAYG' }, 'off grid solar energy', 'fr').then(doc => {
+    assert(doc.stats.some(r => r.iso === 'MRT'), 'World Bank series unavailable');
+    assert(doc.refs.some(r => r.kind === 'paper' && r.url.startsWith('https://doi.org/')), 'No indexed studies');
+    console.log('MACHROUI • public series and indexed literature available');
+  }).catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

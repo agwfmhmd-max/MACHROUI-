@@ -1132,7 +1132,15 @@
   }
   const docEndpoint = (id) => 'field?documents=1&id=' + encodeURIComponent(id);
   const docCache = new Map();
-  async function docOptions(id = presented().logoId) {
+  async function publication(id) {
+    if (!id || !allowed('storm')) return null;
+    const user = window.PaygAuth.user()?.email;
+    try {
+      const response = await C.request('campus', {feature:'storm', action:'published', id}, user);
+      return user && user === window.PaygAuth.user()?.email && allowed('storm') ? response.publication : null;
+    } catch { return null; }
+  }
+  async function docOptions(id = presented().logoId, includeResearch = true) {
     if (!id) return {};
     const key = (window.PaygAuth.user()?.email || '') + '|' + id;
     try {
@@ -1142,13 +1150,14 @@
       if ([401, 403].includes(e.status)) throw e;
       if (!docCache.has(key) && navigator.onLine) throw e;
     }
-    return docCache.get(key) || {};
+    const options = docCache.get(key) || {};
+    return includeResearch ? {...options, research:await publication(id)} : options;
   }
   async function mountDocuments(p) {
     const box = $('documentSetup');
     if (!box || !administration()) return;
     try {
-      const d = await docOptions(p.logoId);
+      const d = await docOptions(p.logoId, false);
       if (!box.isConnected || !administration()) return;
       const option = (v, str, old) =>
         '<option value="' + v + '" ' + (v === old ? 'selected' : '') + '>' + str + '</option>';
@@ -2024,7 +2033,7 @@
     true,
   );
   const defenseUI = window.MachrouiDefense;
-  let rights = {}, campusReady;
+  let rights = {}, campusReady, requestStorm = false;
   const canTrain = () => administration() || Object.keys(rights).some(k=>!['jury','defense'].includes(k)&&rights[k]===true);
   function loadCampus() {
     if (window.MachrouiCampus) return Promise.resolve();
@@ -2049,7 +2058,7 @@
   function studyTools() {
     const names = defenseUI.toolNames();
     const action = (key, title, glyph) => btn('tab:' + key, title, glyph, tab === key ? 'selected' : '');
-    return (administration() && window.MachrouiReview ? '<button id="aiReviews" aria-live="polite" type="button" data-do="reviewAI">'+esc(window.MachrouiReview.title())+'</button>' : '') + (canTrain()?action('campus',t('Préparation & analyses','التحضير والتحليل'),'graduation-cap'):'') + action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
+    return (administration() && window.MachrouiReview ? '<button id="aiReviews" aria-live="polite" type="button" data-do="reviewAI">'+esc(window.MachrouiReview.title())+'</button>' : '') + (allowed('storm') ? btn('research', t('Recherche approfondie','البحث المعمّق'),'book-open') : '') + (canTrain()?action('campus',t('Préparation & analyses','التحضير والتحليل'),'graduation-cap'):'') + action('crisis', t('Scénarios de crise', 'محاكاة الأزمات'), 'chart-line') +
       action('proofs', t('Fiabilité des données', 'مصداقية البيانات'), 'list-check') +
       (allowed('jury') ? action('jury', names.jury, 'graduation-cap') : '') +
       (allowed('defense') ? action('defense', names.defense, 'display') : '') +
@@ -2088,6 +2097,7 @@
     };
     const ctx = {
       p, request, emblem, sceneBox, film, close,
+      publication: () => publication(p.logoId),
       lock: value => { if (root.isConnected) dirty = value; },
       revoked: feature => {
         if (!root.isConnected) return;
@@ -2110,6 +2120,8 @@
     if (tab==='campus') {
       root.textContent=t('Chargement…','جارٍ التحميل…');
       const rawStudy=study();
+      ctx.startResearch = requestStorm;
+      requestStorm = false;
       ctx.solar=JSON.parse(JSON.stringify(ctx.solar));
       loadCampus().then(()=>{
         if(!root.isConnected)return;
@@ -2130,8 +2142,10 @@
             if(!root.isConnected||db.sync[db.active].pending||db.sync[db.active].id!==p.logoId||JSON.stringify(study())!==JSON.stringify(rawStudy))throw Error('conflict');
             if(value.solar){
               if(p.kind!=='solar'||JSON.stringify(window.StudyUI.getState())!==JSON.stringify(ctx.solar))throw Error('conflict');
+              if (value.study && !M.valid(value.study)) throw Error('invalid');
               window.StudyUI.setState(value.solar);
               if(value.profiles){window.HypDB.saveProfiles(value.profiles);window.Extras?.applyRemoteProfiles?.(value.profiles)}
+              if (value.study) return commit(value.study,false,'campus');
               render();return;
             }
             if(!M.valid(value.study))throw Error('invalid');
@@ -2303,6 +2317,12 @@
   function change(action) {
     if (action === 'sync') return cloud?.refresh();
     if (!db || managing) return;
+    if (action === 'research') {
+      if (!allowed('storm') || !canLeave()) return;
+      requestStorm = true;
+      action = 'tab:campus';
+      dirty = false;
+    }
     const [k, v] = action.split(':'),
       p = study();
     if (

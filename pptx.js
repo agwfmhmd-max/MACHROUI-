@@ -490,6 +490,11 @@
       card(s, 8.88, 3.65, 3.95, 2.9, 'Environnemental', 'Substitution du pétrole, des piles et des groupes électrogènes par une énergie renouvelable ; collecte et recyclage des batteries à prévoir.', K.green, { bs: 13 });
     }
 
+    if (settings.research) {
+      const r = settings.research;
+      const s = slide(r.title, 7, [...r.lines, ...r.refs].join('\n'));
+      bullets(s, r.highlights, {x:0.7, y:1.8, w:11.85, h:4.65, fontSize:18});
+    }
     /* =========================== 20. CONCLUSION =========================== */
     {
       const s = slide('Conclusion', 7, 'Conclure par la décision, les conditions de réussite et les prochaines étapes. Terminer en reliant les 7 étapes du fil conducteur.');

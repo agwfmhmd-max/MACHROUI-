@@ -15,6 +15,7 @@ const ids = [
   'readiness',
   'archive',
   'usage',
+  'storm',
 ];
 const operations = ['text', 'design', 'sources', 'speak', 'transcribe'];
 const name = (a) => roster.find((u) => u.email === a)?.name || 'MDA • Admin';
@@ -116,6 +117,8 @@ async function endpoint(call, user, b) {
   }
   const current = await guard(call, user, feature, id);
   if (action === 'open') return { ok: true, rev: current.rev };
+  if (feature === 'storm')
+    return require('./storm').endpoint(call,user,b,current,()=>guard(call,user,feature,id),charge);
   if (feature === 'market' && action === 'market') {
     const value = await require('./field').field(
       call,

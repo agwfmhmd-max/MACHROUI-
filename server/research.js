@@ -251,4 +251,4 @@ function validate(obj, node = schema) {
     (node.type !== 'integer' || Number.isInteger(obj))
   );
 }
-module.exports = { schema, prompt, brief, validate, search, expand };
+module.exports = { schema, prompt, brief, validate, search, expand, papers };

@@ -19,6 +19,7 @@ const ids = [
   'access',
   'archive',
   'usage',
+  'storm',
 ];
 const icons = [
   'stopwatch',
@@ -36,6 +37,7 @@ const icons = [
   'lock',
   'box-archive',
   'gauge-high',
+  'book-open',
 ];
 const ar = [
   'المناقشة الواقعية',
@@ -53,6 +55,7 @@ const ar = [
   'مركز التحكم',
   'أرشيف النسخ',
   'استهلاك الذكاء الاصطناعي',
+  'البحث المعمّق · STORM',
 ];
 const fr = [
   'Soutenance réelle',
@@ -70,6 +73,7 @@ const fr = [
   'Centre de contrôle',
   'Archives',
   'Consommation IA',
+  'Recherche approfondie · STORM',
 ];
 function mount(root, ctx) {
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr',
@@ -109,7 +113,7 @@ function mount(root, ctx) {
   if (!enabled.length) return ctx.close();
   const groups = [
     [0, 3, 1, 8, 10, 9],
-    [2, 4, 5, 6, 7, 11],
+    [2, 4, 5, 6, 7, 11, 15],
     [12, 13, 14],
   ];
   const name = (id) =>
@@ -269,6 +273,7 @@ function mount(root, ctx) {
       if (!alive()) return;
       note();
       if (key === 'access') await access(helpers);
+      else if (key === 'storm') await require('./research')(helpers);
       else if (['oral', 'speech', 'group', 'coach', 'bank', 'gaps', 'progress'].includes(key))
         await practice(helpers);
       else await analytics(helpers);
@@ -300,7 +305,7 @@ function mount(root, ctx) {
     return true;
   };
   renderMenu();
-  open(admin ? 'access' : enabled[0], false);
+  open(ctx.startResearch && enabled.includes('storm') ? 'storm' : admin ? 'access' : enabled[0], false);
 }
 async function access({
   box,

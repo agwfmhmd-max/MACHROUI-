@@ -1338,6 +1338,8 @@
   }
   async function word(p, parts) {
     const opts = p.documents || {};
+    const r = opts.research;
+    if (r) parts = [...parts,{heading:r.title,lines:[...r.lines, ...r.refs]}];
     const D = root.docx,
       rtl = p.lang === 'ar',
       t = tr(p.lang);
@@ -1605,6 +1607,11 @@
           item.lines.slice(0, 4).map((l) => (l.length > 145 ? l.slice(0, 142) + '…' : l)),
         );
         lastSlide.addNotes(raw);
+      }
+      const r = p.documents?.research;
+      if (r) {
+        frame(r.title, r.highlights);
+        lastSlide.addNotes([...r.lines,...r.refs].join('\n'));
       }
     } else
       parts.forEach(({ heading, lines, table, group }) => {
@@ -2170,7 +2177,9 @@
       impact,
     );
     chapter(t('Conclusion générale', 'الخاتمة العامة'), 'conclusion', actionPlan);
-    chapter(t('Bibliographie', 'المراجع'), 'sources');
+    const research = p.documents?.research;
+    const reviewed = research && section(research.title, [...research.lines, ...research.refs]);
+    chapter(t('Bibliographie', 'المراجع'), 'sources', ...(reviewed ? [reviewed] : []));
     const appendix = (heading, lines, table) => ({ heading, lines, table, ownPage: true });
     const sampling = appendix(
       t('Protocole de terrain et suivi de l’échantillon', 'منهجية الميدان ومتابعة العينة'),
@@ -2499,10 +2508,14 @@
     if (!short) card(7, impact);
     card(7, byKey.conclusion, byKey.conclusion.lines, [byKey.readiness]);
     const refs = byKey.sources.lines.flatMap((x) => x.split('\n')).filter(Boolean);
+    const separate = reviewed && slides.length < 21;
+    if (separate) card(7, reviewed, research.highlights);
     card(7, byKey.sources, [
+      ...(reviewed && !separate ? research.highlights.slice(0,2) : []),
       ...refs.filter((x) => x.includes('https://')),
       ...refs.filter((x) => !x.includes('https://')),
     ]);
+    if (reviewed && !separate) slides[slides.length-1].notes += '\n' + notes(reviewed);
     if (slides.length > 22) throw Error('Presentation plan exceeds 25 slides');
     return { p, chapters, figures, surveyChart, slides, team: parts[0].team || [] };
   }

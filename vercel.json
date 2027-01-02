@@ -2,6 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
+    "api/campus.js": { "maxDuration": 60 },
     "api/assistant.js": {
       "maxDuration": 60
     },

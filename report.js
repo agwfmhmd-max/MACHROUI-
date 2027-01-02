@@ -679,6 +679,10 @@
 
     /* =================== BIBLIOGRAPHIE =================== */
     H1('Bibliographie');
+    if (style.research) {
+      H2(style.research.title);
+      [...style.research.lines, ...style.research.refs].forEach(line => P(line));
+    }
     P('Les références ci-dessous sont **indicatives** : l’équipe doit vérifier l’édition, l’année et le lien de chaque document consulté, et les présenter selon la norme de citation exigée par l’établissement.');
     bullets(['GOGLA, Lighting Global, ESMAP, Efficiency for Access — *Off-Grid Solar Market Trends Report* (éditions successives).', 'GOGLA — *Global Off-Grid Solar Market Report* (données semestrielles de ventes et d’impact).', 'IEA, IRENA, UNSD, Banque mondiale, OMS — *Tracking SDG 7: The Energy Progress Report* (édition annuelle).', 'GSMA — *State of the Industry Report on Mobile Money* (édition annuelle).', 'Banque centrale de Mauritanie — textes et statistiques relatifs aux paiements et à la monnaie électronique.', 'ANSADE (Agence nationale de la statistique et de l’analyse démographique et économique) — données démographiques et d’enquêtes auprès des ménages.', 'Wilson, E. B. (1927) — *Probable inference, the law of succession, and statistical inference*, Journal of the American Statistical Association.', 'Brealey, R., Myers, S., Allen, F. — *Principles of Corporate Finance* (valeur actuelle nette, taux de rendement interne).', 'Plateforme MACHROUI (Échantillon) — questionnaire et réponses de l’enquête de terrain (base Supabase, projet Solar PAYG Mauritanie).', 'Prototype Solar PAYG Mauritanie — registre des hypothèses du modèle financier (version du ' + E.MODEL_DATE + ').'].map((t) => t.replace(/\*([^*]+)\*/g, '$1')));
 
